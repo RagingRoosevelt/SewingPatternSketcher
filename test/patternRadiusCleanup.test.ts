@@ -69,9 +69,12 @@ test('trimming Arc-18 preserves the circular pattern and the rest of the importe
 	sketch.beginTransaction();
 	executeTrim(sketch, candidate);
 	sketch.commitTransaction();
-	assert.equal(sketch.arcs.has(original.id), false);
+	assert.equal(sketch.arcs.get(original.id), original);
 	const fragments = [...sketch.arcs.values()].filter(arc => !before.arcs.some(old => old.id === arc.id));
-	assert.equal(fragments.length, 2);
+	assert.equal(fragments.length, 1);
+	const previous = before.arcs.find(arc => arc.id === original.id)!;
+	assert.equal(original.startPointId, previous.startPointId);
+	assert.equal(fragments[0].endPointId, previous.endPointId);
 	for (const fragment of fragments) {
 		assert.equal(fragment.centerId, original.centerId);
 		assert.ok(Math.abs(fragment.radius - original.radius) < 1e-8);
@@ -94,9 +97,9 @@ test('trimming Arc-18 preserves the circular pattern and the rest of the importe
 	);
 	assert.deepEqual(
 		pattern.copies.flatMap(copy => copy.radiusPairs ?? []),
-		beforeRadiusPairs.filter(pair => pair.patternCircleId !== original.id)
+		beforeRadiusPairs
 	);
-	assert.equal(pattern.entityIds.includes(original.id), false);
+	assert.ok(pattern.entityIds.includes(original.id));
 	assert.ok(sketch.lastSolverResult!.finalError < 1e-8);
 
 	const afterUndo = snapshot(sketch);
@@ -111,6 +114,28 @@ test('trimming Arc-18 preserves the circular pattern and the rest of the importe
 	reopened.restoreSnapshot(metadata.snapshot);
 	assert.deepEqual(snapshot(reopened), afterUndo);
 	assert.ok(reopened.lastSolverResult!.finalError < 1e-8);
+});
+
+test('trimming an arc endpoint retains the points needed by its circular pattern', () => {
+	const sketch = new SketchDocument();
+	const pt = (x: number, y: number, fixed = true) => sketch.addPoint({ x, y }, fixed);
+	const start = pt(40, 0, false);
+	const arc = sketch.addArc(pt(30, 0).id, start.id, pt(20, 0, false).id, 10, false);
+	const pivot = pt(0, 0);
+	const copy = sketch.generatePatternCopy(pivot.id, [arc.id], 1, 2, 'full', 360)!;
+	const pattern = sketch.addCircularPatternConstraint(pivot.id, [arc.id], 'full', 360, 2, false, [], [copy])!;
+	sketch.addLine(pt(30, -20).id, pt(30, 20).id);
+	const curves = getAllGeoCurves(sketch);
+	const candidate = getTrimCandidate(curves.find(c => c.id === arc.id)!, curves, new Vec2(37, 7))!;
+	sketch.beginTransaction();
+	executeTrim(sketch, candidate);
+	sketch.commitTransaction();
+	assert.equal(sketch.arcs.get(arc.id), arc);
+	assert.notEqual(arc.startPointId, start.id);
+	assert.equal(sketch.constraints.get(pattern.id), pattern);
+	assert.ok(pattern.entityIds.includes(start.id));
+	assert.ok(pattern.entityIds.every(id => sketch.getPrimitive(id)));
+	assert.ok(sketch.lastSolverResult!.finalError < 1e-8);
 });
 
 for (const kind of ['circular', 'rectangular'] as const)

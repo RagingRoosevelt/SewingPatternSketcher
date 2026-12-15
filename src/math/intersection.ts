@@ -1,8 +1,8 @@
 import { pointsAtCurveParameters, parametersAtCurvePoints } from './curvePath';
 import { ellipseAxes, ellipseParameterAtPoint } from './ellipse';
-import { Vec2 } from './vector';
+import { projectPointOntoLine, Vec2 } from './vector';
 import type { SketchDocument } from '../model/sketch';
-import type { SketchPoint, SketchLine, SketchSpline } from '../model/types';
+import type { SketchArc, SketchPoint, SketchLine, SketchSpline } from '../model/types';
 import { extractSplineInterval, type BezierSegment } from './spline';
 import {
 	HorizontalConstraint,
@@ -12,10 +12,14 @@ import {
 	PerpendicularConstraint,
 	AngleConstraint,
 	TangentLineCircleConstraint,
+	TangentCircleCircleConstraint,
+	PointOnCircleConstraint,
+	RadiusConstraint,
 	PointOnLineConstraint,
 	PointToLineDistanceConstraint,
 	SymmetryConstraint,
 } from '../solver/constraints';
+import { deserializeConstraint, serializeConstraint } from '../solver/constraints/serialization';
 import type { IConstraint } from '../solver/types';
 import { getGeometryKernel } from '../kernel';
 import type { IntersectionPair, KernelCurve, Point2 } from '../kernel/types';
@@ -649,6 +653,115 @@ export function executeBreak(sketch: SketchDocument, candidate: TrimCandidate): 
 	executeSplitOperation(sketch, candidate, 'break');
 }
 
+function roundContactPoint(sketch: SketchDocument, curve: GeoCircle | GeoArc, c: IConstraint): Vec2 | undefined {
+	if (c instanceof PointOnCircleConstraint) return sketch.getPoint(c.pointId);
+	if (c instanceof TangentLineCircleConstraint) {
+		const a = sketch.getPoint(c.lineP1Id);
+		const b = sketch.getPoint(c.lineP2Id);
+		if (a && b) return projectPointOntoLine(curve.center, a, b).point;
+	}
+	if (c instanceof TangentCircleCircleConstraint) {
+		if (c.sharedPointId) return sketch.getPoint(c.sharedPointId);
+		const other = sketch.getPoint(c.circle1Id === curve.id ? c.circle2CenterId : c.circle1CenterId);
+		const direction = other?.clone().sub(curve.center).normalizeOrNull(1e-9);
+		if (!direction) return;
+		const inner = c.isInternal && c.outerCircleId !== curve.id;
+		return curve.center.clone().addScaledVector(direction, inner ? -curve.radius : curve.radius);
+	}
+}
+
+/** Keep each contact on the fragment that still contains its point of contact. */
+function reassignRoundContacts(
+	sketch: SketchDocument,
+	curve: GeoCircle | GeoArc,
+	arcs: SketchArc[],
+	constraints: IConstraint[]
+): void {
+	const fragments = arcs.map(arc => arc.toGeoCurve(sketch)).filter((arc): arc is GeoArc => !!arc);
+	const retained = arcs.some(arc => arc.id === curve.id);
+	for (const c of constraints) {
+		const contact = roundContactPoint(sketch, curve, c);
+		if (!contact) continue;
+		const fragment = fragments.find(arc => isPointOnArc(contact, arc));
+		// A shared endpoint is already on the arc via ArcEndpointsConstraint.
+		if (
+			!fragment ||
+			(c instanceof PointOnCircleConstraint &&
+				(c.pointId === fragment.startPointId || c.pointId === fragment.endPointId))
+		) {
+			if (retained) sketch.removeConstraint(c.id);
+			continue;
+		}
+		if (fragment.id === curve.id) continue;
+		const data = serializeConstraint(c);
+		if (data.type === 'tangent_circle_circle') {
+			if (data.circle1Id === curve.id) data.circle1Id = fragment.id;
+			else data.circle2Id = fragment.id;
+			if (data.outerCircleId === curve.id) data.outerCircleId = fragment.id;
+		} else if (data.type === 'tangent_line_circle' || data.type === 'point_on_circle') {
+			data.circleId = fragment.id;
+		} else continue;
+		data.entityIds = data.entityIds.map(id => (id === curve.id ? fragment.id : id));
+		const updated = deserializeConstraint(data);
+		if (updated) sketch.constraints.set(updated.id, updated);
+	}
+}
+
+function replaceRoundCurve(sketch: SketchDocument, curve: GeoCircle | GeoArc, arcs: SketchArc[]): void {
+	const constraints = sketch.getConstraintsForEntity(curve.type, curve.id);
+	reassignRoundContacts(sketch, curve, arcs, constraints);
+	const radius = constraints.find(c => c instanceof RadiusConstraint);
+	sketch.removeEntity(curve.id);
+	if (radius?.targetRadius) {
+		for (const arc of arcs) sketch.addRadiusConstraint(arc.id, radius.targetRadius, radius.displayMode);
+	}
+}
+
+function trimArc(
+	sketch: SketchDocument,
+	curve: GeoArc,
+	arc: SketchArc,
+	pA: SketchPoint | null,
+	pB: SketchPoint | null
+): void {
+	const constraints = sketch.getConstraintsForEntity('arc', arc.id);
+	const fragments = [arc];
+	// Keep the fragment starting at the original start whenever it survives.
+	const detachedId = pA ? arc.endPointId : arc.startPointId;
+	if (pA) sketch.replaceArcEndpoint(arc, 'end', pA.id);
+	else if (pB) sketch.replaceArcEndpoint(arc, 'start', pB.id);
+	if (pA && pB) {
+		const tail = sketch.addArc(arc.centerId, pB.id, detachedId, arc.radius, arc.clockwise, arc.lineType);
+		fragments.push(tail);
+		sketch.addEqualRadiusConstraint(arc.id, tail.id);
+	}
+	reassignRoundContacts(sketch, curve, fragments, constraints);
+	for (const c of constraints) {
+		if (!(c instanceof AngleConstraint && c.line1Id === arc.id && c.line2Id === arc.id)) continue;
+		// The old sweep no longer exists. Only a measured angle can follow the new endpoints.
+		if (!c.isReference) {
+			sketch.removeConstraint(c.id);
+			continue;
+		}
+		const data = serializeConstraint(c);
+		if (data.type !== 'angle') continue;
+		data.l1P2 = arc.startPointId;
+		data.l2P2 = arc.endPointId;
+		data.entityIds = [arc.id, arc.centerId, arc.startPointId, arc.endPointId];
+		const updated = deserializeConstraint(data);
+		if (updated) sketch.constraints.set(updated.id, updated);
+	}
+	// Pattern point pairs still need the old endpoint even if no curve uses it directly.
+	if (
+		!sketch.isPointUsed(detachedId) &&
+		![...sketch.constraints.values()].some(
+			c => (c.type === 'circular_pattern' || c.type === 'rectangular_pattern') && c.entityIds.includes(detachedId)
+		)
+	) {
+		sketch.removeEntity(detachedId);
+	}
+}
+
 function executeSplitOperation(sketch: SketchDocument, candidate: TrimCandidate, mode: 'trim' | 'break'): void {
 	const { curve, interval, isWholeEntity } = candidate;
 
@@ -660,12 +773,24 @@ function executeSplitOperation(sketch: SketchDocument, candidate: TrimCandidate,
 	const [uA, uB] = interval;
 	const cutPoint = (param: number, cuttingCurveId?: string, cuttingCurveType?: CurveType, ignoreSelf = false) => {
 		const validId = cuttingCurveId && (!ignoreSelf || cuttingCurveId !== curve.id);
-		return createCutPoint(
-			sketch,
-			getPointAtParam(curve, param),
-			validId ? cuttingCurveId : undefined,
-			validId ? cuttingCurveType : undefined
-		);
+		const pos = getPointAtParam(curve, param);
+		// Reuse a tangent line's contact when the cut falls exactly on its endpoint.
+		// A second, coincident point would duplicate the radial constraint.
+		if ((curve.type === 'circle' || curve.type === 'arc') && cuttingCurveType === 'segment' && cuttingCurveId) {
+			const line = sketch.lines.get(cuttingCurveId);
+			if (
+				line &&
+				sketch
+					.getConstraintsForEntity('line', line.id)
+					.some(c => c instanceof TangentLineCircleConstraint && c.circleId === curve.id)
+			) {
+				for (const id of [line.p1Id, line.p2Id]) {
+					const point = sketch.points.get(id);
+					if (point && point.distanceTo(pos) < POINT_TOLERANCE) return point;
+				}
+			}
+		}
+		return createCutPoint(sketch, pos, validId ? cuttingCurveId : undefined, validId ? cuttingCurveType : undefined);
 	};
 
 	const buildOpenSpans = (startId: string, endId: string, ignoreSelfCut = false) => {
@@ -687,21 +812,6 @@ function executeSplitOperation(sketch: SketchDocument, candidate: TrimCandidate,
 		}
 		if (pB) spans.push([uB, 1, pB.id, endId]);
 		return { spans, pA, pB, isStart, isEnd };
-	};
-
-	const copyRadiusConstraints = (
-		entityType: 'circle' | 'arc',
-		entityId: string,
-		newArcs: Array<{ id: string }>,
-		removeAfter?: () => void
-	) => {
-		const radConstraint = sketch.getConstraintsForEntity(entityType, entityId).find(c => c.type === 'radius') as any;
-		removeAfter?.();
-		if (radConstraint && radConstraint.targetRadius) {
-			for (const newArc of newArcs) {
-				sketch.addRadiusConstraint(newArc.id, radConstraint.targetRadius, radConstraint.displayMode);
-			}
-		}
 	};
 
 	if (curve.type === 'segment') {
@@ -731,31 +841,28 @@ function executeSplitOperation(sketch: SketchDocument, candidate: TrimCandidate,
 		const pA = cutPoint(uA, candidate.startCuttingCurveId, candidate.startCuttingCurveType);
 		const pB = cutPoint(uB, candidate.endCuttingCurveId, candidate.endCuttingCurveType);
 
-		copyRadiusConstraints(
-			'circle',
-			circle.id,
-			[
-				sketch.addArc(circle.centerId, pB.id, pA.id, circle.radius, true, circle.lineType),
-				...(mode === 'break'
-					? [sketch.addArc(circle.centerId, pA.id, pB.id, circle.radius, true, circle.lineType)]
-					: []),
-			],
-			() => sketch.removeEntity(circle.id)
-		);
+		replaceRoundCurve(sketch, curve, [
+			sketch.addArc(circle.centerId, pB.id, pA.id, circle.radius, true, circle.lineType),
+			...(mode === 'break' ? [sketch.addArc(circle.centerId, pA.id, pB.id, circle.radius, true, circle.lineType)] : []),
+		]);
 	} else if (curve.type === 'arc') {
 		const arc = sketch.arcs.get(curve.id);
 		if (!arc) return;
-		const split = buildOpenSpans(arc.startPointId, arc.endPointId);
-		if (!split) {
-			if (mode === 'trim') sketch.removeEntity(arc.id);
+		if (mode === 'trim') {
+			sketch.withDeferredSolve(() => {
+				const split = buildOpenSpans(arc.startPointId, arc.endPointId);
+				if (split) trimArc(sketch, curve, arc, split.pA, split.pB);
+				else sketch.removeEntity(arc.id);
+			});
 			return;
 		}
+		const split = buildOpenSpans(arc.startPointId, arc.endPointId);
+		if (!split) return;
 
-		copyRadiusConstraints(
-			'arc',
-			arc.id,
-			split.spans.map(([, , s, e]) => sketch.addArc(arc.centerId, s, e, arc.radius, arc.clockwise, arc.lineType)),
-			() => sketch.removeEntity(arc.id)
+		replaceRoundCurve(
+			sketch,
+			curve,
+			split.spans.map(([, , s, e]) => sketch.addArc(arc.centerId, s, e, arc.radius, arc.clockwise, arc.lineType))
 		);
 	} else if (curve.type === 'ellipse') {
 		const ellipse = sketch.ellipses.get(curve.id);

@@ -116,8 +116,11 @@ export class TangentLineCircleConstraint extends BaseConstraint {
 		const isNear = distToSeg < 60 && distToCirc < 60 && isNearArc;
 
 		if (isNear) {
-			const offset = 14;
-			const badge = tan.clone().addScaledVector(direction, -offset);
+			// The point-on-circle badge sits below a shared endpoint. Put the
+			// tangent badge on the upper half of the normal to keep both visible.
+			const atEndpoint = !isAxis && (tan.distanceTo(s1) < 1 || tan.distanceTo(s2) < 1);
+			const offset = atEndpoint ? (direction.y < 0 ? 18 : -18) : -14;
+			const badge = tan.clone().addScaledVector(direction, offset);
 			ctx.renderBadge(this.id, badge, 'tangent');
 			return;
 		}

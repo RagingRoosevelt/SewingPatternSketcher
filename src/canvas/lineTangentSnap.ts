@@ -1,9 +1,79 @@
 import { isWithinCurveSpan, type GeoArc, type GeoCircle } from '../math/intersection';
 import { Vec2 } from '../math/vector';
 import type { SketchDocument } from '../model/sketch';
+import { SNAP_FEATURE_DISTANCE_PX } from './distances';
 import type { SnapResult } from './tools/types';
 
 type RoundCurve = GeoCircle | GeoArc;
+export interface CommonTangentSnap {
+	kind: 'commonTangent';
+	startCurve: RoundCurve;
+	endCurve: RoundCurve;
+	start: Vec2;
+	end: Vec2;
+}
+
+/** A common tangent has a unit normal n. The two contacts are
+ * c1 + r1*n and c2 + signedRadius*n, with a negative radius for
+ * the internal tangents. A zero-length contact pair is not a line. */
+export function commonTangents(first: RoundCurve, second: RoundCurve): CommonTangentSnap[] {
+	const axis = second.center.clone().sub(first.center);
+	const distance = axis.length();
+	if (first.id === second.id || distance <= 1e-9 || first.radius <= 1e-9 || second.radius <= 1e-9) return [];
+	axis.divideScalar(distance);
+	const perpendicular = axis.clone().perpendicular();
+	const result: CommonTangentSnap[] = [];
+	for (const signedRadius of [second.radius, -second.radius]) {
+		const difference = first.radius - signedRadius;
+		if (distance <= Math.abs(difference) + 1e-9) continue;
+		const cos = difference / distance;
+		const sin = Math.sqrt(1 - cos * cos);
+		for (const side of [-1, 1]) {
+			const normal = axis
+				.clone()
+				.multiplyScalar(cos)
+				.addScaledVector(perpendicular, sin * side);
+			const start = first.center.clone().addScaledVector(normal, first.radius);
+			const end = second.center.clone().addScaledVector(normal, signedRadius);
+			if (!isWithinCurveSpan(start, first) || !isWithinCurveSpan(end, second)) continue;
+			result.push({ kind: 'commonTangent', startCurve: first, endCurve: second, start, end });
+		}
+	}
+	return result;
+}
+
+export function findCommonTangent(
+	sketch: SketchDocument,
+	from: SnapResult,
+	to: SnapResult,
+	cursor: Vec2,
+	zoom: number
+): CommonTangentSnap | null {
+	if (!from.id || !to.id || to.type !== 'circle' || (to.feature && to.feature.kind !== 'quadrant')) return null;
+	const first = (sketch.circles.get(from.id) ?? sketch.arcs.get(from.id))?.toGeoCurve(sketch);
+	const second = (sketch.circles.get(to.id) ?? sketch.arcs.get(to.id))?.toGeoCurve(sketch);
+	if (!first || !second) return null;
+	const reach = SNAP_FEATURE_DISTANCE_PX / zoom;
+	const limit = to.feature ? Math.min(reach, cursor.distanceTo(to.worldPos)) : reach;
+	const initialRadius = from.worldPos.clone().sub(first.center);
+	let best: CommonTangentSnap | null = null;
+	let bestScore = Infinity;
+	for (const candidate of commonTangents(first, second)) {
+		const error = cursor.distanceTo(candidate.end);
+		if (error > limit + 1e-9) continue;
+		// The first click chooses a side. Don't jump to the opposite side
+		// when the two possible contacts on the second circle are close.
+		const alignment = initialRadius.dot(candidate.start.clone().sub(first.center)) / first.radius ** 2;
+		if (alignment < Math.SQRT1_2) continue;
+		const score = error / reach + (1 - alignment);
+		if (score < bestScore) {
+			best = candidate;
+			bestScore = score;
+		}
+	}
+	return best;
+}
+
 export interface TangentSnap {
 	kind: 'tangent';
 	curve: RoundCurve;

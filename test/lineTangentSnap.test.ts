@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LineTool } from '../src/canvas/tools/primitives/line';
+import { commonTangents } from '../src/canvas/lineTangentSnap';
 import type { ToolContext, ToolMouseEvent } from '../src/canvas/tools/types';
 import {
 	applyAutoOrientation,
@@ -11,6 +12,7 @@ import {
 import { Viewport } from '../src/canvas/viewport';
 import { Vec2 } from '../src/math/vector';
 import { SketchDocument } from '../src/model/sketch';
+import type { GeoCircle } from '../src/math/intersection';
 
 function scene() {
 	const sketch = new SketchDocument();
@@ -49,6 +51,168 @@ function scene() {
 	const constraints = () => [...sketch.constraints.values()].map(c => c.type).sort();
 	return { sketch, viewport, center, pt, tool, click, event, flags, constraints };
 }
+
+function checkContacts(sketch: SketchDocument, firstId: string, secondId: string, side: number, internal: boolean) {
+	const [line] = sketch.lines.values();
+	const a = sketch.points.get(line.p1Id)!;
+	const b = sketch.points.get(line.p2Id)!;
+	const direction = b.clone().sub(a).normalize();
+	for (const [id, point, sign] of [
+		[firstId, a, side],
+		[secondId, b, internal ? -side : side],
+	] as const) {
+		const circle = sketch.circles.get(id)!;
+		const radial = point.clone().sub(sketch.points.get(circle.centerId)!);
+		assert.equal(Math.sign(radial.y), sign);
+		assert.ok(Math.abs(radial.length() - circle.radius) < 1e-5);
+		assert.ok(Math.abs(radial.dot(direction)) < 1e-5);
+	}
+	assert.equal(sketch.lastSolverResult?.degreesOfFreedom, 0);
+}
+
+for (const internal of [false, true]) {
+	for (const side of [1, -1]) {
+		test(`common ${internal ? 'internal' : 'external'} tangent, side ${side}, follows both radii after undo, redo and SVG`, () => {
+			const { sketch, center, pt, click, tool, event, constraints } = scene();
+			const first = sketch.addCircle(center.id, 20);
+			const second = sketch.addCircle(pt(90, 40).id, 10);
+			const r1 = sketch.addRadiusConstraint(first.id, 20, 'radius')!;
+			const r2 = sketch.addRadiusConstraint(second.id, 10, 'radius')!;
+			const before = sketch.takeSnapshot();
+			click(40, 40 + side * 20);
+			const target = internal ? event(84.6, 40 - side * 8) : event(92.5, 40 + side * 10);
+			tool.onMouseMove(target);
+			assert.equal(tool.popup.getNumericValue('length'), internal ? 40 : 49);
+			assert.equal(tool.popup.getNumericValue('angle'), (internal ? -36.9 : -11.5) * side);
+			assert.deepEqual(sketch.takeSnapshot(), before);
+			if (side === 1) tool.onMouseDown(target);
+			else tool.onKeyDown({ key: 'Enter', preventDefault() {}, stopPropagation() {} } as KeyboardEvent);
+			assert.equal(tool.popup.isOpen(), false);
+			assert.deepEqual(constraints(), [
+				'point_on_circle',
+				'point_on_circle',
+				'radius',
+				'radius',
+				'tangent_line_circle',
+				'tangent_line_circle',
+			]);
+			checkContacts(sketch, first.id, second.id, side, internal);
+			assert.ok(sketch.undo());
+			assert.deepEqual(sketch.takeSnapshot(), before);
+			assert.ok(sketch.redo());
+			const restored = new SketchDocument();
+			assert.ok(restored.importSVG(sketch.exportSVG()).success);
+			assert.ok(restored.updateDimensionalConstraint(r1.id, 25));
+			assert.ok(restored.updateDimensionalConstraint(r2.id, 12));
+			checkContacts(restored, first.id, second.id, side, internal);
+		});
+	}
+}
+
+test('point and tangent badges remain distinct at both ends of all four tangents', () => {
+	for (const side of [1, -1]) {
+		for (const internal of [true, false]) {
+			const { sketch, center, viewport, pt, click } = scene();
+			sketch.addCircle(center.id, 20);
+			sketch.addCircle(pt(90, 40).id, 10);
+			click(40, 40 + side * 20);
+			if (internal) click(84, 40 - side * 8);
+			else click(92, 40 + side * 10);
+			const badges: Vec2[] = [];
+			for (const c of sketch.constraints.values()) {
+				c.render?.({ sketch, viewport, renderBadge: (_id: string, pos: Vec2) => badges.push(pos) });
+			}
+			assert.equal(badges.length, 4);
+			for (const [i, badge] of badges.entries()) {
+				for (const other of badges.slice(0, i)) {
+					assert.ok(Math.max(Math.abs(other.x - badge.x), Math.abs(other.y - badge.y)) >= 18);
+				}
+			}
+		}
+	}
+});
+
+test('aligned quadrants produce a common tangent that can tilt when one radius changes', () => {
+	const { sketch, center, pt, click, constraints } = scene();
+	const first = sketch.addCircle(center.id, 20);
+	const second = sketch.addCircle(pt(90, 40).id, 20);
+	const r1 = sketch.addRadiusConstraint(first.id, 20, 'radius')!;
+	sketch.addRadiusConstraint(second.id, 20, 'radius');
+	click(40, 60);
+	click(90, 60);
+	assert.equal(constraints().length, 6);
+	checkContacts(sketch, first.id, second.id, 1, false);
+	assert.ok(sketch.updateDimensionalConstraint(r1.id, 25));
+	checkContacts(sketch, first.id, second.id, 1, false);
+});
+
+test('common tangent candidates exclude zero length, nested and concentric cases and clip both arcs', () => {
+	const first: GeoCircle = { type: 'circle', id: 'a', centerId: 'c1', center: new Vec2(0, 0), radius: 20 };
+	const second: GeoCircle = { ...first, id: 'b', centerId: 'c2', center: new Vec2(50, 0), radius: 10 };
+	for (const [d, count] of [
+		[50, 4],
+		[30, 2],
+		[20, 2],
+		[10, 0],
+		[5, 0],
+		[0, 0],
+	]) {
+		assert.equal(commonTangents(first, { ...second, center: new Vec2(d, 0) }).length, count);
+	}
+	assert.equal(commonTangents(first, { ...first, id: 'other' }).length, 0);
+	const upper = (circle: GeoCircle) => ({
+		...circle,
+		type: 'arc' as const,
+		startPointId: 'p1',
+		endPointId: 'p2',
+		clockwise: false,
+		start: circle.center.clone().add(new Vec2(circle.radius, 0)),
+		end: circle.center.clone().sub(new Vec2(circle.radius, 0)),
+	});
+	const [outer] = commonTangents(upper(first), upper(second));
+	assert.ok(outer.start.y > 0 && outer.end.y > 0);
+	assert.equal(commonTangents(upper(first), upper(second)).length, 1);
+	const inner = commonTangents(upper(first), { ...upper(second), clockwise: true });
+	assert.equal(inner.length, 1);
+	assert.ok(inner[0].start.y > 0 && inner[0].end.y < 0);
+});
+
+test('leaving a common tangent preview restores the original start, and cancel leaves the sketch untouched', () => {
+	const { sketch, center, pt, click, tool, event } = scene();
+	sketch.addCircle(center.id, 20);
+	sketch.addCircle(pt(90, 40).id, 10);
+	const initial = sketch.takeSnapshot();
+	click(40, 60);
+	tool.onMouseMove(event(84, 32));
+	assert.equal(tool.popup.getNumericValue('length'), 40);
+	tool.onMouseMove(event(40, 80));
+	assert.equal(tool.popup.getNumericValue('length'), 20);
+	tool.cancel();
+	assert.deepEqual(sketch.takeSnapshot(), initial);
+});
+
+test('common tangents respect existing vertices, explicit dimensions and snapping controls', () => {
+	for (const mode of ['vertex', 'angle', 'length', 'modifier', 'disabled', 'opposite side']) {
+		const { sketch, center, pt, click, tool, flags, constraints } = scene();
+		sketch.addCircle(center.id, 20);
+		sketch.addCircle(pt(90, 40).id, 10);
+		const existing = mode === 'vertex' ? pt(40, 60) : null;
+		click(40, mode === 'opposite side' ? 20 : 60);
+		if (mode === 'angle' || mode === 'length') {
+			tool.popup.setValue(mode, mode === 'angle' ? -37 : 35);
+			tool.popup.setLocked(mode, true, true);
+		}
+		flags.isSnapModifierPressed = mode === 'modifier';
+		flags.isSnappingEnabled = mode !== 'disabled';
+		click(84, 32);
+		assert.ok(constraints().filter(t => t === 'tangent_line_circle').length < 2, mode);
+		if (existing) {
+			assert.equal([...sketch.lines.values()][0].p1Id, existing.id);
+			assert.equal(existing.x, 40);
+			assert.equal(existing.y, 60);
+		}
+	}
+});
 
 for (const sign of [1, -1]) {
 	test(`nearest tangent from an external point, branch ${sign}, follows radius edits after undo, redo and SVG`, () => {

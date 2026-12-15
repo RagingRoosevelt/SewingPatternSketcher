@@ -6,7 +6,7 @@ import { ToolPopup } from '../../../ui/tool-popup';
 import { createSvgCircle, createSvgLine, createSvgPath, getArcSvgPath } from '../../svg';
 import { applyDrawingLineStyle, COLORS, getPreviewStrokeAttrs } from '../../styles';
 import { findLineDirectionSnap, type LineDirectionSnap } from '../../lineDirectionSnap';
-import { tangentOrigins } from '../../lineTangentSnap';
+import { findCommonTangent, tangentOrigins, type CommonTangentSnap, type TangentSnap } from '../../lineTangentSnap';
 import { renderCuttingPlaneMarks } from '../../cuttingPlane';
 
 type LineField = 'length' | 'angle';
@@ -24,7 +24,9 @@ export class LineTool extends BaseTool {
 		onKeyDown: e => this.onKeyDown(e),
 	});
 
-	private startPointId: string | null = null;
+	// A new point picked on a round curve can slide to a common contact.
+	// Keep its snap provisional until the second click. Existing points stay put.
+	private start: string | SnapResult | null = null;
 	private startOnTarget = false;
 	private origins: ReturnType<typeof tangentOrigins> = [];
 	private lastPointer: LinePointer | null = null;
@@ -42,14 +44,18 @@ export class LineTool extends BaseTool {
 	}
 
 	override onMouseDown(e: ToolMouseEvent): void {
-		if (this.startPointId) {
-			if (this.finishSegment(e) && this.startPointId) e.raw.preventDefault();
+		if (this.start) {
+			if (this.finishSegment(e) && this.start) e.raw.preventDefault();
 			return;
 		}
 
 		const { sketch } = this.ctx;
 		const { snap, world } = e;
 		sketch.beginTransaction();
+		if (snap?.type === 'circle' && snap.id && (!snap.feature || snap.feature.kind === 'quadrant')) {
+			this.startSegment(snap, e.client, !!(snap.reference || snap.feature));
+			return;
+		}
 		let startId: string;
 		if (snap?.type === 'point' && snap.id && sketch.points.has(snap.id)) {
 			startId = snap.id;
@@ -61,7 +67,7 @@ export class LineTool extends BaseTool {
 	}
 
 	override onMouseMove(e: ToolMouseEvent): void {
-		if (!this.startPointId) return;
+		if (!this.start) return;
 		this.lastPointer = e;
 		this.updateMeasurements();
 		this.popup.updatePosition(e.client);
@@ -83,23 +89,27 @@ export class LineTool extends BaseTool {
 		if (!start || !geometry) return;
 		const { end, inference } = geometry;
 		const attrs = getPreviewStrokeAttrs(ctx.isConstruction, false, true);
-		const s1 = ctx.viewport.worldToScreen(start);
+		const s1 = ctx.viewport.worldToScreen(geometry.start);
 		const s2 = ctx.viewport.worldToScreen(end);
+		if (typeof this.start !== 'string') {
+			createSvgCircle(s1, 3, { fill: attrs.stroke, 'pointer-events': 'none' }, ctx.targetGroup);
+		}
 		createSvgLine(s1, s2, applyDrawingLineStyle(attrs, this.ctx.lineType), ctx.targetGroup);
 		if (this.ctx.lineType === 'cutting_plane') renderCuttingPlaneMarks(s1, s2, String(attrs.stroke), ctx.targetGroup);
 		if (inference) this.renderDirection(ctx, inference, s1, s2);
 	}
 
-	private renderDirection(ctx: ToolRenderContext, inference: LineDirectionSnap, start: Vec2, end: Vec2): void {
+	private renderDirection(
+		ctx: ToolRenderContext,
+		inference: LineDirectionSnap | CommonTangentSnap,
+		start: Vec2,
+		end: Vec2
+	): void {
 		const stroke = COLORS.objectSnapStroke;
 		const highlight = { stroke, fill: 'none', 'stroke-width': 3, opacity: 0.75, 'pointer-events': 'none' };
 		const screen = (p: Vec2) => ctx.viewport.worldToScreen(p);
-		const offset = new Vec2(14, -14);
-		if (inference.kind === 'tangent') {
-			const { curve } = inference;
+		const highlightRound = (curve: TangentSnap['curve'], contact: Vec2) => {
 			const center = screen(curve.center);
-			const contact = inference.contact === 'start' ? start : end;
-			offset.subVectors(contact, center).normalize().multiplyScalar(18);
 			const radius = curve.radius * ctx.viewport.zoom;
 			if (curve.type === 'circle') createSvgCircle(center, radius, highlight, ctx.targetGroup);
 			else
@@ -108,53 +118,83 @@ export class LineTool extends BaseTool {
 					highlight,
 					ctx.targetGroup
 				);
+			return contact.clone().sub(center).normalize().multiplyScalar(18);
+		};
+		if (inference.kind === 'commonTangent') {
+			for (const [curve, contact] of [
+				[inference.startCurve, start],
+				[inference.endCurve, end],
+			] as const) {
+				const offset = highlightRound(curve, contact);
+				createSvgCircle(
+					contact,
+					3,
+					{ fill: COLORS.background, stroke, 'stroke-width': 1.5, 'pointer-events': 'none' },
+					ctx.targetGroup
+				);
+				this.renderDirectionMarker(ctx, 'tangent', contact.clone().add(offset));
+			}
+			return;
+		}
+		let offset: Vec2;
+		if (inference.kind === 'tangent') {
+			offset = highlightRound(inference.curve, inference.contact === 'start' ? start : end);
 		} else {
 			const segment = ctx.sketch.lines.get(inference.lineId)?.toGeoCurve(ctx.sketch);
 			if (!segment) return;
 			createSvgLine(screen(segment.p1), screen(segment.p2), highlight, ctx.targetGroup);
+			offset = new Vec2(14, -14);
 		}
+		this.renderDirectionMarker(ctx, inference.kind, end.clone().add(offset));
+	}
+
+	private renderDirectionMarker(ctx: ToolRenderContext, kind: LineDirectionSnap['kind'], pos: Vec2): void {
 		const shape = {
 			parallel: 'M-5 5 L0 -5 M0 5 L5 -5',
 			perpendicular: 'M-6 5 H6 M0 5 V-6',
 			tangent: 'M-7 -5 H7 M0 -5 a5 5 0 1 0 0 10 a5 5 0 1 0 0 -10',
-		}[inference.kind];
+		}[kind];
 		const attrs = {
-			transform: `translate(${end.x + offset.x} ${end.y + offset.y})`,
+			transform: `translate(${pos.x} ${pos.y})`,
 			'pointer-events': 'none',
 			'stroke-linecap': 'round',
 			fill: 'none',
 		};
 		createSvgPath(shape, { ...attrs, stroke: COLORS.background, 'stroke-width': 3.5 }, ctx.targetGroup);
-		createSvgPath(shape, { ...attrs, stroke, 'stroke-width': 1.5 }, ctx.targetGroup);
+		createSvgPath(shape, { ...attrs, stroke: COLORS.objectSnapStroke, 'stroke-width': 1.5 }, ctx.targetGroup);
 	}
 
 	override cancel(): void {
-		if (!this.startPointId) return;
+		if (!this.start) return;
 		this.ctx.sketch.rollbackTransaction();
 		this.resetDrawing();
 		this.ctx.requestRender();
 	}
 
 	private getStartPoint(): Vec2 | undefined {
-		return this.startPointId ? this.ctx.sketch.getPoint(this.startPointId) : undefined;
+		return typeof this.start === 'string' ? this.ctx.sketch.getPoint(this.start) : this.start?.worldPos;
 	}
 
 	private updateMeasurements(): void {
 		const start = this.getStartPoint();
 		if (!start || !this.lastPointer) return;
-		const { end } = this.getSegmentGeometry(start, this.lastPointer.world, this.lastPointer.snap);
-		this.popup.updateValueIfUnlocked('length', start.distanceTo(end));
-		this.popup.updateValueIfUnlocked('angle', start.angleToPointDeg(end));
+		const { start: from, end } = this.getSegmentGeometry(start, this.lastPointer.world, this.lastPointer.snap);
+		this.popup.updateValueIfUnlocked('length', from.distanceTo(end));
+		this.popup.updateValueIfUnlocked('angle', from.angleToPointDeg(end));
 	}
 
 	private getSegmentGeometry(start: Vec2, world: Vec2, snap: SnapResult | null) {
 		if (this.ctx.isSnapModifierPressed) snap = null;
 		const length = this.popup.isLocked('length') ? this.popup.getNumericValue('length') : undefined;
 		const angle = this.popup.isLocked('angle') ? this.popup.getNumericValue('angle') : undefined;
-		const inference =
-			angle === undefined && this.ctx.isSnappingEnabled !== false && !this.ctx.isSnapModifierPressed
-				? findLineDirectionSnap(this.ctx.sketch, this.ctx.viewport, start, world, snap, length, this.origins)
-				: null;
+		const canInfer = angle === undefined && this.ctx.isSnappingEnabled !== false && !this.ctx.isSnapModifierPressed;
+		if (canInfer && length === undefined && this.start && typeof this.start !== 'string' && snap) {
+			const common = findCommonTangent(this.ctx.sketch, this.start, snap, world, this.ctx.viewport.zoom);
+			if (common) return { start: common.start, end: common.end, length, angle, inference: common, snap: null };
+		}
+		const inference = canInfer
+			? findLineDirectionSnap(this.ctx.sketch, this.ctx.viewport, start, world, snap, length, this.origins)
+			: null;
 		let end: Vec2;
 		if (inference) {
 			end = inference.end;
@@ -163,7 +203,7 @@ export class LineTool extends BaseTool {
 			end = this.resolveEnd(start, world, snap, length, angle);
 			if (snap && end.distanceTo(snap.worldPos) >= 1e-6) snap = null;
 		}
-		return { end, length, angle, inference, snap };
+		return { start, end, length, angle, inference, snap };
 	}
 
 	private resolveEnd(start: Vec2, world: Vec2, snap: SnapResult | null, length?: number, angle?: number) {
@@ -183,8 +223,8 @@ export class LineTool extends BaseTool {
 		return start.clone().addScaledVector(direction, length);
 	}
 
-	private startSegment(pointId: string, client: Vec2, onTarget = false): void {
-		this.startPointId = pointId;
+	private startSegment(point: string | SnapResult, client: Vec2, onTarget = false): void {
+		this.start = point;
 		this.startOnTarget = onTarget;
 		this.lastPointer = { world: this.getStartPoint()!, snap: null, client };
 		this.origins = tangentOrigins(this.ctx.sketch, this.lastPointer.world);
@@ -199,15 +239,38 @@ export class LineTool extends BaseTool {
 	}
 
 	private finishSegment(pointer: LinePointer): boolean {
-		const start = this.getStartPoint();
-		const startId = this.startPointId;
-		if (!start || !startId) return false;
+		const initial = this.getStartPoint();
+		if (!initial || !this.start) return false;
 
-		const { end, length, angle, inference, snap } = this.getSegmentGeometry(start, pointer.world, pointer.snap);
+		const { start, end, length, angle, inference, snap } = this.getSegmentGeometry(
+			initial,
+			pointer.world,
+			pointer.snap
+		);
 		if (length !== undefined && length <= 0) return false;
 		if (start.distanceTo(end) < 1e-9) return false;
 
 		const { sketch } = this.ctx;
+		if (inference?.kind === 'commonTangent') {
+			sketch.withDeferredSolve(() => {
+				const a = sketch.addPoint(start);
+				const b = sketch.addPoint(end);
+				const line = sketch.addLine(a.id, b.id, this.ctx.lineType);
+				for (const [point, curve] of [
+					[a, inference.startCurve],
+					[b, inference.endCurve],
+				] as const) {
+					sketch.addPointOnCircleConstraint(point.id, curve.id);
+					sketch.addTangentConstraint(line.id, curve.id);
+				}
+			});
+			sketch.commitTransaction();
+			this.resetDrawing();
+			this.ctx.requestRender();
+			return true;
+		}
+		const startId = typeof this.start === 'string' ? this.start : sketch.addPoint(start).id;
+		if (typeof this.start !== 'string') this.ctx.applySnapConstraintIfNeeded?.(startId, this.start);
 		const hitAxis = snap?.type === 'line' && (snap.id === 'axis_x' || snap.id === 'axis_y');
 		const hitPrimitive =
 			snap?.type === 'point'
@@ -271,7 +334,7 @@ export class LineTool extends BaseTool {
 	}
 
 	private resetDrawing(): void {
-		this.startPointId = null;
+		this.start = null;
 		this.origins = [];
 		this.lastPointer = null;
 		this.popup.hide();
