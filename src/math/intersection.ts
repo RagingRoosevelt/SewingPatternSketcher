@@ -670,6 +670,20 @@ function roundContactPoint(sketch: SketchDocument, curve: GeoCircle | GeoArc, c:
 	}
 }
 
+function remapRoundConstraint(sketch: SketchDocument, c: IConstraint, fromId: string, toId: string): void {
+	const data = serializeConstraint(c);
+	if (data.type === 'tangent_circle_circle' || data.type === 'equal_radius') {
+		if (data.circle1Id === fromId) data.circle1Id = toId;
+		else data.circle2Id = toId;
+		if (data.type === 'tangent_circle_circle' && data.outerCircleId === fromId) data.outerCircleId = toId;
+	} else if (data.type === 'tangent_line_circle' || data.type === 'point_on_circle') {
+		data.circleId = toId;
+	} else return;
+	data.entityIds = data.entityIds.map(id => (id === fromId ? toId : id));
+	const updated = deserializeConstraint(data);
+	if (updated) sketch.constraints.set(updated.id, updated);
+}
+
 /** Keep each contact on the fragment that still contains its point of contact. */
 function reassignRoundContacts(
 	sketch: SketchDocument,
@@ -692,24 +706,19 @@ function reassignRoundContacts(
 			if (retained) sketch.removeConstraint(c.id);
 			continue;
 		}
-		if (fragment.id === curve.id) continue;
-		const data = serializeConstraint(c);
-		if (data.type === 'tangent_circle_circle') {
-			if (data.circle1Id === curve.id) data.circle1Id = fragment.id;
-			else data.circle2Id = fragment.id;
-			if (data.outerCircleId === curve.id) data.outerCircleId = fragment.id;
-		} else if (data.type === 'tangent_line_circle' || data.type === 'point_on_circle') {
-			data.circleId = fragment.id;
-		} else continue;
-		data.entityIds = data.entityIds.map(id => (id === curve.id ? fragment.id : id));
-		const updated = deserializeConstraint(data);
-		if (updated) sketch.constraints.set(updated.id, updated);
+		if (fragment.id !== curve.id) remapRoundConstraint(sketch, c, curve.id, fragment.id);
 	}
 }
 
 function replaceRoundCurve(sketch: SketchDocument, curve: GeoCircle | GeoArc, arcs: SketchArc[]): void {
 	const constraints = sketch.getConstraintsForEntity(curve.type, curve.id);
 	reassignRoundContacts(sketch, curve, arcs, constraints);
+	// Trimming a circle replaces it with one arc. Transfer every Equal link before orphan cleanup.
+	if (arcs.length === 1) {
+		for (const c of constraints) {
+			if (c.type === 'equal_radius') remapRoundConstraint(sketch, c, curve.id, arcs[0].id);
+		}
+	}
 	const radius = constraints.find(c => c instanceof RadiusConstraint);
 	sketch.removeEntity(curve.id);
 	if (radius?.targetRadius) {

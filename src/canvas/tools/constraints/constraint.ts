@@ -482,8 +482,17 @@ export class ConstraintTool extends BaseTool {
 						cCount === 1 &&
 						sketch.canAddCircleToLineDistanceConstraint([...sel.circleIds, ...sel.arcIds][0], [...sel.lineIds][0]))
 				);
-			case 'equal':
-				return (lCount === 2 && pCount === 0 && cCount === 0) || (cCount === 2 && pCount === 0 && lCount === 0);
+			case 'equal': {
+				if (lCount + cCount < 2 || (lCount > 0 && cCount > 0)) return false;
+				// Box selection also picks up the curves' endpoints and centers.
+				const extraPoints = new Set(sel.pointIds);
+				for (const id of [...sel.lineIds, ...sel.circleIds, ...sel.arcIds]) {
+					const curve = sketch.getPrimitive(id);
+					if (!curve) return false;
+					for (const pointId of curve.getPointIds(sketch)) extraPoints.delete(pointId);
+				}
+				return extraPoints.size === 0;
+			}
 			case 'parallel':
 			case 'perpendicular':
 				return lCount === 2 && pCount === 0 && cCount === 0;
@@ -579,7 +588,7 @@ export class ConstraintTool extends BaseTool {
 		const sIds = [...sel.splineIds];
 
 		let applied = false;
-		let referenceDimensionApplied = false;
+		let needsSolve = true;
 		let toastMsg = '';
 
 		const openDimensionEditor = (
@@ -594,7 +603,7 @@ export class ConstraintTool extends BaseTool {
 		const applyDim = (c: any, appliedMsg: string, editingMsg?: string, existed = false) => {
 			if (!c) return;
 			applied = true;
-			referenceDimensionApplied = !!c.isReference;
+			needsSolve = !c.isReference;
 			toastMsg = c.isReference ? 'Reference dimension created' : existed && editingMsg ? editingMsg : appliedMsg;
 			openDimensionEditor(c);
 		};
@@ -793,13 +802,18 @@ export class ConstraintTool extends BaseTool {
 				break;
 			}
 			case 'equal': {
-				if (lIds.length === 2) {
-					sketch.addEqualLengthConstraint(lIds[0], lIds[1]);
-					applyResult(true, 'Equal length constraint applied');
-				} else if (cIds.length === 2) {
-					sketch.addEqualRadiusConstraint(cIds[0], cIds[1]);
-					applyResult(true, 'Equal radius constraint applied');
-				}
+				if (!ConstraintTool.canApplyConstraint(sketch, type)) break;
+				const byLength = lIds.length > 0;
+				const [anchor, ...others] = byLength ? lIds : cIds;
+				// Solve the whole group together so rejection and undo cover every new pair.
+				sketch.withDeferredSolve(() => {
+					for (const id of others) {
+						if (byLength) sketch.addEqualLengthConstraint(anchor, id);
+						else sketch.addEqualRadiusConstraint(anchor, id);
+					}
+				});
+				needsSolve = false;
+				applyResult(true, `Equal ${byLength ? 'length' : 'radius'} constraint${others.length > 1 ? 's' : ''} applied`);
 				break;
 			}
 			case 'parallel':
@@ -913,7 +927,7 @@ export class ConstraintTool extends BaseTool {
 
 		if (applied) {
 			if (toastMsg) opts.showToast(toastMsg);
-			if (!referenceDimensionApplied) sketch.solve();
+			if (needsSolve) sketch.solve();
 			opts.requestRender?.();
 		}
 

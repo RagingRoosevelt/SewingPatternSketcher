@@ -6,6 +6,7 @@ import { SketchDocument } from '../src/model/sketch';
 import { ArcEndpointsConstraint } from '../src/solver/constraints/arcEndpoints';
 import {
 	AngleConstraint,
+	EqualRadiusConstraint,
 	PointOnCircleConstraint,
 	RadiusConstraint,
 	TangentCircleCircleConstraint,
@@ -101,6 +102,60 @@ test('trimming the middle retains one radius dimension driving both fragments', 
 	);
 	assert.ok(sketch.updateDimensionalConstraint(radius.id, 12));
 	for (const fragment of sketch.arcs.values()) assert.ok(Math.abs(fragment.radius - 12) < 1e-6);
+});
+
+test('trimming both circles in an Equal group keeps their links to each other and to an arc', () => {
+	const { sketch, pt, cut } = scene();
+	const a = sketch.addCircle(pt(0, 0).id, 10);
+	const b = sketch.addCircle(pt(40, 0).id, 10);
+	const arc = sketch.addArc(pt(80, 0).id, pt(90, 0, false).id, pt(70, 0, false).id, 10);
+	const ab = sketch.addEqualRadiusConstraint(a.id, b.id)!;
+	const ca = sketch.addEqualRadiusConstraint(arc.id, a.id)!;
+	const radius = sketch.addRadiusConstraint(arc.id, 10)!;
+	sketch.addLine(pt(-20, 0).id, pt(60, 0).id);
+	sketch.clearHistory();
+
+	const checkPair = (id: string, first: string, second: string) => {
+		const equal = sketch.constraints.get(id);
+		assert.ok(equal instanceof EqualRadiusConstraint);
+		assert.deepEqual([equal.circle1Id, equal.circle2Id], [first, second]);
+		assert.deepEqual(equal.entityIds, [first, second]);
+	};
+	cut(a.id, 0, -10);
+	const first = [...sketch.arcs.values()].find(item => item.centerId === a.centerId)!;
+	checkPair(ab.id, first.id, b.id);
+	checkPair(ca.id, arc.id, first.id);
+	cut(b.id, 40, -10);
+	const second = [...sketch.arcs.values()].find(item => item.centerId === b.centerId)!;
+	checkPair(ab.id, first.id, second.id);
+	assert.ok(sketch.undo());
+	checkPair(ab.id, first.id, b.id);
+	assert.ok(sketch.redo());
+	checkPair(ab.id, first.id, second.id);
+	checkPair(ca.id, arc.id, first.id);
+	assert.ok(sketch.updateDimensionalConstraint(radius.id, 12));
+	for (const item of sketch.arcs.values()) assert.ok(Math.abs(item.radius - 12) < 1e-6);
+});
+
+test('trimming an arc end or middle keeps every surviving fragment equal to its linked circle', () => {
+	for (const middle of [false, true]) {
+		const { sketch, pt, cut } = scene();
+		const circle = sketch.addCircle(pt(40, 0).id, 10);
+		const arc = sketch.addArc(pt(0, 0).id, pt(10, 0, false).id, pt(-10, 0, false).id, 10);
+		const equal = sketch.addEqualRadiusConstraint(circle.id, arc.id)!;
+		const radius = sketch.addRadiusConstraint(circle.id, 10, 'radius')!;
+		if (middle) {
+			sketch.addLine(pt(-20, 6).id, pt(20, 6).id);
+			cut(arc.id, 0, 10);
+		} else {
+			sketch.addLine(pt(0, -20).id, pt(0, 20).id);
+			cut(arc.id, 7, 7);
+		}
+		assert.equal(sketch.arcs.size, middle ? 2 : 1);
+		assert.equal(sketch.constraints.get(equal.id), equal);
+		assert.ok(sketch.updateDimensionalConstraint(radius.id, 12));
+		for (const fragment of sketch.arcs.values()) assert.ok(Math.abs(fragment.radius - 12) < 1e-6);
+	}
 });
 
 test('the reference angle measures the trimmed arc using its new endpoint', () => {
