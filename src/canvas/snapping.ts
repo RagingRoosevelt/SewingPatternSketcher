@@ -1,5 +1,6 @@
-import { screenQueryCurve, snapPrimitives } from './geometryQueries';
-import type { GeoCurve } from '../math/intersection';
+import { collectSnapNeighbors, screenQueryCurve, snapPrimitives } from './geometryQueries';
+import { applySnapFeature, findSnapFeature } from './snapFeatures';
+import { isWithinCurveSpan, type GeoCurve } from '../math/intersection';
 import { getQueryKernel } from '../math/queries';
 import type { SketchDocument } from '../model/sketch';
 import type { SketchLine, SketchPoint } from '../model/types';
@@ -110,16 +111,13 @@ function snapReferenceCurves(
 	curves: readonly GeoCurve[],
 	viewport: Viewport,
 	screenPos: Vec2,
-	threshold: number
+	threshold: number,
+	nearby?: GeoCurve[]
 ): SnapResult | null {
 	if (!curves.length) return null;
-	const hit = getQueryKernel().closest(
-		curves.map(curve => screenQueryCurve(curve, viewport)),
-		screenPos,
-		threshold,
-		true,
-		SNAP_GEOMETRY_DISTANCE_PX
-	);
+	const screenCurves = curves.map(curve => screenQueryCurve(curve, viewport));
+	if (nearby) collectSnapNeighbors(curves, screenCurves, screenPos, nearby);
+	const hit = getQueryKernel().closest(screenCurves, screenPos, threshold, true, SNAP_GEOMETRY_DISTANCE_PX);
 	if (!hit?.point) return null;
 
 	const curve = curves[hit.index];
@@ -247,7 +245,27 @@ export function findSnapTarget(
 		}
 	}
 
-	if (foundPoint) return foundPoint;
+	if (foundPoint) {
+		// Keep sharing the existing vertex when a quadrant is an ellipse control.
+		if (isSnappingEnabled) {
+			for (const group of [sketch.ellipses, sketch.ellipticalArcs]) {
+				for (const ellipse of group.values()) {
+					if (foundPoint.id === ellipse.majorAxisPointId || foundPoint.id === ellipse.minorAxisPointId) {
+						if (ellipse.type === 'elliptical_arc') {
+							const arc = ellipse.toGeoCurve(sketch);
+							if (!arc || !isWithinCurveSpan(foundPoint.worldPos, arc)) continue;
+						}
+						foundPoint.feature = {
+							kind: 'quadrant',
+							axis: foundPoint.id === ellipse.majorAxisPointId ? 'major' : 'minor',
+						};
+						return foundPoint;
+					}
+				}
+			}
+		}
+		return foundPoint;
+	}
 
 	// Priority 2: Line, Circle/Arc, Ellipse & Spline snapping
 	const geomSnapDistPx = SNAP_GEOMETRY_DISTANCE_PX;
@@ -267,9 +285,15 @@ export function findSnapTarget(
 
 		candidates.push(prim);
 	}
-	const foundGeom = snapPrimitives(candidates, sketch, viewport, screenPos, geomSnapDistPx);
+	const nearby: GeoCurve[] | undefined = isSnappingEnabled ? [] : undefined;
+	const foundGeom = snapPrimitives(candidates, sketch, viewport, screenPos, geomSnapDistPx, nearby);
 	const referenceSnap =
-		references && snapReferenceCurves(references.curves, viewport, screenPos, foundGeom?.dist ?? geomSnapDistPx);
+		references &&
+		snapReferenceCurves(references.curves, viewport, screenPos, foundGeom?.dist ?? geomSnapDistPx, nearby);
+	if (nearby?.length) {
+		const feature = findSnapFeature(nearby, viewport, screenPos, references?.curves);
+		if (feature) return feature;
+	}
 	const geometrySnap: SnapResult | null =
 		referenceSnap ||
 		(foundGeom && {
@@ -333,6 +357,12 @@ export function findSnapTarget(
 
 export function applySnapConstraint(sketch: SketchDocument, pointId: string, snap: SnapResult | null): void {
 	if (!snap || !snap.id) return;
+	if (snap.feature && snap.type !== 'point') {
+		if (applySnapFeature(sketch, pointId, snap.id, snap.feature)) {
+			showToast(`Point constrained to ${snap.feature.kind}`);
+		}
+		return;
+	}
 	if (snap.type === 'point' && snap.id !== pointId) {
 		if (snap.id === 'origin') {
 			if (sketch.addOriginCoincidentConstraint(pointId)) {

@@ -354,7 +354,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 			const world = this.viewport.screenToWorld(screen);
 			const snap = isDrawingPrimitiveTool(this.activeTool) ? this.computeToolSnap(screen) : null;
 			if (snap) {
-				this.renderer.renderSnapIndicator(snap.screenPos, snap.type, false);
+				this.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
 			}
 			this.activeToolInstance.renderPreview?.(this.createToolRenderContext(screen, world, snap));
 		}

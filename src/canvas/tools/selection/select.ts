@@ -569,7 +569,7 @@ export class SelectTool extends BaseTool {
 			host.sketch.dragPoint(host.draggedPointId, targetWorld.x, targetWorld.y);
 			host.render();
 			if (snap && targetWorld.equals(snap.worldPos)) {
-				host.renderer?.renderSnapIndicator?.(snap.screenPos, snap.type, true);
+				host.renderer?.renderSnapIndicator?.(snap.screenPos, snap.feature?.kind ?? snap.type, true);
 			} else {
 				host.renderer?.clearPreviews?.();
 			}

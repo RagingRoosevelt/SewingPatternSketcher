@@ -11,6 +11,7 @@ import {
 import type { SketchDocument } from '../model/sketch';
 import type { GeoCurve } from '../math/intersection';
 import type { QueryCurve } from '../kernel/queryTypes';
+import { SNAP_FEATURE_DISTANCE_PX } from './distances';
 import { getQueryKernel } from '../math/queries';
 import { Vec2 } from '../math/vector';
 import type { Viewport } from './viewport';
@@ -83,12 +84,27 @@ export function closestPrimitive<T>(
 	return hit ? entries[hit.index].item : null;
 }
 
+/** Only intersect curves inside the cursor tolerance. Reuse the screen
+ * geometry prepared for the ordinary snap query, including spline segments. */
+export function collectSnapNeighbors(
+	world: readonly GeoCurve[],
+	screen: QueryCurve[],
+	cursor: Vec2,
+	nearby: GeoCurve[]
+): void {
+	const distances = getQueryKernel().distances(screen, cursor, SNAP_FEATURE_DISTANCE_PX);
+	distances.forEach((distance, i) => {
+		if (distance !== null && distance <= SNAP_FEATURE_DISTANCE_PX) nearby.push(world[i]);
+	});
+}
+
 export function snapPrimitives(
 	items: readonly ISketchPrimitive[],
 	sketch: SketchDocument,
 	viewport: Viewport,
 	screen: Vec2,
-	threshold: number
+	threshold: number,
+	nearby?: GeoCurve[]
 ): PrimitiveSnapCandidate | null {
 	if (!items.every(item => canBatchQuery(item, 'snapTo'))) {
 		let best: PrimitiveSnapCandidate | null = null,
@@ -107,14 +123,19 @@ export function snapPrimitives(
 		return world ? [{ item, world, screen: screenQueryCurve(world, viewport) }] : [];
 	});
 	if (!entries.length) return null;
-	const snap = getQueryKernel().closest(
-		entries.map(e => e.screen),
-		screen,
-		threshold,
-		true,
-		threshold
-	);
+	const curves = entries.map(e => e.screen);
+	const snap = getQueryKernel().closest(curves, screen, threshold, true, threshold);
 	if (!snap?.point) return null;
+	if (nearby && snap.distance <= SNAP_FEATURE_DISTANCE_PX) {
+		if (entries.length === 1) nearby.push(entries[0].world);
+		else
+			collectSnapNeighbors(
+				entries.map(e => e.world),
+				curves,
+				screen,
+				nearby
+			);
+	}
 	const { item, world } = entries[snap.index],
 		screenPos = Vec2.from(snap.point);
 	return {

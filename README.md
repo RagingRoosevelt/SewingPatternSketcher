@@ -19,6 +19,8 @@ Try it online: **[https://damir3.github.io/SVGSketcher/](https://damir3.github.i
 
 Click the DoF badge in the footer to toggle motion arrows. Purple arrows show how points can move, including sliding along a line and rotating around a fixed center. Orange arrows mark adjustable radii. Linked points can share a degree of freedom, so several arrows may correspond to a single DoF.
 
+With snapping enabled, look for a triangle at a segment or circular arc midpoint, an X at a curve intersection, or a diamond at a circle or ellipse quadrant. Placing a point there adds constraints that follow the geometry. Existing vertices take priority. Hold Command on macOS or Ctrl on Windows and Linux to bypass snapping.
+
 ## Development
 
 Start the local development server:

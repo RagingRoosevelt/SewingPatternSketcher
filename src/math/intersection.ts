@@ -237,7 +237,7 @@ function toKernelCurve(curve: GeoCurve): KernelCurve | null {
 	return null;
 }
 
-function isWithinCurveSpan(p: Vec2, curve: GeoCurve): boolean {
+export function isWithinCurveSpan(p: Vec2, curve: GeoCurve): boolean {
 	if (curve.type === 'arc') return isPointOnArc(p, curve);
 	if (curve.type === 'elliptical_arc') return isPointOnEllipticalArc(p, curve);
 	return true;

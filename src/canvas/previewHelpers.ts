@@ -1,3 +1,4 @@
+import type { SnapIndicator } from './tools/types';
 import { polygonVertices } from '../math/construction';
 import { ellipseAxes, ellipseParameterAtPoint, ellipsePointAtParameter } from '../math/ellipse';
 import { Vec2 } from '../math/vector';
@@ -483,14 +484,32 @@ export function renderTracePreviewVisual(
 export function renderSnapIndicatorVisual(
 	overlayGroup: SVGGElement,
 	s: Vec2,
-	type: 'point' | 'line' | 'circle' | 'spline' | 'ellipse' | 'grid' = 'point',
+	type: SnapIndicator = 'point',
 	clearFirst = true
 ): void {
 	if (clearFirst) {
 		overlayGroup.innerHTML = '';
 	}
 
-	if (type === 'line' || type === 'circle' || type === 'spline' || type === 'ellipse') {
+	if (type === 'midpoint' || type === 'intersection' || type === 'quadrant') {
+		const marker = createSvgElement(
+			'g',
+			{
+				class: `snap-${type}`,
+				transform: `translate(${s.x} ${s.y})`,
+				'pointer-events': 'none',
+			},
+			overlayGroup
+		);
+		const shape = {
+			midpoint: 'M0 -7 L7 5 H-7 Z',
+			intersection: 'M-5 -5 L5 5 M-5 5 L5 -5',
+			quadrant: 'M0 -7 L7 0 L0 7 L-7 0 Z M-2 0 H2 M0 -2 V2',
+		}[type];
+		const attrs = { ...SNAP_OBJECT_ATTRS, fill: 'none', 'stroke-linecap': 'round' };
+		createSvgPath(shape, { ...attrs, stroke: COLORS.background, 'stroke-width': 3.5 }, marker);
+		createSvgPath(shape, attrs, marker);
+	} else if (type === 'line' || type === 'circle' || type === 'spline' || type === 'ellipse') {
 		const d = 7;
 		createSvgElement(
 			'polygon',

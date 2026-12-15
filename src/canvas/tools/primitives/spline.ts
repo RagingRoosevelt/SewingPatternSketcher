@@ -190,7 +190,7 @@ export class SplineTool extends BaseTool {
 		);
 		this.checkmarkPos = checkmarkPos;
 		if (snap) {
-			this.ctx.renderer.renderSnapIndicator(snap.screenPos, snap.type, false);
+			this.ctx.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
 		}
 	}
 

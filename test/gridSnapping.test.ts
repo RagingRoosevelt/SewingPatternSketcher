@@ -401,7 +401,8 @@ describe('Grid Snapping & Drag Precision', () => {
 		const viewport = new Viewport(800, 600);
 		viewport.zoom = 4;
 		const start = sketch.addPoint(new Vec2(-10, 2));
-		const end = sketch.addPoint(new Vec2(50, 32));
+		// Keep the midpoint clear of the coordinate-only snap probes below.
+		const end = sketch.addPoint(new Vec2(80, 47));
 		const line = sketch.addLine(start.id, end.id);
 		const options = { activeTool: 'line', isSnappingEnabled: true, isSnapModifierPressed: false } as const;
 

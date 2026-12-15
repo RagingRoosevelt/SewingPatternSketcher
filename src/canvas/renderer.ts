@@ -1,3 +1,4 @@
+import type { SnapIndicator } from './tools/types';
 import type { SvgExportDimensions } from '../model/io/svgIO';
 import { AABB } from '../math/aabb';
 import type { SketchImage } from '../model/image';
@@ -755,11 +756,7 @@ export class SVGRenderer {
 		renderAnglePreviewVisual(this.previewGroup, sCenter, sRay1, sRay2, cursor, angleDeg, sp1, sp2, sp3, sp4);
 	}
 
-	renderSnapIndicator(
-		s: Vec2,
-		type: 'point' | 'line' | 'circle' | 'spline' | 'ellipse' | 'grid' = 'point',
-		clearFirst = true
-	): void {
+	renderSnapIndicator(s: Vec2, type: SnapIndicator = 'point', clearFirst = true): void {
 		renderSnapIndicatorVisual(this.overlayGroup, s, type, clearFirst);
 	}
 

@@ -82,9 +82,17 @@ export type ToolType =
 	| DrawingPrimitiveToolType
 	| ConstraintToolType;
 
+export type SnapFeature =
+	| { kind: 'midpoint' }
+	| { kind: 'intersection'; otherId: string }
+	| { kind: 'quadrant'; axis: 'x' | 'y' | 'major' | 'minor' };
+
+export type SnapIndicator = SnapResult['type'] | SnapFeature['kind'];
+
 export interface SnapResult {
 	type: 'point' | 'line' | 'circle' | 'spline' | 'ellipse' | 'grid';
 	id?: string;
+	feature?: SnapFeature;
 	/** Coordinate from fixed geometry outside the editable document. */
 	reference?: true;
 	worldPos: Vec2;

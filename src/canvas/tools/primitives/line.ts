@@ -22,7 +22,7 @@ export class LineTool extends BaseTool {
 	});
 
 	private startPointId: string | null = null;
-	private startOnReference = false;
+	private startOnTarget = false;
 	private lastPointer: LinePointer | null = null;
 
 	override activate(ctx: ToolContext): void {
@@ -53,7 +53,7 @@ export class LineTool extends BaseTool {
 			startId = sketch.addPoint(snap?.worldPos ?? world).id;
 			this.ctx.applySnapConstraintIfNeeded?.(startId, snap);
 		}
-		this.startSegment(startId, e.client, snap?.reference);
+		this.startSegment(startId, e.client, !!(snap?.reference || snap?.feature));
 	}
 
 	override onMouseMove(e: ToolMouseEvent): void {
@@ -121,9 +121,9 @@ export class LineTool extends BaseTool {
 		return { end: start.clone().addScaledVector(direction, length), length, angle };
 	}
 
-	private startSegment(pointId: string, client: Vec2, onReference = false): void {
+	private startSegment(pointId: string, client: Vec2, onTarget = false): void {
 		this.startPointId = pointId;
-		this.startOnReference = onReference;
+		this.startOnTarget = onTarget;
 		this.lastPointer = { world: this.getStartPoint()!, snap: null, client };
 		this.popup.resetField('length', 0);
 		this.popup.resetField('angle', 0);
@@ -165,9 +165,9 @@ export class LineTool extends BaseTool {
 
 		const line = sketch.addLine(startId, endId, this.ctx.lineType);
 		if (angle === undefined) {
-			// A near-horizontal or near-vertical constraint would move a point off its reference.
+			// Inferring a near-axis direction must not move a snapped feature.
 			const alreadyAligned = Math.abs(end.x - start.x) < 1e-9 || Math.abs(end.y - start.y) < 1e-9;
-			if (alreadyAligned || (!this.startOnReference && !snap?.reference)) {
+			if (alreadyAligned || (!this.startOnTarget && !snap?.reference && !snap?.feature)) {
 				this.ctx.applyAutoOrientationConstraint?.(startId, endId);
 			}
 		} else {
