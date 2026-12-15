@@ -34,6 +34,7 @@ import { type Description, point, scalar, constant } from './nativeConstraintDat
 import { describePatternConstraint } from './nativePatterns';
 import { describeSplineConstraint } from './nativeSplines';
 import { AutomaticSplineHandlesConstraint } from './constraints/automaticSplineHandles';
+import { readParamPoint } from './constraints/base';
 export interface ConstraintRow {
 	constraint: IConstraint;
 	row: number;
@@ -300,6 +301,27 @@ export function describeNativeConstraint(c: IConstraint): Description | Descript
 	return describePatternConstraint(c) ?? describeSplineConstraint(c);
 }
 
+// At a contact endpoint, signed distance to the line and distance to the
+// endpoint have the same first derivative. Use the independent normal
+// direction instead, only while the endpoint is constrained to this circle.
+function circularContacts(constraints: IConstraint[]) {
+	const contacts = new Map<string, Set<string>>();
+	const add = (circle: string, point: string) => {
+		let ids = contacts.get(circle);
+		if (!ids) contacts.set(circle, (ids = new Set()));
+		ids.add(point);
+	};
+	for (const c of constraints) {
+		if (c.isReference || c.isSoft) continue;
+		if (c instanceof PointOnCircleConstraint && describeNativeConstraint(c)) add(c.circleId, c.pointId);
+		if (c instanceof ArcEndpointsConstraint && describeNativeConstraint(c)) {
+			add(c.arcId, c.startPointId);
+			add(c.arcId, c.endPointId);
+		}
+	}
+	return contacts;
+}
+
 /** Records: [kind, allRow, hardRow/-1, weight, a, b, refCount, ...[freeIndex/-1, constant]]. */
 export function compileNativeConstraints(
 	constraints: IConstraint[],
@@ -313,9 +335,27 @@ export function compileNativeConstraints(
 	let row = 0,
 		hardRow = 0,
 		nativeCount = 0;
+	let contacts: ReturnType<typeof circularContacts> | undefined;
 	for (const constraint of constraints) {
 		if (constraint.isReference) continue;
-		const description = descriptions?.get(constraint) ?? describeNativeConstraint(constraint);
+		let description = descriptions?.get(constraint) ?? describeNativeConstraint(constraint);
+		if (constraint instanceof TangentLineCircleConstraint && description && !constraint.isSoft) {
+			contacts ??= circularContacts(constraints);
+			const { circleId, circleCenterId, lineP1Id, lineP2Id } = constraint;
+			const ids = contacts.get(circleId);
+			const contact = ids?.has(lineP1Id) ? lineP1Id : ids?.has(lineP2Id) ? lineP2Id : null;
+			if (contact && !(ids?.has(lineP1Id) && ids.has(lineP2Id))) {
+				// Keep the signed distance equation if the line has crossed the center.
+				const a = readParamPoint(values, lineP1Id);
+				const direction = readParamPoint(values, lineP2Id).sub(a);
+				const side = readParamPoint(values, circleCenterId).sub(a).cross(direction);
+				if (side * constraint.initialSide > 0) {
+					description = describeNativeConstraint(
+						new PerpendicularConstraint(constraint.id, lineP1Id, lineP2Id, circleCenterId, contact)
+					);
+				}
+			}
+		}
 		const count = constraint.getEquationsCount();
 		const parts = Array.isArray(description) ? description : description ? [description] : null;
 		const records: number[][] = [];

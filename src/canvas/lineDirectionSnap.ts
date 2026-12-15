@@ -3,32 +3,49 @@ import type { SketchDocument } from '../model/sketch';
 import { SNAP_FEATURE_DISTANCE_PX, SNAP_POINT_DISTANCE_PX } from './distances';
 import type { SnapResult } from './tools/types';
 import type { Viewport } from './viewport';
+import { findTangentSnap, tangentOrigins, type TangentSnap } from './lineTangentSnap';
 
-export interface LineDirectionSnap {
-	kind: 'parallel' | 'perpendicular';
-	lineId: string;
-	end: Vec2;
-}
+export type LineDirectionSnap =
+	| TangentSnap
+	| {
+			kind: 'parallel' | 'perpendicular';
+			lineId: string;
+			end: Vec2;
+	  };
 
 const SIN_ONE_DEGREE = Math.sin(Math.PI / 180);
 
 /** Prefer a closer angular match, then the segment closest to either end.
- * A point or curve snap takes precedence, except for dropping a perpendicular
- * directly onto the segment under the cursor. */
+ * Keep point snaps. On a curve, only infer a tangent or a perpendicular
+ * that ends on the curve itself. */
 export function findLineDirectionSnap(
 	sketch: SketchDocument,
 	viewport: Viewport,
 	start: Vec2,
 	cursor: Vec2,
 	snap: SnapResult | null,
-	length?: number
+	length?: number,
+	origins = tangentOrigins(sketch, start)
 ): LineDirectionSnap | null {
-	if (snap && snap.type !== 'grid' && (snap.type !== 'line' || snap.feature || length !== undefined)) return null;
 	const delta = new Vec2().subVectors(cursor, start);
 	const span = delta.length();
 	const { zoom } = viewport;
 	if (span * zoom <= SNAP_POINT_DISTANCE_PX) return null;
 	const tolerance = Math.min(span * SIN_ONE_DEGREE, SNAP_FEATURE_DISTANCE_PX / zoom);
+	if (origins.length || snap?.type === 'circle') {
+		const tangent = findTangentSnap(
+			sketch,
+			origins,
+			start,
+			cursor,
+			snap,
+			tolerance,
+			SNAP_FEATURE_DISTANCE_PX / zoom,
+			length
+		);
+		if (tangent) return tangent;
+	}
+	if (snap && snap.type !== 'grid' && (snap.type !== 'line' || snap.feature || length !== undefined)) return null;
 
 	if (snap?.type === 'line') {
 		const line = snap.id && sketch.lines.get(snap.id);
