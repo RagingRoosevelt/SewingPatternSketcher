@@ -1251,6 +1251,35 @@ impl Program {
         }
     }
 
+    /// Query local mobility at the current state, without running a solve or
+    /// committing a trial step. The first 2*points columns are x/y pairs.
+    pub fn point_motions(
+        &self,
+        state: &[f64],
+        points: usize,
+        fallback: &[(usize, usize, f64)],
+    ) -> Result<Vec<[f64; 3]>, &'static str> {
+        if points > self.n / 2 || state.iter().any(|v| !v.is_finite()) {
+            return Err("Invalid point motion query");
+        }
+        let (_, mut rows) = self.evaluate_sparse(state, true)?;
+        for &(row, column, value) in fallback {
+            if row >= rows.len() || self.hard_covered[row] || column >= self.n || !value.is_finite()
+            {
+                return Err("Invalid point motion Jacobian entry");
+            }
+            rows[row].push((column, value));
+        }
+        if !fallback.is_empty() {
+            for (row, &covered) in rows.iter_mut().zip(&self.hard_covered) {
+                if !covered {
+                    merge_sparse_row(row);
+                }
+            }
+        }
+        Ok(crate::matrix::point_motions(rows, self.n, points))
+    }
+
     pub fn evaluate_sparse(
         &self,
         state: &[f64],

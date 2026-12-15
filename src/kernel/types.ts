@@ -18,7 +18,7 @@ import type { ConstructionKernel } from './constructionTypes';
 import type { TextGeometryKernel } from './textTypes';
 
 /** Versioned, UI-independent boundary for migrated kernel operations. */
-export const GEOMETRY_KERNEL_API_VERSION = 38;
+export const GEOMETRY_KERNEL_API_VERSION = 39;
 export const KERNEL_CURVE_STRIDE = 9;
 export const MAX_BEZIER_INTERSECTION_CANDIDATES = 17;
 // The existing sampled conic algorithm can emit one candidate per interval, including coincident curves.
@@ -48,6 +48,14 @@ export interface GeometryKernel {
 	/** Candidate points in world coordinates, one result per pair. Filter arc spans before deduplication. */
 	intersectPairs(pairs: readonly IntersectionPair[]): Point2[][];
 	solveSystem: KernelSolve;
+	/** Leading x/y pairs project to [rank, dx, dy] triples. Remaining variables still participate. */
+	pointMotions(
+		values: Float64Array,
+		native: Float64Array,
+		fallback: Float64Array,
+		equations: number,
+		points: number
+	): Float64Array;
 	spline: SplineKernel;
 	findRegions: RegionKernel;
 	editing: EditingKernel;

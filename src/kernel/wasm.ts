@@ -58,6 +58,7 @@ export interface WasmKernelBindings {
 	find_regions_packed: RegionBinding;
 	spline_geometry: SplineGeometryBinding;
 	api_version(): number;
+	point_motions: GeometryKernel['pointMotions'];
 	intersect_pairs(data: Float64Array): Float64Array;
 	solve_system(
 		values: Float64Array,
@@ -156,6 +157,7 @@ function encodeCurve(curve: KernelCurve, data: Float64Array, offset: number): vo
 export function createWasmGeometryKernel(bindings: WasmKernelBindings): GeometryKernel {
 	if (bindings.api_version() !== GEOMETRY_KERNEL_API_VERSION) throw new Error('Unsupported WASM kernel API version');
 	if (typeof bindings.solve_system !== 'function') throw new Error('WASM kernel has no numerical solver');
+	if (typeof bindings.point_motions !== 'function') throw new Error('WASM kernel has no point motion analysis');
 	if (typeof bindings.spline_geometry !== 'function') throw new Error('WASM kernel has no spline operations');
 	if (typeof bindings.find_regions_packed !== 'function') throw new Error('WASM kernel has no region operations');
 	if (typeof bindings.curve_editing !== 'function') throw new Error('WASM kernel has no curve editing operations');
@@ -201,6 +203,17 @@ export function createWasmGeometryKernel(bindings: WasmKernelBindings): Geometry
 		fillet: createWasmFilletKernel((data, settings) => bindings.fillet_geometry(data, settings)),
 		editing: createWasmEditingKernel((data, settings) => bindings.curve_editing(data, settings)),
 		solveSystem: (problem, evaluate) => solveWasm(bindings, problem, evaluate),
+		pointMotions(values, native, fallback, equations, points) {
+			const data = bindings.point_motions(values, native, fallback, equations, points);
+			if (data.length !== points * 3 || !data.every(Number.isFinite)) throw new Error('Invalid WASM point motions');
+			for (let i = 0; i < data.length; i += 3) {
+				const rank = data[i];
+				const length = Math.hypot(data[i + 1], data[i + 2]);
+				if (![0, 1, 2].includes(rank) || Math.abs(length - (rank === 1 ? 1 : 0)) > 1e-7)
+					throw new Error('Invalid WASM point motion direction');
+			}
+			return data;
+		},
 		intersectPairs(pairs: readonly IntersectionPair[]): Point2[][] {
 			if (!pairs.length) return [];
 			const pairStride = KERNEL_CURVE_STRIDE * 2;

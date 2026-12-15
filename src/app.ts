@@ -169,10 +169,13 @@ function initApp(options: SketcherOptions): void {
 			<div class="footer-status">
 				<span>Constraint Solver: <strong id="solver-time">0.0 ms</strong></span>
 				<span>Region Solver: <strong id="region-solver-time" title="Time for the last region calculation">0.0 ms</strong></span>
-				<div class="dof-badge status-fully" id="dof-status-badge">
+				<button type="button" class="dof-badge status-fully" id="dof-status-badge" aria-pressed="false">
 					<span class="dof-indicator"></span>
 					<span id="dof-status-label">Fully Defined (0 DoF)</span>
-				</div>
+					<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M8 1v14M1 8h14M5.5 3.5 8 1l2.5 2.5M5.5 12.5 8 15l2.5-2.5M3.5 5.5 1 8l2.5 2.5M12.5 5.5 15 8l-2.5 2.5"/>
+					</svg>
+				</button>
 			</div>
 		</footer>
 
@@ -243,7 +246,7 @@ function initApp(options: SketcherOptions): void {
 	const zoomLevel = document.getElementById('zoom-level') as HTMLElement;
 	const solverTime = document.getElementById('solver-time') as HTMLElement;
 	const regionSolverTime = document.getElementById('region-solver-time') as HTMLElement;
-	const dofStatusBadge = document.getElementById('dof-status-badge') as HTMLElement;
+	const dofStatusBadge = document.getElementById('dof-status-badge') as HTMLButtonElement;
 	const dofStatusLabel = document.getElementById('dof-status-label') as HTMLElement;
 
 	// Initialization of Architecture
@@ -369,8 +372,18 @@ function initApp(options: SketcherOptions): void {
 
 		dofStatusBadge.className = `dof-badge ${statusClass}`;
 		dofStatusLabel.textContent = statusLabel;
+		dofStatusBadge.setAttribute('aria-pressed', String(renderer.showDegreesOfFreedom));
+		dofStatusBadge.setAttribute('aria-label', `${statusLabel}. Show degrees of freedom`);
+		dofStatusBadge.title = renderer.showDegreesOfFreedom
+			? 'Hide degrees of freedom. Purple arrows show point motion, orange arrows show radius changes. Linked points may move together.'
+			: 'Show remaining degrees of freedom';
 	}
 
+	dofStatusBadge.addEventListener('click', () => {
+		renderer.showDegreesOfFreedom = !renderer.showDegreesOfFreedom;
+		updateDofStatus();
+		interaction.render();
+	});
 	updateDofStatus();
 
 	sketch.onChange(() => {

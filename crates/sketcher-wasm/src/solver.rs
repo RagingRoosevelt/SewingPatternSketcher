@@ -10,6 +10,31 @@ fn integer(value: f64) -> Result<usize, JsValue> {
     Ok(value as usize)
 }
 
+#[wasm_bindgen]
+pub fn point_motions(
+    values: &[f64],
+    native_constraints: &[f64],
+    fallback: &[f64],
+    equations: f64,
+    points: f64,
+) -> Result<Vec<f64>, JsValue> {
+    let m = integer(equations)?;
+    let count = integer(points)?;
+    if fallback.len() % 3 != 0 || count > values.len() / 2 || m > 1_000_000 {
+        return Err(JsValue::from_str("Invalid point motion dimensions"));
+    }
+    let entries = fallback
+        .chunks_exact(3)
+        .map(|e| Ok((integer(e[0])?, integer(e[1])?, e[2])))
+        .collect::<Result<Vec<_>, JsValue>>()?;
+    let program =
+        Program::decode(native_constraints, values.len(), m, m).map_err(JsValue::from_str)?;
+    let motions = program
+        .point_motions(values, count, &entries)
+        .map_err(JsValue::from_str)?;
+    Ok(motions.into_iter().flatten().collect())
+}
+
 /// One callback for a complete residual/Jacobian request, or an accepted-state commit.
 /// State arrays are copies, so callback re-entry and WASM memory growth cannot invalidate them.
 #[wasm_bindgen]

@@ -643,6 +643,8 @@ body {
 }
 
 .dof-badge {
+	cursor: pointer;
+	font-family: inherit;
 	display: flex;
 	align-items: center;
 	gap: 6px;
@@ -651,6 +653,21 @@ body {
 	line-height: 1.2;
 	padding: 2px 8px;
 	border-radius: 9999px;
+}
+
+.dof-badge:hover,
+.dof-badge:focus-visible {
+	outline: 1px solid currentColor;
+	outline-offset: 1px;
+}
+
+.dof-badge[aria-pressed="true"] {
+	border-color: currentColor;
+}
+
+.dof-badge.status-under[aria-pressed="true"] {
+	color: var(--canvas-motion);
+	background: color-mix(in srgb, currentColor 12%, var(--canvas-background));
 }
 
 .dof-indicator {

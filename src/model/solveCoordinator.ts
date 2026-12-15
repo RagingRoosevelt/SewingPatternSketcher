@@ -2,6 +2,7 @@ import type { SketchDocument } from './sketch';
 import type { SketchSnapshot } from './history';
 import { serializeConstraint } from '../solver/constraints/serialization';
 import { isDependentDimension } from '../solver/constraintDependency';
+import { pointMotions, type PointMotion } from '../solver/pointMotions';
 import { checkConstraints, updateReferenceValues } from '../solver/constraintInspection';
 import { getRadial } from './constraintOperations';
 import { addOffsetArcTangencyAlignment, syncOffsetSources } from './offsetSync';
@@ -33,6 +34,19 @@ export class SolveCoordinator {
 	private readonly solver: NumericalSolver;
 	lastSolverResult: SolverResult | null = null;
 	lastSolveTimeMs = 0;
+	private motionConstraints: IConstraint[] = [];
+	private motionCache?: ReadonlyMap<string, PointMotion>;
+
+	/** Reuse the prepared spline/offset equations. Preparing them again would move handles. */
+	getPointMotions(): ReadonlyMap<string, PointMotion> {
+		if (!this.lastSolverResult) return new Map();
+		return (this.motionCache ??= pointMotions(
+			this.sketch.points.keys(),
+			this.lastSolverResult,
+			this.paramManager.getCurrentValues(),
+			this.motionConstraints
+		));
+	}
 
 	private solveDeferred = 0;
 	private solveSuppressed = 0;
@@ -598,6 +612,12 @@ export class SolveCoordinator {
 		for (const line of editedHandles) line.isAutomaticSplineHandle = false;
 		const isDrag = extraConstraints.length > 0;
 		const preservedDoF = isDrag && editedHandles.length === 0 ? this.lastSolverResult : null;
+		// Keep the same local directions as the displayed DoF during a soft drag.
+		// Arrow positions follow the geometry. The release solve refreshes the basis.
+		if (!preservedDoF) {
+			this.motionConstraints = activeConstraints;
+			this.motionCache = undefined;
+		}
 		const stable = this.tryStableCenterSolve(activeConstraints, drivenRadii, !!preservedDoF);
 		if (stable) return preservedDoF ? this.preserveDoFState(stable, preservedDoF) : stable;
 

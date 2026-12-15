@@ -735,19 +735,22 @@ pub(super) fn analyze_nullspace_sparse(
     cols: usize,
     tolerance: f64,
 ) -> (usize, Vec<usize>) {
-    analyze_sparse(a_rows, cols, tolerance, true)
+    analyze_sparse(a_rows, cols, tolerance, true, |_, _, _| {})
 }
 
 /// Dependency analysis needs only the rank, without solving for fixed columns of the nullspace.
 pub(crate) fn sparse_rank(a_rows: SparseRows, cols: usize, tolerance: f64) -> usize {
-    analyze_sparse(a_rows, cols, tolerance, false).0
+    analyze_sparse(a_rows, cols, tolerance, false, |_, _, _| {}).0
 }
 
+// Stream nonzero components of one null vector at a time, in original variable
+// coordinates. The ordinary rank and fixed-column queries have a no-op visitor.
 fn analyze_sparse(
     mut a_rows: SparseRows,
     cols: usize,
     tolerance: f64,
     fixed_columns: bool,
+    mut visit: impl FnMut(usize, usize, f64),
 ) -> (usize, Vec<usize>) {
     let rows = a_rows.len();
     if rows == 0 || cols == 0 {
@@ -924,10 +927,12 @@ fn analyze_sparse(
     let mut free_col = vec![0.0; rank];
     let mut in_heap = vec![false; rank];
     let mut heap = BinaryHeap::new();
+    let original = |c: usize| col_order.as_ref().map_or(c, |order| order[c]);
     for free in 0..cols {
         if is_pivot[free] {
             continue;
         }
+        visit(free, original(free), 1.0);
         for &(r, val) in &col_entries[free] {
             if pivots[r] < free {
                 free_col[r] = val;
@@ -950,6 +955,7 @@ fn analyze_sparse(
             let coefficient = a_r_free / pivot_val;
             if coefficient.abs() > tolerance {
                 movable[col] = true;
+                visit(free, original(col), -coefficient);
             }
             if coefficient == 0.0 {
                 continue;
@@ -976,6 +982,53 @@ fn analyze_sparse(
     (rank, fixed)
 }
 
+/// Project the nullspace onto consecutive (x,y) pairs without building a dense basis.
+/// Each triple is [local rank, unit x, unit y]. Only rank one has a unique direction.
+pub(super) fn point_motions(rows: SparseRows, cols: usize, points: usize) -> Vec<[f64; 3]> {
+    if rows.is_empty() {
+        return vec![[2.0, 0.0, 0.0]; points];
+    }
+    const EPS: f64 = 1e-7;
+    #[derive(Default, Clone)]
+    struct Projection {
+        basis: usize,
+        xy: [f64; 2],
+        motion: [f64; 3],
+    }
+    impl Projection {
+        fn flush(&mut self) {
+            let [x, y] = std::mem::take(&mut self.xy);
+            let len = x.hypot(y);
+            if len <= EPS {
+                return;
+            }
+            let [rank, dx, dy] = self.motion;
+            if rank == 0.0 {
+                self.motion = [1.0, x / len, y / len];
+            } else if (x * dy - y * dx).abs() > EPS * len {
+                self.motion = [2.0, 0.0, 0.0];
+            }
+        }
+    }
+    let mut projections = vec![Projection::default(); points];
+    analyze_sparse(rows, cols, EPS, true, |basis, col, value| {
+        if let Some(p) = projections.get_mut(col / 2) {
+            if p.basis != basis {
+                p.flush();
+                p.basis = basis;
+            }
+            p.xy[col % 2] = value;
+        }
+    });
+    projections
+        .into_iter()
+        .map(|mut p| {
+            p.flush();
+            p.motion
+        })
+        .collect()
+}
+
 pub(super) fn analyze_nullspace(
     matrix: &[f64],
     rows: usize,
@@ -997,6 +1050,26 @@ pub(super) fn analyze_nullspace(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_motion_respects_column_order_and_shared_free_parameters() {
+        // Point 0 moves along (1,2), point 1 moves freely, point 2 is pinned.
+        let rows = vec![
+            vec![(0, 2.0), (1, -1.0)],
+            vec![(0, 1.0), (2, -1.0), (3, -1.0)],
+            vec![(4, 1.0)],
+            vec![(5, 1.0)],
+        ];
+        for cols in [6, 40] {
+            let motions = point_motions(rows.clone(), cols, 3);
+            let [rank, x, y] = motions[0];
+            assert_eq!(rank, 1.0);
+            assert!((x.hypot(y) - 1.0).abs() < 1e-12);
+            assert!((2.0 * x - y).abs() < 1e-12);
+            assert_eq!(motions[1], [2.0, 0.0, 0.0]);
+            assert_eq!(motions[2], [0.0; 3]);
+        }
+    }
 
     #[test]
     fn restores_original_variable_order_after_sparse_ordering_and_pivoting() {

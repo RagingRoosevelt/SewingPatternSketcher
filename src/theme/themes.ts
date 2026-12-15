@@ -22,6 +22,8 @@ const LIGHT_CANVAS = {
 	unconstrained: '#1e293b', // normal unconstrained geometry
 	constrained: '#16a34a', // fully constrained geometry & vertices
 	conflict: '#dc2626', // overconstrained error
+	motion: '#7c3aed',
+	radiusMotion: '#c2410c',
 	construction: '#64748b', // construction geometry & auxiliary rings
 	fixed: '#d97706', // fixed points / badges
 	delete: 'rgba(255, 0, 0, 0.85)', // delete tool hover
@@ -214,6 +216,8 @@ export const DARK_THEME: Theme = {
 		unconstrained: '#e2e8f0',
 		constrained: '#4ade80',
 		conflict: '#f87171',
+		motion: '#c4b5fd',
+		radiusMotion: '#fdba74',
 		construction: '#8a99ad',
 		fixed: '#fbbf24',
 		delete: 'rgba(248, 113, 113, 0.95)',

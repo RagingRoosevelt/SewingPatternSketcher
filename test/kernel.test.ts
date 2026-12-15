@@ -215,6 +215,7 @@ it('rejects malformed packed results at the WASM boundary', () => {
 			trace_postprocess: () => new Float64Array(),
 			constraint_max_errors: () => new Float64Array(),
 			solve_system: () => new Float64Array(),
+			point_motions: () => new Float64Array(),
 		});
 		assert.throws(() => kernel.intersectPairs([pair]), /WASM intersection/);
 	}

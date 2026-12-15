@@ -53,7 +53,7 @@ npm run build:wasm
 ## Boundary and next steps
 
 - `crates/sketcher-core` contains native-testable geometry without JavaScript dependencies.
-- `crates/sketcher-wasm` validates and decodes numeric buffers and exports API version 38 through `wasm-bindgen`. Older binaries are rejected before use; rebuild the kernel after updating the source.
+- `crates/sketcher-wasm` validates and decodes numeric buffers and exports API version 39 through `wasm-bindgen`. Older binaries are rejected before use; rebuild the kernel after updating the source.
 - `src/kernel` contains the shared contract, TypeScript backend, WASM adapter and browser initialization.
 - Each input curve occupies nine `f64` slots: segment `[0, x1, y1, x2, y2, 0, 0, 0, 0]`, circle `[1, cx, cy, radius, 0, 0, 0, 0, 0]`, ellipse `[2, cx, cy, majorX, majorY, minorX, minorY, 0, 0]`, cubic `[3, x0, y0, x1, y1, x2, y2, x3, y3]`. Every input pair produces `[count, x, y, ...]`, including a count of zero for an empty result. Inputs must contain finite coordinates and nonnegative radii.
 - Candidate ordering and existing tolerances are preserved. Arc filtering precedes deduplication so a discarded candidate cannot hide a valid arc contact.
@@ -63,6 +63,13 @@ The sampled ellipse/conic root finder retains its existing 128 intervals, 28 bis
 Cubic/conic and cubic/segment calculations retain 16 sampling intervals, 28 bisection steps and the additional near-root check at the final sample. Cubic/cubic calculations retain bounding-box subdivision, depth 15, four Newton refinement steps, the cap of 16 candidate contacts and per-pair deduplication at 1e-3. Composite spline results are subsequently deduplicated at 1e-4 after arc-span filtering. The packed protocol allows up to 17 candidates for a pair containing a cubic.
 
 ## Numerical solver boundary
+
+API 39 adds `point_motions(values, native_constraints, fallback, equations, points)` for the optional DoF overlay.
+The first `points` pairs of columns hold x/y coordinates. Other movable coordinates and radii remain in the system.
+Only hard equations participate. The fallback buffer contains sparse Jacobian triples of row, column and value.
+The query streams null vectors through the sparse elimination used for DoF analysis and returns one
+`[rank, dx, dy]` triple per point. Rank one gives a unit direction in world space. Ranks zero and two
+use zero components for fixed and freely moving points. The query leaves geometry and history untouched.
 
 `NumericalSolver.solve` dispatches to the selected kernel's optional `solveSystem`; if absent, it runs the TypeScript solver. Both implementations use sparse rows, duplicate-entry merging, sparse normal equations/LU/nullspace analysis and cached linearization across rejected LM steps. The release profile uses `opt-level = 3`. Fully native systems assemble sparse Jacobians directly through `Program.evaluate_sparse`; mixed JS/native systems retain the dense numeric callback buffer before sparse assembly. `src/solver/kernelAdapter.ts` prepares free parameter indices, hard constraints, stiffness and lower bounds, and converts the result to existing parameter IDs and statuses. `src/solver/nativeConstraints.ts` compiles supported constraints once per solve. Custom subclasses or overridden formula methods retain TypeScript evaluation. The staged radius policy, spline-handle preparation and drag constraints in `SketchDocument.solve` retain their existing behavior.
 

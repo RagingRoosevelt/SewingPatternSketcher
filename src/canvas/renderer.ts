@@ -13,6 +13,7 @@ import type { ConstraintRenderContext } from '../solver/constraints';
 import { Vec2 } from '../math/vector';
 import { renderConstraintBadge, renderBadgeOnSegment, renderBadgeOnCircle } from './badgeIcons';
 import { getGridRenderKey, renderGridAndAxes } from './gridRenderer';
+import { renderDofOverlay } from './dofOverlay';
 
 export * from './styles';
 export * from './svg';
@@ -118,6 +119,8 @@ export class SVGRenderer {
 		centerScreen: Vec2;
 	} | null = null;
 	private overlayGroup: SVGGElement;
+	private dofGroup: SVGGElement;
+	showDegreesOfFreedom = false;
 	private filletGroup: SVGGElement;
 	private chamferGroup: SVGGElement;
 	private offsetGroup: SVGGElement;
@@ -141,6 +144,11 @@ export class SVGRenderer {
 		this.constraintGroup = this.createGroup('constraint-layer');
 		this.referencePointGroup = this.createGroup('reference-layer reference-point-layer', true);
 		this.pointGroup = this.createGroup('point-layer');
+		this.dofGroup = this.createGroup('dof-layer', true);
+		this.dofGroup.setAttribute('fill', 'none');
+		this.dofGroup.setAttribute('stroke-linecap', 'round');
+		this.dofGroup.setAttribute('stroke-linejoin', 'round');
+		this.dofGroup.setAttribute('aria-hidden', 'true');
 		this.mirrorGroup = this.createGroup('mirror-preview-layer', true);
 		this.patternGroup = this.createGroup('pattern-preview-layer', true);
 		this.patternCheckboxGroup = this.createGroup('pattern-checkbox-layer');
@@ -539,6 +547,24 @@ export class SVGRenderer {
 				isSelected: this.isPrimitiveSelected(pt, sketch, options),
 				baseColor: getBaseColor(pt.isConstrained(sketch, constrainedParams)),
 			});
+		}
+		if (this.dofGroup?.firstChild) this.dofGroup.replaceChildren();
+		if (this.showDegreesOfFreedom) {
+			renderDofOverlay(
+				this.dofGroup,
+				sketch,
+				viewport,
+				id => {
+					const info = splinePointInfo.get(id);
+					return (
+						!info ||
+						activeSplineIds.has(info.splineId) ||
+						sketch.selection.pointIds.has(id) ||
+						!!options.showSplineHandles
+					);
+				},
+				options.hiddenEntityIds
+			);
 		}
 	}
 
