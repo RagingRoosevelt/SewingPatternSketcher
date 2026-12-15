@@ -1,0 +1,80 @@
+import { projectPointOntoLine, projectPointOntoSegment, Vec2 } from '../math/vector';
+import type { SketchDocument } from '../model/sketch';
+import { SNAP_FEATURE_DISTANCE_PX, SNAP_POINT_DISTANCE_PX } from './distances';
+import type { SnapResult } from './tools/types';
+import type { Viewport } from './viewport';
+
+export interface LineDirectionSnap {
+	kind: 'parallel' | 'perpendicular';
+	lineId: string;
+	end: Vec2;
+}
+
+const SIN_ONE_DEGREE = Math.sin(Math.PI / 180);
+
+/** Prefer a closer angular match, then the segment closest to either end.
+ * A point or curve snap takes precedence, except for dropping a perpendicular
+ * directly onto the segment under the cursor. */
+export function findLineDirectionSnap(
+	sketch: SketchDocument,
+	viewport: Viewport,
+	start: Vec2,
+	cursor: Vec2,
+	snap: SnapResult | null,
+	length?: number
+): LineDirectionSnap | null {
+	if (snap && snap.type !== 'grid' && (snap.type !== 'line' || snap.feature || length !== undefined)) return null;
+	const delta = new Vec2().subVectors(cursor, start);
+	const span = delta.length();
+	const { zoom } = viewport;
+	if (span * zoom <= SNAP_POINT_DISTANCE_PX) return null;
+	const tolerance = Math.min(span * SIN_ONE_DEGREE, SNAP_FEATURE_DISTANCE_PX / zoom);
+
+	if (snap?.type === 'line') {
+		const line = snap.id && sketch.lines.get(snap.id);
+		if (!line || line.isSplineHandle) return null;
+		const segment = line.toGeoCurve(sketch);
+		if (!segment) return null;
+		const { p1, p2 } = segment;
+		const foot = projectPointOntoLine(start, p1, p2);
+		if (foot.t <= 0 || foot.t >= 1 || foot.dist * zoom <= SNAP_POINT_DISTANCE_PX) return null;
+		const along = delta.dot(p2.clone().sub(p1).normalize());
+		if (Math.abs(along) > tolerance || cursor.distanceTo(foot.point) * zoom > SNAP_FEATURE_DISTANCE_PX) return null;
+		return { kind: 'perpendicular', lineId: line.id, end: foot.point };
+	}
+
+	// Keep the existing horizontal / vertical inference on an equal match.
+	const axisError = Math.min(Math.abs(delta.x), Math.abs(delta.y));
+	let best: LineDirectionSnap | null = null;
+	let bestError = tolerance;
+	let bestDistance = Infinity;
+	const min = viewport.screenToWorld({ x: 0, y: viewport.height });
+	const max = viewport.screenToWorld({ x: viewport.width, y: 0 });
+	for (const lines of [sketch.lines, sketch.lines.references]) {
+		for (const line of lines.values()) {
+			if (line.isSplineHandle) continue;
+			const a = sketch.points.get(line.p1Id);
+			const b = sketch.points.get(line.p2Id);
+			if (!a || !b) continue;
+			const direction = new Vec2().subVectors(b, a).normalizeOrNull(1e-9);
+			if (!direction) continue;
+			const parallel = Math.abs(delta.cross(direction));
+			const perpendicular = Math.abs(delta.dot(direction));
+			const error = Math.min(parallel, perpendicular);
+			if (error >= axisError - 1e-9 || error > bestError + 1e-9) continue;
+			const distance = Math.min(projectPointOntoSegment(start, a, b).dist, projectPointOntoSegment(cursor, a, b).dist);
+			if (Math.abs(error - bestError) < 1e-9 && distance >= bestDistance) continue;
+			if (!line.intersectsAABB(min, max, sketch)) continue;
+			const kind = parallel < perpendicular ? 'parallel' : 'perpendicular';
+			if (kind === 'perpendicular') direction.perpendicular();
+			const projection = delta.dot(direction);
+			const end = start
+				.clone()
+				.addScaledVector(direction, length === undefined ? projection : Math.sign(projection) * length);
+			best = { kind, lineId: line.id, end };
+			bestError = error;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}

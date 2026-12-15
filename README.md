@@ -21,6 +21,8 @@ Click the DoF badge in the footer to toggle motion arrows. Purple arrows show ho
 
 With snapping enabled, look for a triangle at a segment or circular arc midpoint, an X at a curve intersection, or a diamond at a circle or ellipse quadrant. Placing a point there adds constraints that follow the geometry. Existing vertices take priority. Hold Command on macOS or Ctrl on Windows and Linux to bypass snapping.
 
+When drawing a line, a highlighted segment and a ∥ or ⊥ marker indicate a parallel or perpendicular constraint. Click or press Enter to accept it. A locked length is preserved, and a locked angle overrides direction snapping. To drop a perpendicular onto a segment, move the cursor near the foot of the perpendicular on that segment.
+
 ## Development
 
 Start the local development server:

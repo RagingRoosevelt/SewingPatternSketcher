@@ -180,6 +180,7 @@ export interface ToolContext {
 	): { pos: Vec2; axis: 'horizontal' | 'vertical' | null };
 
 	readonly isSnapModifierPressed?: boolean;
+	readonly isSnappingEnabled?: boolean;
 	readonly highlightManager?: IHighlightManager;
 }
 
@@ -237,6 +238,8 @@ export interface ITool {
 	onKeyUp?(e: KeyboardEvent): void;
 
 	// --- Interactive Previews ---
+	/** The tool resolves the final snap while computing its preview. */
+	readonly rendersSnapIndicator?: boolean;
 	renderPreview?(ctx: ToolRenderContext): void;
 
 	/** Optional render options to pass into SVGRenderer.render (e.g. filletState, patternHighlight) */

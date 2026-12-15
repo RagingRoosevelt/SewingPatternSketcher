@@ -307,6 +307,9 @@ export class CanvasInteraction implements SelectInteractionHost {
 			get isSnapModifierPressed() {
 				return self.isSnapModifierPressed;
 			},
+			get isSnappingEnabled() {
+				return self.isSnappingEnabled;
+			},
 			get highlightManager() {
 				return self.highlightManager;
 			},
@@ -353,7 +356,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 			const screen = this.lastMouseScreen;
 			const world = this.viewport.screenToWorld(screen);
 			const snap = isDrawingPrimitiveTool(this.activeTool) ? this.computeToolSnap(screen) : null;
-			if (snap) {
+			if (snap && !this.activeToolInstance.rendersSnapIndicator) {
 				this.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
 			}
 			this.activeToolInstance.renderPreview?.(this.createToolRenderContext(screen, world, snap));

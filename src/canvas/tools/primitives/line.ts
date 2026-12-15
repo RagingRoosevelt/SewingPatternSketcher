@@ -3,8 +3,9 @@ import type { SnapResult, ToolContext, ToolMouseEvent, ToolRenderContext } from 
 import { Vec2 } from '../../../math/vector';
 import { isPointAttachedToCurve } from '../../../model/constraintLinks';
 import { ToolPopup } from '../../../ui/tool-popup';
-import { createSvgLine } from '../../svg';
-import { applyDrawingLineStyle, getPreviewStrokeAttrs } from '../../styles';
+import { createSvgLine, createSvgPath } from '../../svg';
+import { applyDrawingLineStyle, COLORS, getPreviewStrokeAttrs } from '../../styles';
+import { findLineDirectionSnap, type LineDirectionSnap } from '../../lineDirectionSnap';
 import { renderCuttingPlaneMarks } from '../../cuttingPlane';
 
 type LineField = 'length' | 'angle';
@@ -12,6 +13,7 @@ type LinePointer = Pick<ToolMouseEvent, 'world' | 'snap' | 'client'>;
 
 export class LineTool extends BaseTool {
 	readonly id = 'line' as const;
+	readonly rendersSnapIndicator = true;
 	readonly popup = new ToolPopup<LineField>({
 		className: 'line-popup',
 		fields: [
@@ -73,13 +75,38 @@ export class LineTool extends BaseTool {
 
 	override renderPreview(ctx: ToolRenderContext): void {
 		const start = this.getStartPoint();
-		if (!start) return;
-		const { end } = this.getSegmentGeometry(start, ctx.cursorWorld, ctx.snap);
+		const geometry = start && this.getSegmentGeometry(start, ctx.cursorWorld, ctx.snap);
+		const snap = geometry ? geometry.snap : ctx.snap;
+		if (snap) this.ctx.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
+		if (!start || !geometry) return;
+		const { end, inference } = geometry;
 		const attrs = getPreviewStrokeAttrs(ctx.isConstruction, false, true);
 		const s1 = ctx.viewport.worldToScreen(start);
 		const s2 = ctx.viewport.worldToScreen(end);
 		createSvgLine(s1, s2, applyDrawingLineStyle(attrs, this.ctx.lineType), ctx.targetGroup);
 		if (this.ctx.lineType === 'cutting_plane') renderCuttingPlaneMarks(s1, s2, String(attrs.stroke), ctx.targetGroup);
+		if (inference) this.renderDirection(ctx, inference, s2);
+	}
+
+	private renderDirection(ctx: ToolRenderContext, inference: LineDirectionSnap, end: Vec2): void {
+		const segment = ctx.sketch.lines.get(inference.lineId)?.toGeoCurve(ctx.sketch);
+		if (!segment) return;
+		const stroke = COLORS.objectSnapStroke;
+		createSvgLine(
+			ctx.viewport.worldToScreen(segment.p1),
+			ctx.viewport.worldToScreen(segment.p2),
+			{ stroke, 'stroke-width': 3, opacity: 0.75, 'pointer-events': 'none' },
+			ctx.targetGroup
+		);
+		const shape = inference.kind === 'parallel' ? 'M-5 5 L0 -5 M0 5 L5 -5' : 'M-6 5 H6 M0 5 V-6';
+		const attrs = {
+			transform: `translate(${end.x + 14} ${end.y - 14})`,
+			'pointer-events': 'none',
+			'stroke-linecap': 'round',
+			fill: 'none',
+		};
+		createSvgPath(shape, { ...attrs, stroke: COLORS.background, 'stroke-width': 3.5 }, ctx.targetGroup);
+		createSvgPath(shape, { ...attrs, stroke, 'stroke-width': 1.5 }, ctx.targetGroup);
 	}
 
 	override cancel(): void {
@@ -102,23 +129,39 @@ export class LineTool extends BaseTool {
 	}
 
 	private getSegmentGeometry(start: Vec2, world: Vec2, snap: SnapResult | null) {
+		if (this.ctx.isSnapModifierPressed) snap = null;
 		const length = this.popup.isLocked('length') ? this.popup.getNumericValue('length') : undefined;
 		const angle = this.popup.isLocked('angle') ? this.popup.getNumericValue('angle') : undefined;
+		const inference =
+			angle === undefined && this.ctx.isSnappingEnabled !== false && !this.ctx.isSnapModifierPressed
+				? findLineDirectionSnap(this.ctx.sketch, this.ctx.viewport, start, world, snap, length)
+				: null;
+		let end: Vec2;
+		if (inference) {
+			end = inference.end;
+			snap = snap?.type === 'line' ? { ...snap, worldPos: end, screenPos: this.ctx.viewport.worldToScreen(end) } : null;
+		} else {
+			end = this.resolveEnd(start, world, snap, length, angle);
+			if (snap && end.distanceTo(snap.worldPos) >= 1e-6) snap = null;
+		}
+		return { end, length, angle, inference, snap };
+	}
+
+	private resolveEnd(start: Vec2, world: Vec2, snap: SnapResult | null, length?: number, angle?: number) {
 		const target = snap?.worldPos ?? world;
 		if (angle !== undefined) {
 			const radians = (angle * Math.PI) / 180;
 			const direction = Vec2.fromPolar(1, radians);
-			const end = start.clone().addScaledVector(direction, length ?? start.distanceTo(target));
-			return { end, length, angle };
+			return start.clone().addScaledVector(direction, length ?? start.distanceTo(target));
 		}
 
 		const snapped = this.ctx.getAxisSnappedWorldPos?.(start, target, snap).pos ?? target;
-		if (length === undefined) return { end: snapped, length, angle };
+		if (length === undefined) return snapped;
 		const direction =
 			new Vec2().subVectors(snapped, start).normalizeOrNull(1e-9) ??
 			new Vec2().subVectors(world, start).normalizeOrNull(1e-9) ??
 			new Vec2(1, 0);
-		return { end: start.clone().addScaledVector(direction, length), length, angle };
+		return start.clone().addScaledVector(direction, length);
 	}
 
 	private startSegment(pointId: string, client: Vec2, onTarget = false): void {
@@ -140,13 +183,9 @@ export class LineTool extends BaseTool {
 		const startId = this.startPointId;
 		if (!start || !startId) return false;
 
-		const { end, length, angle } = this.getSegmentGeometry(start, pointer.world, pointer.snap);
+		const { end, length, angle, inference, snap } = this.getSegmentGeometry(start, pointer.world, pointer.snap);
 		if (length !== undefined && length <= 0) return false;
 		if (start.distanceTo(end) < 1e-9) return false;
-		const snap =
-			pointer.snap && ((length === undefined && angle === undefined) || end.distanceTo(pointer.snap.worldPos) < 1e-6)
-				? pointer.snap
-				: null;
 
 		const { sketch } = this.ctx;
 		const hitAxis = snap?.type === 'line' && (snap.id === 'axis_x' || snap.id === 'axis_y');
@@ -164,14 +203,17 @@ export class LineTool extends BaseTool {
 		}
 
 		const line = sketch.addLine(startId, endId, this.ctx.lineType);
-		if (angle === undefined) {
+		if (angle !== undefined) {
+			this.constrainAngle(line.id, angle);
+		} else if (inference) {
+			if (inference.kind === 'parallel') sketch.addParallelConstraint(inference.lineId, line.id);
+			else sketch.addPerpendicularConstraint(inference.lineId, line.id);
+		} else if (!this.ctx.isSnapModifierPressed) {
 			// Inferring a near-axis direction must not move a snapped feature.
 			const alreadyAligned = Math.abs(end.x - start.x) < 1e-9 || Math.abs(end.y - start.y) < 1e-9;
-			if (alreadyAligned || (!this.startOnTarget && !snap?.reference && !snap?.feature)) {
+			if (alreadyAligned || (!this.startOnTarget && !snap?.reference && !snap?.feature && snap?.type !== 'point')) {
 				this.ctx.applyAutoOrientationConstraint?.(startId, endId);
 			}
-		} else {
-			this.constrainAngle(line.id, angle);
 		}
 		if (length !== undefined) {
 			const constraint = sketch.addDistanceConstraint(startId, endId, length);

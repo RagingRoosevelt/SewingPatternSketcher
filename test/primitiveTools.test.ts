@@ -11,6 +11,14 @@ import { PolygonTool } from '../src/canvas/tools/primitives/polygon';
 import { EllipseTool } from '../src/canvas/tools/primitives/ellipse';
 import { SplineTool } from '../src/canvas/tools/primitives/spline';
 import { CanvasInteraction } from '../src/canvas/interaction';
+import { Viewport } from '../src/canvas/viewport';
+import { findLineDirectionSnap } from '../src/canvas/lineDirectionSnap';
+import {
+	applyAutoOrientation,
+	applySnapConstraint,
+	computeAxisSnappedWorldPos,
+	findSnapTarget,
+} from '../src/canvas/snapping';
 import { TrimTool } from '../src/canvas/tools/modify/trim';
 import { FilletTool } from '../src/canvas/tools/modify/fillet';
 import { ChamferTool } from '../src/canvas/tools/modify/chamfer';
@@ -119,6 +127,173 @@ function makeMouseEvent(worldX: number, worldY: number, snap: any = null): ToolM
 		effectiveScreen: snap ? snap.screenPos : new Vec2(worldX, worldY),
 	};
 }
+
+describe('Line direction snaps', () => {
+	function scene() {
+		const sketch = new SketchDocument();
+		const viewport = new Viewport();
+		viewport.zoom = 3;
+		const pt = (x: number, y: number) => sketch.addPoint({ x, y }, true);
+		const a = pt(10, 10);
+		const b = pt(90, 70);
+		const guide = sketch.addLine(a.id, b.id, 'construction');
+		const tool = new LineTool();
+		const ctx: ToolContext & { isSnappingEnabled: boolean; isSnapModifierPressed: boolean } = {
+			...createMockContext(sketch).ctx,
+			viewport,
+			isSnappingEnabled: true,
+			isSnapModifierPressed: false,
+			applySnapConstraintIfNeeded: (id: string, snap: ToolMouseEvent['snap']) => applySnapConstraint(sketch, id, snap),
+			applyAutoOrientationConstraint: (a: string, b: string) => applyAutoOrientation(sketch, a, b),
+			getAxisSnappedWorldPos: (start: Vec2, end: Vec2, snap: ToolMouseEvent['snap']) =>
+				computeAxisSnappedWorldPos(start, end, snap, ctx.isSnapModifierPressed),
+		};
+		const event = (x: number, y: number) =>
+			makeMouseEvent(
+				x,
+				y,
+				findSnapTarget(sketch, viewport, viewport.worldToScreen({ x, y }), {
+					activeTool: 'line',
+					isSnappingEnabled: ctx.isSnappingEnabled,
+					isSnapModifierPressed: ctx.isSnapModifierPressed,
+				})
+			);
+		tool.activate(ctx);
+		return { sketch, viewport, a, b, guide, pt, ctx, event, tool };
+	}
+
+	for (const kind of ['parallel', 'perpendicular'] as const) {
+		it(`keeps a ${kind} segment associated through rotation, undo and redo`, () => {
+			const { sketch, a, b, tool, event } = scene();
+			const start = new Vec2(5, 55);
+			const parallel = kind === 'parallel';
+			const end = parallel ? new Vec2(45, 85) : new Vec2(-25, 95);
+			const before = sketch.takeSnapshot();
+			tool.onMouseDown(event(start.x, start.y));
+			const move = event(end.x + 0.4, end.y);
+			tool.onMouseMove(move);
+			assert.equal(tool.popup.getNumericValue('angle'), parallel ? 36.9 : 126.9);
+			tool.onMouseDown(move);
+			tool.cancel();
+			const line = [...sketch.lines.values()].at(-1)!;
+			const p = sketch.points.get(line.p1Id)!;
+			const q = sketch.points.get(line.p2Id)!;
+			const [constraint] = sketch.constraints.values();
+			assert.equal(sketch.constraints.size, 1);
+			assert.ok(constraint instanceof (parallel ? ParallelConstraint : PerpendicularConstraint));
+			assert.ok(q.distanceTo(end) < 0.5);
+			assert.ok(sketch.undo());
+			assert.deepEqual(sketch.takeSnapshot(), before);
+			assert.ok(sketch.redo());
+			const referenceEnd = sketch.points.get(b.id)!;
+			referenceEnd.x -= 15;
+			sketch.solve();
+			const ref = referenceEnd.clone().sub(sketch.points.get(a.id)!);
+			const result = sketch.points.get(q.id)!.clone().sub(sketch.points.get(p.id)!);
+			assert.ok(result.length() > 1);
+			assert.ok(Math.abs(parallel ? ref.cross(result) : ref.dot(result)) < 1e-4);
+		});
+	}
+
+	it('drops a perpendicular onto the actual segment and ends the chain', () => {
+		const { sketch, tool, event } = scene();
+		tool.onMouseDown(makeMouseEvent(6, 57));
+		const move = event(30.3, 25.2);
+		assert.equal(move.snap?.type, 'line');
+		tool.onMouseDown(move);
+		assert.equal(tool.popup.isOpen(), false);
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.ok(sketch.points.get(line.p2Id)!.distanceTo({ x: 30, y: 25 }) < 1e-6);
+		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['perpendicular', 'point_on_line']);
+	});
+
+	it('keeps an explicit length in the reverse direction on Enter', () => {
+		const { sketch, tool } = scene();
+		tool.onMouseDown(makeMouseEvent(20, 70));
+		tool.onMouseMove(makeMouseEvent(-20.2, 40));
+		tool.popup.setValue('length', '10 + 15');
+		tool.popup.setLocked('length', true, true);
+		tool.onKeyDown({ key: 'Enter', preventDefault() {}, stopPropagation() {} } as KeyboardEvent);
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.ok(sketch.points.get(line.p2Id)!.distanceTo({ x: 0, y: 55 }) < 1e-6);
+		assert.equal(sketch.getDistanceConstraint(line.p1Id, line.p2Id)?.expression, '10 + 15');
+		assert.ok([...sketch.constraints.values()].some(c => c instanceof ParallelConstraint));
+	});
+
+	it('gives a locked angle precedence over a nearby parallel', () => {
+		const { sketch, tool } = scene();
+		tool.onMouseDown(makeMouseEvent(10, 60));
+		tool.popup.setValue('angle', 37);
+		tool.popup.setLocked('angle', true, true);
+		tool.onMouseDown(makeMouseEvent(50, 90));
+		assert.equal(sketch.constraints.size, 1);
+		assert.ok([...sketch.constraints.values()][0] instanceof AngleConstraint);
+	});
+
+	it('keeps existing vertices and smart features ahead of direction snaps', () => {
+		const { sketch, pt, event, tool } = scene();
+		const p = pt(45, 85.5);
+		tool.onMouseDown(makeMouseEvent(5, 55));
+		tool.onMouseDown(event(45, 85));
+		assert.equal([...sketch.lines.values()].at(-1)?.p2Id, p.id);
+		assert.equal(sketch.constraints.size, 0);
+		tool.cancel();
+		tool.onMouseDown(makeMouseEvent(26, 72));
+		tool.onMouseDown(event(50, 40));
+		assert.deepEqual(
+			[...sketch.constraints.values()].map(c => c.type),
+			['midpoint']
+		);
+	});
+
+	it('keeps one axis constraint when a horizontal guide also matches', () => {
+		for (const axis of ['horizontal', 'vertical']) {
+			const { sketch, pt, tool } = scene();
+			sketch.addLine(pt(5, 80).id, pt(80, 80).id);
+			tool.onMouseDown(makeMouseEvent(5, 55));
+			tool.onMouseDown(axis === 'horizontal' ? makeMouseEvent(45, 55.2) : makeMouseEvent(5.2, 15));
+			assert.deepEqual([...sketch.constraints.values()].map(c => c.type), [axis]);
+		}
+	});
+
+	it('does not pull either endpoint into axis alignment when snapping to a vertex', () => {
+		const { sketch, tool, event } = scene();
+		const point = sketch.addPoint({ x: 45, y: 55.2 });
+		tool.onMouseDown(makeMouseEvent(5, 55));
+		tool.onMouseDown(event(45, 55));
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.equal(line.p2Id, point.id);
+		assert.equal(sketch.points.get(line.p1Id)!.y, 55);
+		assert.equal(sketch.points.get(line.p2Id)!.y, 55.2);
+		assert.equal(sketch.constraints.size, 0);
+	});
+
+	it('suppresses inference when snapping is off or the modifier is held', () => {
+		for (const modifier of [true, false]) {
+			const { sketch, tool, ctx, event } = scene();
+			tool.onMouseDown(makeMouseEvent(5, 55));
+			ctx.isSnapModifierPressed = modifier;
+			ctx.isSnappingEnabled = modifier;
+			tool.onMouseDown(event(45.4, 85));
+			assert.equal(sketch.constraints.size, 0);
+		}
+	});
+
+	it('resolves ties by proximity, ignores offscreen lines and bounds angular and pixel errors', () => {
+		const { sketch, viewport, guide, pt } = scene();
+		const start = new Vec2(5, 55);
+		const find = (x: number, y: number) => findLineDirectionSnap(sketch, viewport, start, new Vec2(x, y), null);
+		assert.equal(find(45, 85)?.lineId, guide.id);
+		sketch.addLine(pt(200, 200).id, pt(160, 170).id);
+		const closer = sketch.addLine(pt(10, 50).id, pt(50, 80).id);
+		assert.equal(find(45, 85)?.lineId, closer.id);
+		assert.equal(find(45, 87), null);
+		assert.equal(find(7, 56.5), null);
+		assert.equal(find(405, 360), null);
+		viewport.pan(1000, 0);
+		assert.equal(find(45, 85), null);
+	});
+});
 
 describe('Corner modification shortcuts', () => {
 	it('applies the previous chamfer when the next corner is clicked and refreshes the shared line', () => {
