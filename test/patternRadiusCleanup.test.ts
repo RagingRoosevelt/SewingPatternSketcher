@@ -21,6 +21,32 @@ function snapshot(sketch: SketchDocument) {
 	);
 }
 
+test('shrinking the chainring arc pattern removes endpoint constraints and survives undo/redo', () => {
+	const sketch = new SketchDocument();
+	assert.ok(sketch.importSVG(readFileSync(new URL('../samples/chainring.svg', import.meta.url), 'utf8')).success);
+	sketch.clearHistory();
+	const pattern = () => sketch.constraints.get('c_cpat-4') as CircularPatternConstraint;
+	const check = (quantity: number) => {
+		assert.equal(pattern().quantity, quantity);
+		assert.equal(pattern().copies.length, quantity - 1);
+		const endpoints = [...sketch.constraints.values()].filter(c => c.type === 'arc_endpoints');
+		assert.equal(endpoints.length, sketch.arcs.size);
+		for (const c of endpoints)
+			assert.ok(
+				c.entityIds.every(id => sketch.getPrimitive(id)),
+				c.id
+			);
+		assert.equal(sketch.lastSolverResult?.status, 'CONVERGED');
+	};
+	check(52);
+	assert.ok(sketch.updateCircularPattern(pattern().id, { quantity: 48 }));
+	check(48);
+	assert.ok(sketch.undo());
+	check(52);
+	assert.ok(sketch.redo());
+	check(48);
+});
+
 test('trimming Arc-18 preserves the circular pattern and the rest of the imported drawing', () => {
 	const sketch = new SketchDocument();
 	sketch.restoreSnapshot(fixture);

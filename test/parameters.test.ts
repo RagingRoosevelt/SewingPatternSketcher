@@ -1,9 +1,81 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SketchDocument } from '../src/model/sketch';
+import { applySketchParameters } from '../src/model/parameterOperations';
 import { DistanceConstraint, RadiusConstraint, AngleConstraint } from '../src/solver/constraints';
 
 describe('CAD Parameters, Equations & Geometry Integration', () => {
+	function parameterizedLine() {
+		const doc = new SketchDocument();
+		doc.addParameter('width', '120');
+		doc.addParameter('gap', '10');
+		const a = doc.addPoint({ x: 0, y: 0 }, true);
+		const b = doc.addPoint({ x: 100, y: 0 });
+		doc.addLine(a.id, b.id);
+		doc.addHorizontalConstraint(a.id, b.id);
+		const distance = doc.addDistanceConstraint(a.id, b.id, 100, 0, 'horizontal')!;
+		assert.ok(doc.updateDimensionalConstraint(distance.id, 'width - 2 * gap'));
+		assert.equal(doc.lastSolverResult?.degreesOfFreedom, 0);
+		doc.clearHistory();
+		return { doc, distance };
+	}
+
+	it('rejects non-positive dimension results and deletion of a referenced parameter without changing history', () => {
+		const { doc, distance } = parameterizedLine();
+		const before = doc.takeSnapshot();
+		for (const width of ['15', '20']) {
+			const result = doc.updateParameter('width', 'width', width);
+			assert.equal(result.success, false);
+			assert.ok(result.error?.includes(distance.id));
+			assert.match(result.error!, /positive/i);
+		}
+		const deletion = doc.deleteParameter('gap');
+		assert.equal(deletion.success, false);
+		assert.match(deletion.error!, /gap/);
+		assert.deepEqual(doc.takeSnapshot(), before);
+		assert.equal(doc.canUndo(), false);
+		assert.ok(doc.updateParameter('width', 'width', '150').success);
+		assert.equal(distance.targetDistance, 130);
+	});
+
+	it('validates the whole parameter dialog draft before applying renames, edits or deletions', () => {
+		const { doc, distance } = parameterizedLine();
+		const before = doc.takeSnapshot();
+		const width = { ...doc.getParameter('width')!, name: 'span', expression: '160' };
+		const renames = new Map([['width', 'span']]);
+		const invalid = applySketchParameters(doc, [width], renames);
+		assert.equal(invalid.success, false);
+		assert.match(invalid.error!, /gap/);
+		assert.deepEqual(doc.takeSnapshot(), before);
+		assert.equal(doc.canUndo(), false);
+
+		const valid = applySketchParameters(doc, [width, doc.getParameter('gap')!], renames);
+		assert.ok(valid.success);
+		assert.equal(distance.expression, 'span - 2 * gap');
+		assert.equal(distance.targetDistance, 140);
+		assert.ok(doc.undo());
+		assert.equal(doc.constraints.get(distance.id)?.expression, 'width - 2 * gap');
+	});
+
+	it('reports broken dimension expressions by constraint ID on explicit recomputation', () => {
+		const { doc, distance } = parameterizedLine();
+		doc.parameters.delete('gap');
+		const result = doc.recomputeParametersAndConstraints();
+		assert.equal(result.success, false);
+		assert.match(result.errors.get(distance.id)!, /gap/);
+	});
+
+	it('rejects invalid parameter dependencies without committing partial updates', () => {
+		const { doc } = parameterizedLine();
+		const before = doc.takeSnapshot();
+		assert.equal(doc.addParameter('bad', 'unknown + 1').success, false);
+		const cycle = doc.updateParameter('width', 'width', 'width + 1');
+		assert.equal(cycle.success, false);
+		assert.match(cycle.error!, /cyclic/i);
+		assert.deepEqual(doc.takeSnapshot(), before);
+		assert.equal(doc.canUndo(), false);
+	});
+
 	it('adds, updates, and deletes parameters in SketchDocument', () => {
 		const doc = new SketchDocument();
 

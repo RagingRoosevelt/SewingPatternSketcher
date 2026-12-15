@@ -276,6 +276,9 @@ describe('CircularPatternTool & Panel Integration', () => {
 		// Modify parameter in sketch - pattern should update
 		sketch.updateParameter('myAngle', 'myAngle', '180');
 		assert.equal(cpat.totalAngle, 180);
+		assert.equal(sketch.updateParameter('myAngle', 'myAngle', '0').success, false);
+		assert.equal(sketch.getParameter('myAngle')?.value, 180);
+		assert.equal(cpat.totalAngle, 180);
 	});
 });
 
@@ -357,6 +360,9 @@ describe('RectangularPatternTool & Panel Integration', () => {
 
 		// Update parameter in sketch - pattern should update
 		sketch.updateParameter('gap', 'gap', '30');
+		assert.equal(rpat.distance1, 60);
+		assert.equal(sketch.deleteParameter('gap').success, false);
+		assert.equal(sketch.getParameter('gap')?.value, 30);
 		assert.equal(rpat.distance1, 60);
 	});
 

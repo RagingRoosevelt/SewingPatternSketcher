@@ -2438,6 +2438,12 @@ textarea.pattern-num-input {
 	font-size: 11px;
 }
 
+.param-apply-error {
+	padding: 0 18px 12px;
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
 .btn-param-row-delete {
 	background: transparent;
 	border: none;

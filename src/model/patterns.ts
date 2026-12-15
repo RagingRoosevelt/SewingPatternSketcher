@@ -232,8 +232,6 @@ export function updateCircularPattern(
 
 	sketch.beginTransaction();
 	try {
-		let removedSplineCopy = false;
-
 		if (updates.totalAngleExpression !== undefined) {
 			c.totalAngleExpression = updates.totalAngleExpression;
 		}
@@ -278,7 +276,7 @@ export function updateCircularPattern(
 				)
 			: [];
 		const prepared = new Map(keys.map((key, i) => [key, results[i]]));
-		removedSplineCopy = syncPatternCopies(sketch, c.copies, neededKeys, k =>
+		const removedCopy = syncPatternCopies(sketch, c.copies, neededKeys, k =>
 			generateCircularPatternCopy(
 				sketch,
 				c.centerPtId,
@@ -298,7 +296,7 @@ export function updateCircularPattern(
 		}
 
 		// 4. Update pointIds on BaseConstraint
-		return finalizePatternUpdate(sketch, c, [c.centerPtId], false, removedSplineCopy);
+		return finalizePatternUpdate(sketch, c, [c.centerPtId], false, removedCopy);
 	} catch (error) {
 		sketch.rollbackTransaction();
 		throw error;
@@ -312,10 +310,11 @@ function syncPatternCopies<T extends PatternCopyData>(
 	createCopy: (copyIndex: number) => T | null
 ): boolean {
 	const needed = new Set(neededKeys);
-	let removedSplineCopy = false;
+	let removedCopy = false;
 	for (let i = copies.length - 1; i >= 0; i--) {
 		if (!needed.has(copies[i].copyIndex)) {
-			removedSplineCopy = deletePatternCopy(sketch, copies[i]) || removedSplineCopy;
+			deletePatternCopy(sketch, copies[i]);
+			removedCopy = true;
 			copies.splice(i, 1);
 		}
 	}
@@ -324,7 +323,7 @@ function syncPatternCopies<T extends PatternCopyData>(
 		const newCopy = createCopy(key);
 		if (newCopy) copies.push(newCopy);
 	}
-	return removedSplineCopy;
+	return removedCopy;
 }
 
 function updateCopyPointPositions<T extends PatternCopyData>(
@@ -346,7 +345,7 @@ function finalizePatternUpdate(
 	c: CircularPatternConstraint | RectangularPatternConstraint,
 	seedEntityIds: Array<string | null | undefined>,
 	includeRadiusPairs: boolean,
-	removedSplineCopy: boolean
+	removedCopy: boolean
 ): boolean {
 	const entityIdSet = new Set<string>();
 	for (const id of seedEntityIds) {
@@ -366,7 +365,7 @@ function finalizePatternUpdate(
 	}
 	(c as any).entityIds = Array.from(entityIdSet);
 
-	if (removedSplineCopy) sketch.cleanOrphanConstraints();
+	if (removedCopy) sketch.cleanOrphanConstraints();
 	sketch.rebuildParamManager();
 	sketch.solve();
 	sketch.commitTransaction();
@@ -471,8 +470,6 @@ export function updateRectangularPattern(
 
 	sketch.beginTransaction();
 	try {
-		let removedSplineCopy = false;
-
 		if (updates.distance1Expression !== undefined) {
 			c.distance1Expression = updates.distance1Expression;
 		}
@@ -554,7 +551,7 @@ export function updateRectangularPattern(
 		const prepared = new Map(keys.map((key, i) => [key, results[i]]));
 		const existingPrepared = new Map(existing.map((copy, i) => [copy, results[keys.length + i]]));
 		// 1-2. Sync pattern copies
-		removedSplineCopy = syncPatternCopies(sketch, c.copies, neededKeys.keys(), key => {
+		const removedCopy = syncPatternCopies(sketch, c.copies, neededKeys.keys(), key => {
 			const { i, j } = neededKeys.get(key)!;
 			return generateRectangularPatternCopy(
 				sketch,
@@ -577,13 +574,7 @@ export function updateRectangularPattern(
 		);
 
 		// 4. Update entityIds on BaseConstraint
-		return finalizePatternUpdate(
-			sketch,
-			c,
-			[c.line1P1Id, c.line1P2Id, c.line2P1Id, c.line2P2Id],
-			true,
-			removedSplineCopy
-		);
+		return finalizePatternUpdate(sketch, c, [c.line1P1Id, c.line1P2Id, c.line2P1Id, c.line2P2Id], true, removedCopy);
 	} catch (error) {
 		sketch.rollbackTransaction();
 		throw error;

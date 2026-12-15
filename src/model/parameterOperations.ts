@@ -1,13 +1,11 @@
 import type { SketchDocument } from './sketch';
 import { CircularPatternConstraint, RectangularPatternConstraint } from '../solver/constraints';
 import {
-	evaluateExpression,
 	validateExpression,
 	evaluateParameterGraph,
 	isValidParameterName,
 	renameParametersInExpression,
 	type SketchParameter,
-	type ParameterGraphResult,
 } from '../math/expression';
 
 export function getParameterValuesMap(sketch: SketchDocument): Map<string, number> {
@@ -43,21 +41,8 @@ export function addSketchParameter(
 	if (sketch.parameters.has(name)) {
 		return { success: false, error: `Parameter '${name}' already exists` };
 	}
-	sketch.beginTransaction();
-	try {
-		const p: SketchParameter = {
-			id: sketch.nextId('Param'),
-			name,
-			expression,
-			value: 0,
-			comment,
-		};
-		sketch.parameters.set(name, p);
-		recomputeParametersAndConstraints(sketch, false);
-		return { success: true, parameter: p };
-	} finally {
-		sketch.commitTransaction(false);
-	}
+	const result = applySketchParameters(sketch, [...sketch.getAllParameters(), { name, expression, comment }]);
+	return result.success ? { success: true, parameter: sketch.getParameter(name) } : result;
 }
 
 export function updateSketchParameter(
@@ -80,71 +65,114 @@ export function updateSketchParameter(
 			return { success: false, error: `Parameter '${newName}' already exists` };
 		}
 	}
-	sketch.beginTransaction();
-	try {
-		existing.expression = newExpr;
-		existing.comment = comment;
-		if (newName !== name) {
-			sketch.parameters.delete(name);
-			existing.name = newName;
-			sketch.parameters.set(newName, existing);
-
-			const renames = new Map([[name, newName]]);
-			for (const other of sketch.parameters.values()) {
-				if (other.name !== newName) {
-					other.expression = renameParametersInExpression(other.expression, renames);
-				}
-			}
-			renameConstraintExpressions(sketch, renames);
-		}
-		recomputeParametersAndConstraints(sketch, false);
-		return { success: true };
-	} finally {
-		sketch.commitTransaction(false);
-	}
+	const renames = name === newName ? new Map<string, string>() : new Map([[name, newName]]);
+	const definitions = sketch.getAllParameters().map(p => {
+		if (p === existing) return { ...p, name: newName, expression: newExpr, comment };
+		return renames.size ? { ...p, expression: renameParametersInExpression(p.expression, renames) } : p;
+	});
+	return applySketchParameters(sketch, definitions, renames);
 }
 
 export function deleteSketchParameter(sketch: SketchDocument, name: string): { success: boolean; error?: string } {
 	if (!sketch.parameters.has(name)) {
 		return { success: false, error: `Parameter '${name}' not found` };
 	}
-	sketch.beginTransaction();
-	try {
-		sketch.parameters.delete(name);
-		recomputeParametersAndConstraints(sketch, false);
-		return { success: true };
-	} finally {
-		sketch.commitTransaction(false);
-	}
+	return applySketchParameters(
+		sketch,
+		sketch.getAllParameters().filter(p => p.name !== name)
+	);
 }
 
 export type ParameterDefinition = Pick<SketchParameter, 'name' | 'expression' | 'comment'> & { id?: string };
 
-function renameConstraintExpressions(sketch: SketchDocument, renames: ReadonlyMap<string, string>): void {
-	if (!renames.size) return;
-	for (const constraint of sketch.constraints.values()) {
-		if (constraint.expression) {
-			constraint.expression = renameParametersInExpression(constraint.expression, renames);
-		}
-		if (constraint instanceof RectangularPatternConstraint) {
-			if (constraint.distance1Expression) {
-				constraint.distance1Expression = renameParametersInExpression(constraint.distance1Expression, renames);
+type ParameterEditResult = { success: boolean; error?: string };
+
+// Evaluate the entire draft before changing any targets. A valid parameter graph
+// can still leave a dimension undefined or outside its allowed range.
+function prepareParameterUpdates(
+	sketch: SketchDocument,
+	definitions: readonly ParameterDefinition[],
+	renames: ReadonlyMap<string, string>
+) {
+	const { values, errors } = evaluateParameterGraph([...definitions]);
+	const updates = new Map<string, () => boolean>();
+	for (const c of sketch.constraints.values()) {
+		if (c.isReference) continue;
+		const evaluate = (expression: string) => {
+			const formula = renames.size ? renameParametersInExpression(expression, renames) : expression;
+			const result = validateExpression(formula, values);
+			if (result.value === undefined) {
+				errors.set(c.id, `${formula} — ${result.error}`);
+				return;
 			}
-			if (constraint.distance2Expression) {
-				constraint.distance2Expression = renameParametersInExpression(constraint.distance2Expression, renames);
+			return { formula, value: result.value };
+		};
+
+		if (c instanceof RectangularPatternConstraint) {
+			const first = c.distance1Expression ? evaluate(c.distance1Expression) : undefined;
+			const second = c.distance2Expression ? evaluate(c.distance2Expression) : undefined;
+			if (first || second) {
+				updates.set(c.id, () =>
+					sketch.updateRectangularPattern(c.id, {
+						distance1: first?.value,
+						distance1Expression: first?.formula,
+						distance2: second?.value,
+						distance2Expression: second?.formula,
+					})
+				);
 			}
-		}
-		if (constraint instanceof CircularPatternConstraint && constraint.totalAngleExpression) {
-			constraint.totalAngleExpression = renameParametersInExpression(constraint.totalAngleExpression, renames);
+		} else if (c instanceof CircularPatternConstraint) {
+			if (!c.totalAngleExpression) continue;
+			const angle = evaluate(c.totalAngleExpression);
+			if (!angle) continue;
+			if (Math.abs(angle.value) <= 1e-3) {
+				errors.set(c.id, `${angle.formula} — Pattern angle magnitude must exceed 0.001°`);
+				continue;
+			}
+			updates.set(c.id, () =>
+				sketch.updateCircularPattern(c.id, {
+					totalAngle: angle.value,
+					totalAngleExpression: angle.formula,
+				})
+			);
+		} else if (c.expression) {
+			const dimension = evaluate(c.expression);
+			if (!dimension) continue;
+			if (dimension.value <= 0) {
+				errors.set(c.id, `${dimension.formula} = ${dimension.value} — Dimension must be positive`);
+				continue;
+			}
+			updates.set(c.id, () => {
+				if (!sketch.applyConstraintValueDirectly(c, dimension.value)) return false;
+				c.expression = dimension.formula;
+				return true;
+			});
 		}
 	}
+
+	function applyUpdates() {
+		for (const [id, update] of updates) {
+			if (!update()) {
+				errors.set(id, 'Cannot apply the calculated value to this constraint');
+				break;
+			}
+		}
+	}
+	return { values, errors, applyUpdates };
+}
+
+function firstError(errors: Map<string, string>): ParameterEditResult {
+	const [id, message] = errors.entries().next().value!;
+	return { success: false, error: `${id}: ${message}` };
 }
 
 export function applySketchParameters(
 	sketch: SketchDocument,
 	definitions: readonly ParameterDefinition[],
-	renames: ReadonlyMap<string, string>
-): void {
+	renames: ReadonlyMap<string, string> = new Map()
+): ParameterEditResult {
+	const { values, errors, applyUpdates } = prepareParameterUpdates(sketch, definitions, renames);
+	if (errors.size) return firstError(errors);
 	const existing = sketch.getAllParameters();
 	if (
 		definitions.length === existing.length &&
@@ -158,10 +186,10 @@ export function applySketchParameters(
 			);
 		})
 	)
-		return;
+		return { success: true };
 
 	const ids = new Set(existing.map(parameter => parameter.id));
-	const previous = new Map(existing.map(parameter => [parameter.id, parameter.value]));
+	const previous = new Map(existing.map(parameter => [parameter.id, parameter]));
 	sketch.beginTransaction();
 	try {
 		sketch.parameters.clear();
@@ -173,15 +201,22 @@ export function applySketchParameters(
 				} while (ids.has(id));
 				ids.add(id);
 			}
-			sketch.parameters.set(definition.name, { ...definition, id, value: previous.get(id) ?? 0 });
+			const parameter = { ...definition, id, value: values.get(definition.name)! };
+			const current = previous.get(id);
+			sketch.parameters.set(definition.name, current ? Object.assign(current, parameter) : parameter);
 		}
-		renameConstraintExpressions(sketch, renames);
-		recomputeParametersAndConstraints(sketch);
+		applyUpdates();
+		if (errors.size) {
+			sketch.rollbackTransaction();
+			return firstError(errors);
+		}
+		sketch.solve();
 	} catch (error) {
 		sketch.rollbackTransaction();
 		throw error;
 	}
 	sketch.commitTransaction(false);
+	return { success: true };
 }
 
 export function recomputeParametersAndConstraints(
@@ -191,65 +226,12 @@ export function recomputeParametersAndConstraints(
 	success: boolean;
 	errors: Map<string, string>;
 } {
-	if (pushHistory) {
-		sketch.pushHistory();
-	}
-	const graphRes: ParameterGraphResult = evaluateParameterGraph(sketch.parameters);
-	for (const [pName, val] of graphRes.values) {
-		const p = sketch.parameters.get(pName);
-		if (p) p.value = val;
-	}
-
-	for (const c of sketch.constraints.values()) {
-		if (c instanceof RectangularPatternConstraint) {
-			let updated = false;
-			const updates: { distance1?: number; distance2?: number } = {};
-			if (c.distance1Expression) {
-				try {
-					const val = evaluateExpression(c.distance1Expression, graphRes.values);
-					if (Number.isFinite(val)) {
-						updates.distance1 = val;
-						updated = true;
-					}
-				} catch {}
-			}
-			if (c.distance2Expression) {
-				try {
-					const val = evaluateExpression(c.distance2Expression, graphRes.values);
-					if (Number.isFinite(val)) {
-						updates.distance2 = val;
-						updated = true;
-					}
-				} catch {}
-			}
-			if (updated) {
-				sketch.updateRectangularPattern(c.id, updates);
-			}
-			continue;
-		}
-		if (c instanceof CircularPatternConstraint) {
-			if (c.totalAngleExpression) {
-				try {
-					const val = evaluateExpression(c.totalAngleExpression, graphRes.values);
-					if (Number.isFinite(val) && Math.abs(val) > 1e-3) {
-						sketch.updateCircularPattern(c.id, { totalAngle: val });
-					}
-				} catch {}
-			}
-			continue;
-		}
-		if (!c.expression) continue;
-		try {
-			const val = evaluateExpression(c.expression, graphRes.values);
-			if (Number.isFinite(val) && val > 0) {
-				sketch.applyConstraintValueDirectly(c, val);
-			}
-		} catch {
-			// Expression failed to evaluate, keep previous value
-		}
-	}
-
+	const { values, errors, applyUpdates } = prepareParameterUpdates(sketch, sketch.getAllParameters(), new Map());
+	if (errors.size) return { success: false, errors };
+	if (pushHistory) sketch.pushHistory();
+	for (const [name, value] of values) sketch.parameters.get(name)!.value = value;
+	applyUpdates();
 	sketch.solve();
 	if (!sketch.isInTransaction()) sketch.notify();
-	return { success: graphRes.errors.size === 0, errors: graphRes.errors };
+	return { success: errors.size === 0, errors };
 }

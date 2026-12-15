@@ -20,6 +20,7 @@ export class ParametersPopup {
 	private readonly sketch: SketchDocument;
 	private readonly container = document.createElement('dialog');
 	private readonly table: HTMLTableSectionElement;
+	private readonly error: HTMLElement;
 	private readonly rows = new Map<HTMLTableRowElement, ParameterRow>();
 
 	constructor(sketch: SketchDocument) {
@@ -58,6 +59,7 @@ export class ParametersPopup {
 					</div>
 				</div>
 
+				<div class="param-val-error param-apply-error" role="alert" hidden></div>
 				<div class="param-modal-footer">
 					<button type="button" class="btn-param-action" id="btn-add-param">Add Parameter</button>
 					<div class="param-modal-actions">
@@ -68,6 +70,7 @@ export class ParametersPopup {
 			</form>
 		`;
 		this.table = this.container.querySelector('tbody')!;
+		this.error = this.container.querySelector<HTMLElement>('.param-apply-error')!;
 		const form = this.container.querySelector('form')!;
 		form.addEventListener('submit', event => {
 			event.preventDefault();
@@ -76,7 +79,12 @@ export class ParametersPopup {
 				form.reportValidity();
 				return;
 			}
-			applySketchParameters(this.sketch, draft.definitions, draft.renames);
+			const result = applySketchParameters(this.sketch, draft.definitions, draft.renames);
+			if (!result.success) {
+				this.error.textContent = result.error ?? 'Unable to apply parameters';
+				this.error.hidden = false;
+				return;
+			}
 			this.container.close();
 		});
 		this.container.querySelector('#btn-add-param')!.addEventListener('click', () => this.addRow().name.focus());
@@ -174,6 +182,7 @@ export class ParametersPopup {
 	}
 
 	private preview(): void {
+		this.error.hidden = true;
 		const draft = this.readDraft();
 		const graph = draft && evaluateParameterGraph(draft.definitions);
 		for (const row of this.rows.values()) {
