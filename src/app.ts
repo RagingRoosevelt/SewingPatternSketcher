@@ -13,6 +13,8 @@ import { Sidebar } from './ui/sidebar';
 import { DimensionModal } from './ui/modal';
 import { DeleteConstraintDialog, type ConfirmConstraintDelete } from './ui/delete-constraint-dialog';
 import { ParametersPopup } from './ui/parameters-popup';
+import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
+import { downloadSvg } from './ui/svgSave';
 import { ICONS } from './ui/icons';
 import { setupGridToggle } from './ui/gridToggle';
 import { setToolIconProvider } from './ui/panels/tools/iconProvider';
@@ -51,6 +53,8 @@ export interface SketcherApp {
 }
 
 export interface SketcherOptions {
+	/** Embedded editors export SVG separately from the host document. */
+	svgAction?: 'save' | 'export';
 	/** Use the imported or exported filename as the header title. Defaults to true. */
 	useFileNameAsSketchName?: boolean;
 	onReady?: (editor: SketcherApp) => void;
@@ -62,6 +66,8 @@ function initApp(options: SketcherOptions): void {
 	const app = document.getElementById('app');
 	if (!app) return;
 
+	const svgAction = options.svgAction ?? 'export';
+	const svgLabel = svgAction === 'save' ? 'Save SVG' : 'Export SVG';
 	const isMac =
 		typeof navigator !== 'undefined' &&
 		(/Mac|iPhone|iPod|iPad/.test(navigator.platform) || /Macintosh|Mac OS X/.test(navigator.userAgent));
@@ -78,20 +84,10 @@ function initApp(options: SketcherOptions): void {
 					</div>
 					<div class="brand-title">SVG Sketcher</div>
 				</div>
-				<button class="btn-header btn-icon" id="btn-import" type="button" title="Open SVG (with CAD metadata)" aria-label="Open SVG">
-					${ICONS.open}
-				</button>
-				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
-				<button class="btn-header btn-icon" id="btn-export" type="button" title="Export as SVG" aria-label="Export SVG" aria-haspopup="dialog">
-					${ICONS.export}
-				</button>
 				<div class="header-divider"></div>
-				<button class="btn-header btn-icon" id="btn-undo" type="button" title="Undo (Ctrl+Z / Cmd+Z)" aria-label="Undo" disabled>
-					${ICONS.undo}
-				</button>
-				<button class="btn-header btn-icon" id="btn-redo" type="button" title="Redo (Ctrl+Y / Ctrl+Shift+Z)" aria-label="Redo" disabled>
-					${ICONS.redo}
-				</button>
+				${headerMenus(isMac, svgAction)}
+				<input type="file" id="file-input-image" accept="image/*" hidden />
+				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
 			</div>
 
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
@@ -99,16 +95,6 @@ function initApp(options: SketcherOptions): void {
 			<div class="header-actions">
 				<button class="btn-header btn-icon active" id="btn-snap-header" title="Toggle Snapping" aria-label="Toggle Snapping">
 					${ICONS.snap}
-				</button>
-				<button class="btn-header btn-icon" id="grid-toggle" type="button"></button>
-				<button class="btn-header btn-icon active" id="btn-regions-header" title="Toggle Region Fill" aria-label="Toggle Region Fill" aria-pressed="true">
-					${ICONS.regions}
-				</button>
-				<button class="btn-header btn-icon active" id="btn-constraint-badges-header" title="Toggle Constraints" aria-label="Toggle Constraints" aria-pressed="true">
-					${ICONS.constraintBadges}
-				</button>
-				<button class="btn-header btn-icon active" id="btn-dimensions-header" title="Toggle Dimensions" aria-label="Toggle Dimensions" aria-pressed="true">
-					${ICONS.dimensionsToggle}
 				</button>
 				<div class="construction-control">
 					<button class="btn-header btn-icon" id="btn-construction-header" title="Toggle Construction Line (X)" aria-label="Toggle Construction Line" aria-pressed="false">
@@ -125,20 +111,10 @@ function initApp(options: SketcherOptions): void {
 					</div>
 				</div>
 				<div class="header-divider"></div>
-				<button class="btn-header btn-icon" id="btn-fit-view" title="Fit to View (Z)" aria-label="Fit to View">
-					${ICONS.fitView}
-				</button>
-				<div class="header-divider"></div>
 				<button class="btn-header btn-icon" id="btn-parameters" title="Parameters (${isMac ? 'Cmd+P' : 'Ctrl+P'})" aria-label="Parameters">
 					${ICONS.parameters}
 				</button>
 				<div class="header-divider"></div>
-				<button class="btn-header btn-icon" id="btn-add-image" title="Add Image" aria-label="Add Image">
-					${ICONS.image}
-				</button>
-				<input type="file" id="file-input-image" accept="image/*" hidden />
-				<div class="header-divider"></div>
-				<button class="btn-header btn-icon" id="btn-theme" type="button"></button>
 				<a class="btn-header btn-icon" href="https://github.com/damir3/SVGSketcher" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
 					${ICONS.github}
 				</a>
@@ -181,7 +157,7 @@ function initApp(options: SketcherOptions): void {
 
 		<dialog class="svg-export-dialog" id="svg-export-dialog" aria-labelledby="svg-export-title">
 			<form method="dialog">
-				<h2 id="svg-export-title">Export SVG</h2>
+				<h2 id="svg-export-title">${svgLabel}</h2>
 				<label class="svg-export-row">
 					File name
 					<input type="text" name="fileName" autocomplete="off" spellcheck="false" pattern=".*\\S.*" required />
@@ -209,7 +185,7 @@ function initApp(options: SketcherOptions): void {
 				<p>The editable Sketcher data is saved with the SVG.</p>
 				<div class="svg-export-actions">
 					<button type="button" class="btn-header" id="btn-cancel-svg-export">Cancel</button>
-					<button type="submit" class="btn-header primary">Export SVG</button>
+					<button type="submit" class="btn-header primary">${svgLabel}</button>
 				</div>
 			</form>
 		</dialog>
@@ -219,6 +195,7 @@ function initApp(options: SketcherOptions): void {
 	const svg = document.getElementById('cad-svg') as unknown as SVGSVGElement;
 	const toolbarContainer = document.getElementById('toolbar') as HTMLElement;
 	const sidebarContainer = document.getElementById('sidebar') as HTMLElement;
+	bindHeaderMenus(app.querySelector<HTMLElement>('.cad-header')!);
 	const btnUndo = document.getElementById('btn-undo') as HTMLButtonElement;
 	const btnRedo = document.getElementById('btn-redo') as HTMLButtonElement;
 	const btnSnapHeader = document.getElementById('btn-snap-header') as HTMLButtonElement;
@@ -237,7 +214,7 @@ function initApp(options: SketcherOptions): void {
 	const btnImport = document.getElementById('btn-import') as HTMLButtonElement;
 	const fileInputSvg = document.getElementById('file-input-svg') as HTMLInputElement;
 	const fileInputImage = document.getElementById('file-input-image') as HTMLInputElement;
-	const btnExport = document.getElementById('btn-export') as HTMLButtonElement;
+	const btnSvg = document.getElementById(`btn-${svgAction}`) as HTMLButtonElement;
 	const btnTheme = document.getElementById('btn-theme') as HTMLButtonElement;
 	const canvasContainer = document.querySelector('.cad-canvas-container') as HTMLElement;
 
@@ -275,6 +252,7 @@ function initApp(options: SketcherOptions): void {
 	sidebar.onConfirmConstraintDelete = confirmConstraintDelete;
 
 	const btnParameters = document.getElementById('btn-parameters') as HTMLButtonElement;
+	document.getElementById('btn-edit-parameters')!.onclick = () => btnParameters.click();
 	btnParameters?.addEventListener('click', () => {
 		paramModal.toggle();
 	});
@@ -453,7 +431,8 @@ function initApp(options: SketcherOptions): void {
 	function updateThemeButton(): void {
 		const next = getNextTheme();
 		const label = `Switch to ${next.label} Theme`;
-		btnTheme.innerHTML = ICONS[`theme_${next.id}` as keyof typeof ICONS] ?? ICONS.theme_light;
+		const icon = ICONS[`theme_${next.id}` as keyof typeof ICONS] ?? ICONS.theme_light;
+		btnTheme.innerHTML = `<span>${icon}</span>${next.label} Theme`;
 		btnTheme.title = label;
 		btnTheme.setAttribute('aria-label', label);
 	}
@@ -469,9 +448,8 @@ function initApp(options: SketcherOptions): void {
 		[btnDimensionsHeader, (v: boolean) => renderer.setDimensionsVisible(v)],
 	] as const) {
 		btn?.addEventListener('click', () => {
-			const visible = btn.getAttribute('aria-pressed') !== 'true';
-			btn.setAttribute('aria-pressed', String(visible));
-			btn.classList.toggle('active', visible);
+			const visible = btn.getAttribute('aria-checked') !== 'true';
+			btn.setAttribute('aria-checked', String(visible));
 			setVisible(visible);
 		});
 	}
@@ -590,6 +568,36 @@ function initApp(options: SketcherOptions): void {
 	const exportStrokeWidth = exportForm.querySelector<HTMLInputElement>('[name="strokeWidth"]')!;
 	const exportLayers = exportForm.querySelectorAll<HTMLInputElement>('[name="layers"]');
 	let sceneFileName: string | undefined;
+	let loadRequest = 0;
+	function setFile(name?: string): void {
+		sceneFileName = name;
+		if (options.useFileNameAsSketchName !== false) setSketchName(name?.replace(/\.svg$/i, '') ?? 'Untitled Sketch');
+	}
+
+	function newSketch(): void {
+		const hasContent =
+			sketch.getPrimitiveCollections().some(({ map }) => map.size) ||
+			sketch.texts.size ||
+			sketch.images.size ||
+			sketch.parameters.size ||
+			sketch.constraints.size ||
+			sketch.canUndo();
+		if (hasContent && !window.confirm('Start a new sketch? Unsaved changes will be lost.')) return;
+		loadRequest++;
+		imageRequest++;
+		interaction.setTool('select');
+		viewport.cancelAnimation();
+		viewport.zoom = DEFAULT_ZOOM;
+		viewport.centerOrigin();
+		sketch.clear();
+		sketch.clearHistory();
+		updateUndoRedoButtons();
+		setFile();
+	}
+
+	const btnNew = document.getElementById('btn-new') as HTMLButtonElement;
+	btnNew.onclick = newSketch;
+
 	const sketchName = document.getElementById('sketch-name')!;
 	function setSketchName(name: string): void {
 		sketchName.textContent = name;
@@ -625,7 +633,7 @@ function initApp(options: SketcherOptions): void {
 		}
 	}
 	exportForm.addEventListener('change', saveExportSettings);
-	btnExport.addEventListener('click', () => {
+	btnSvg.addEventListener('click', () => {
 		exportFileName.value = sceneFileName ?? `sketch_${Date.now()}.svg`;
 		exportDialog.showModal();
 	});
@@ -654,19 +662,10 @@ function initApp(options: SketcherOptions): void {
 			},
 			layers.includes('dimensions') ? renderer.exportDimensions(sketch, viewport, strokeWidth) : undefined
 		);
-		const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-		const url = URL.createObjectURL(blob);
-		const link = document.createElement('a');
-		link.href = url;
-		link.download = downloadName;
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		URL.revokeObjectURL(url);
-		sceneFileName = downloadName;
-		if (options.useFileNameAsSketchName !== false) setSketchName(downloadName.replace(/\.svg$/i, ''));
+		downloadSvg(svgData, downloadName);
+		setFile(downloadName);
 		exportDialog.close();
-		showToast('SVG exported successfully');
+		showToast(svgAction === 'save' ? 'SVG download started' : 'SVG exported successfully');
 	});
 
 	function loadSvgFile(file: File): void {
@@ -675,15 +674,17 @@ function initApp(options: SketcherOptions): void {
 			return;
 		}
 
+		const request = ++loadRequest;
 		const reader = new FileReader();
 		reader.onload = e => {
+			if (request !== loadRequest) return;
 			const content = e.target?.result;
 			if (typeof content !== 'string') return;
 
 			const result = sketch.importSVG(content);
 			if (result.success) {
-				sceneFileName = file.name;
-				if (options.useFileNameAsSketchName !== false) setSketchName(file.name.replace(/\.svg$/i, ''));
+				setFile(file.name);
+				updateUndoRedoButtons();
 				if (result.exportSettings) {
 					exportStrokeWidth.value = String(result.exportSettings.strokeWidth);
 					saveExportSettings();
@@ -749,6 +750,33 @@ function initApp(options: SketcherOptions): void {
 			}
 		});
 	}
+
+	const fileCommands = new Map([
+		['KeyN', btnNew],
+		['KeyO', btnImport],
+		[svgAction === 'save' ? 'KeyS' : 'KeyE', btnSvg],
+	]);
+	// Capture file commands before the canvas handles single-letter tool shortcuts.
+	window.addEventListener(
+		'keydown',
+		e => {
+			if (
+				!(e.ctrlKey || e.metaKey) ||
+				e.altKey ||
+				e.isComposing ||
+				e.defaultPrevented ||
+				document.querySelector('dialog[open]')
+			)
+				return;
+			if (e.shiftKey) return;
+			const command = fileCommands.get(e.code);
+			if (!command) return;
+			e.preventDefault();
+			e.stopPropagation();
+			if (!e.repeat) command.click();
+		},
+		true
+	);
 
 	// Keyboard Shortcuts
 	window.addEventListener('keydown', e => {

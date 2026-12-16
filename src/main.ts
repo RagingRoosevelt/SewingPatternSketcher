@@ -1,3 +1,3 @@
 import { startSketcher } from './app';
 
-void startSketcher();
+void startSketcher({ svgAction: 'save' });
