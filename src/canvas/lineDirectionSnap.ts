@@ -1,7 +1,7 @@
 import { projectPointOntoLine, projectPointOntoSegment, Vec2 } from '../math/vector';
 import type { SketchDocument } from '../model/sketch';
 import { SNAP_FEATURE_DISTANCE_PX, SNAP_POINT_DISTANCE_PX } from './distances';
-import type { SnapResult } from './tools/types';
+import type { LineSnap } from './lineGuideSnap';
 import type { Viewport } from './viewport';
 import { findTangentSnap, tangentOrigins, type TangentSnap } from './lineTangentSnap';
 
@@ -23,7 +23,7 @@ export function findLineDirectionSnap(
 	viewport: Viewport,
 	start: Vec2,
 	cursor: Vec2,
-	snap: SnapResult | null,
+	snap: LineSnap | null,
 	length?: number,
 	origins = tangentOrigins(sketch, start)
 ): LineDirectionSnap | null {
@@ -38,7 +38,7 @@ export function findLineDirectionSnap(
 			origins,
 			start,
 			cursor,
-			snap,
+			snap?.extensionFrom ? null : snap,
 			tolerance,
 			SNAP_FEATURE_DISTANCE_PX / zoom,
 			length
@@ -54,7 +54,8 @@ export function findLineDirectionSnap(
 		if (!segment) return null;
 		const { p1, p2 } = segment;
 		const foot = projectPointOntoLine(start, p1, p2);
-		if (foot.t <= 0 || foot.t >= 1 || foot.dist * zoom <= SNAP_POINT_DISTANCE_PX) return null;
+		if (foot.dist * zoom <= SNAP_POINT_DISTANCE_PX) return null;
+		if (snap.extensionFrom ? foot.t >= 0 && foot.t <= 1 : foot.t <= 0 || foot.t >= 1) return null;
 		const along = delta.dot(p2.clone().sub(p1).normalize());
 		if (Math.abs(along) > tolerance || cursor.distanceTo(foot.point) * zoom > SNAP_FEATURE_DISTANCE_PX) return null;
 		return { kind: 'perpendicular', lineId: line.id, end: foot.point };

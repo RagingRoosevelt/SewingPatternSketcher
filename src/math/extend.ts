@@ -1,5 +1,11 @@
 import type { SketchDocument } from '../model/sketch';
-import { matchesEndpoints } from '../model/constraintLinks';
+import {
+	detachEqualLengths,
+	matchesEndpoints,
+	remapLineConstraints,
+	remapRoundConstraint,
+	updateArcSweep,
+} from '../model/constraintLinks';
 import type { SketchPoint } from '../model/types';
 import {
 	DistanceConstraint,
@@ -7,18 +13,11 @@ import {
 	VerticalConstraint,
 	CoincidentConstraint,
 	PointOnLineConstraint,
+	PointToLineDistanceConstraint,
 	PointOnCircleConstraint,
 	PointOnEllipseConstraint,
 	PointOnSplineConstraint,
 	MidpointConstraint,
-	ParallelConstraint,
-	PerpendicularConstraint,
-	CollinearConstraint,
-	AngleConstraint,
-	TangentLineCircleConstraint,
-	EqualLengthConstraint,
-	PointToLineDistanceConstraint,
-	OffsetConstraint,
 } from '../solver/constraints';
 import { Vec2 } from './vector';
 import type { GeoCurve } from './intersection';
@@ -146,8 +145,8 @@ function removeExternalPointConstraints(sketch: SketchDocument, movingEndId: str
 		) {
 			if (c.pointId === movingEndId) toRemove.push(c.id);
 		} else if (fixedEndId && (c instanceof HorizontalConstraint || c instanceof VerticalConstraint)) {
-			const p1 = (c as any).p1Id;
-			const p2 = (c as any).p2Id;
+			const p1 = c.p1Id;
+			const p2 = c.p2Id;
 			if ((p1 === movingEndId && p2 !== fixedEndId) || (p2 === movingEndId && p1 !== fixedEndId)) {
 				toRemove.push(c.id);
 			}
@@ -176,25 +175,29 @@ function attachExtendIntersectionConstraint(
 	}
 }
 
-function isEndpointConnected(
-	sketch: SketchDocument,
-	excludeId: string,
-	pointId: string,
-	checkCoincident = false
-): boolean {
-	for (const l of sketch.lines.values()) {
-		if (l.id !== excludeId && (l.p1Id === pointId || l.p2Id === pointId)) return true;
+function isEndpointConnected(sketch: SketchDocument, excludeId: string, pointId: string): boolean {
+	for (const curve of sketch.getCurvePrimitives()) {
+		if (curve.id !== excludeId && curve.getPointIds(sketch).includes(pointId)) return true;
 	}
-	for (const a of sketch.arcs.values()) {
-		if (a.id !== excludeId && (a.startPointId === pointId || a.endPointId === pointId)) return true;
-	}
-	for (const s of sketch.splines.values()) {
-		if (s.pointIds.includes(pointId)) return true;
-	}
-	if (checkCoincident) {
-		for (const c of sketch.constraints.values()) {
-			if (c instanceof CoincidentConstraint && (c.p1Id === pointId || c.p2Id === pointId)) return true;
-		}
+	const line = sketch.lines.get(excludeId);
+	for (const c of sketch.constraints.values()) {
+		if (!c.entityIds.includes(pointId)) continue;
+		if (c instanceof CoincidentConstraint || c.type === 'circular_pattern' || c.type === 'rectangular_pattern')
+			return true;
+		if (c instanceof PointOnCircleConstraint && c.pointId === pointId && c.circleId !== excludeId) return true;
+		if (c.isReference) continue;
+		// Only an unbound length of this line can be resized along with the endpoint.
+		if (
+			c instanceof DistanceConstraint &&
+			(!line || c.expression || !matchesEndpoints(c.p1Id, c.p2Id, line.p1Id, line.p2Id))
+		)
+			return true;
+		if (
+			c instanceof PointToLineDistanceConstraint &&
+			c.constrainedLineId !== excludeId &&
+			(c.pointId === pointId || c.secondPointId === pointId)
+		)
+			return true;
 	}
 	return false;
 }
@@ -217,124 +220,72 @@ export function executeExtend(
 		const movingPt = sketch.points.get(movingEndId);
 		if (!movingPt) return null;
 
-		const isSharedEndpoint = isEndpointConnected(sketch, line.id, movingEndId, true);
-
-		// Remove conflicting EqualLengthConstraint on this line if present
-		for (const c of Array.from(sketch.constraints.values())) {
-			if (
-				c instanceof EqualLengthConstraint &&
-				(matchesEndpoints(c.line1P1, c.line1P2, line.p1Id, line.p2Id) ||
-					matchesEndpoints(c.line2P1, c.line2P2, line.p1Id, line.p2Id))
-			) {
-				sketch.removeConstraint(c.id);
-			}
-		}
-
-		let newEndPtId = movingEndId;
-		if (isSharedEndpoint || movingPt.fixed) {
-			newEndPtId = sketch.addPoint(toPoint).id;
-			if (edge === 'end') line.p2Id = newEndPtId;
-			else line.p1Id = newEndPtId;
-			sketch.addPointOnLineConstraint(movingPt.id, line.id);
-
-			const swapEndpoint = (obj: any, f1: string, f2: string) => {
-				if (obj[f1] === movingEndId) obj[f1] = newEndPtId;
-				if (obj[f2] === movingEndId) obj[f2] = newEndPtId;
-			};
-			for (const c of Array.from(sketch.constraints.values())) {
-				const anyC = c as any;
-				if (
-					(c instanceof HorizontalConstraint || c instanceof VerticalConstraint || c instanceof DistanceConstraint) &&
-					matchesEndpoints(c.p1Id, c.p2Id, fixedEndId, movingEndId)
-				) {
-					swapEndpoint(anyC, 'p1Id', 'p2Id');
-					anyC.entityIds = [c.p1Id, c.p2Id];
-				} else if (
-					c instanceof ParallelConstraint ||
-					c instanceof PerpendicularConstraint ||
-					c instanceof CollinearConstraint
-				) {
-					swapEndpoint(anyC, 'l1P1', 'l1P2');
-					swapEndpoint(anyC, 'l2P1', 'l2P2');
-					c.entityIds = [anyC.l1P1, anyC.l1P2, anyC.l2P1, anyC.l2P2];
-				} else if (c instanceof AngleConstraint && (c.line1Id === line.id || c.line2Id === line.id)) {
-					swapEndpoint(anyC, 'l1P1', 'l1P2');
-					swapEndpoint(anyC, 'l2P1', 'l2P2');
-					c.entityIds = Array.from(new Set([c.line1Id, c.line2Id, anyC.l1P1, anyC.l1P2, anyC.l2P1, anyC.l2P2]));
-				} else if (
-					c instanceof TangentLineCircleConstraint &&
-					(c.lineP1Id === movingEndId || c.lineP2Id === movingEndId)
-				) {
-					swapEndpoint(anyC, 'lineP1Id', 'lineP2Id');
-					c.entityIds = [c.lineP1Id, c.lineP2Id, c.circleCenterId, c.circleId];
-				} else if (c instanceof PointToLineDistanceConstraint && c.lineId === line.id) {
-					swapEndpoint(anyC, 'lineP1Id', 'lineP2Id');
-					c.entityIds = [c.pointId, c.lineP1Id, c.lineP2Id];
-				} else if (c instanceof OffsetConstraint) {
-					for (const p of c.pairs) {
-						if (p.kind === 'line' && p.offLineId === line.id) swapEndpoint(p, 'offP1Id', 'offP2Id');
-					}
+		return sketch.withDeferredSolve(() => {
+			const constraints = sketch.getConstraintsForEntity('line', line.id);
+			detachEqualLengths(sketch, line, constraints);
+			let newEndId = movingEndId;
+			if (movingPt.fixed || isEndpointConnected(sketch, line.id, movingEndId)) {
+				newEndId = sketch.addPoint(toPoint).id;
+				remapLineConstraints(sketch, line, movingEndId, newEndId, 'extend');
+				if (edge === 'end') line.p2Id = newEndId;
+				else line.p1Id = newEndId;
+				sketch.addPointOnLineConstraint(movingEndId, line.id);
+			} else {
+				removeExternalPointConstraints(sketch, movingEndId, fixedEndId);
+				movingPt.copy(toPoint);
+				const fixedPt = sketch.points.get(fixedEndId)!;
+				for (const c of constraints) {
+					if (
+						!(c instanceof DistanceConstraint) ||
+						c.isReference ||
+						c.circleIds ||
+						!matchesEndpoints(c.p1Id, c.p2Id, fixedEndId, movingEndId)
+					)
+						continue;
+					c.targetDistance =
+						c.orientation === 'horizontal'
+							? Math.abs(toPoint.x - fixedPt.x)
+							: c.orientation === 'vertical'
+								? Math.abs(toPoint.y - fixedPt.y)
+								: fixedPt.distanceTo(toPoint);
+					c.value = c.targetDistance;
 				}
 			}
-		} else {
-			// Remove external constraints before moving point to target position
-			removeExternalPointConstraints(sketch, movingEndId, fixedEndId);
-			movingPt.x = toPoint.x;
-			movingPt.y = toPoint.y;
-		}
-
-		// Update DistanceConstraint length if present
-		const fixedPt = sketch.points.get(fixedEndId);
-		if (fixedPt) {
-			const newLen = fixedPt.distanceTo(toPoint);
-			for (const c of sketch.constraints.values()) {
-				if (c instanceof DistanceConstraint && matchesEndpoints(c.p1Id, c.p2Id, line.p1Id, line.p2Id)) {
-					c.targetDistance = newLen;
-					c.value = newLen;
-				}
-			}
-		}
-
-		attachExtendIntersectionConstraint(sketch, newEndPtId, intersectedCurveId, intersectedCurveType);
-
-		sketch.solve();
-		return { modifiedEntityId: line.id };
+			attachExtendIntersectionConstraint(sketch, newEndId, intersectedCurveId, intersectedCurveType);
+			return { modifiedEntityId: line.id };
+		});
 	}
 
 	if (targetType === 'arc') {
 		const arc = sketch.arcs.get(targetId);
 		if (!arc) return null;
-
-		if (becomesFullLoop) {
-			// Extend arc into full Circle
-			const circle = sketch.addCircle(arc.centerId, arc.radius, arc.lineType);
-			const radC = sketch.getConstraintsForEntity('arc', arc.id).find(c => c.type === 'radius');
-			sketch.removeEntity(arc.id);
-			if (radC && (radC as any).targetRadius) {
-				sketch.addRadiusConstraint(circle.id, (radC as any).targetRadius, (radC as any).displayMode);
-			}
-			sketch.solve();
-			return { createdEntityId: circle.id, modifiedEntityId: arc.id };
-		}
-
 		const movingEndId = edge === 'end' ? arc.endPointId : arc.startPointId;
 		const movingPt = sketch.points.get(movingEndId);
 		if (!movingPt) return null;
+		return sketch.withDeferredSolve(() => {
+			const constraints = sketch.getConstraintsForEntity('arc', arc.id);
+			if (becomesFullLoop) {
+				const circle = sketch.addCircle(arc.centerId, arc.radius, arc.lineType);
+				const keep = new Set([arc.startPointId, arc.endPointId].filter(id => isEndpointConnected(sketch, arc.id, id)));
+				for (const c of constraints) remapRoundConstraint(c, arc.id, circle.id, 'circle');
+				sketch.removeEntity(arc.id, keep);
+				for (const id of keep) sketch.addPointOnCircleConstraint(id, circle.id);
+				return { createdEntityId: circle.id, modifiedEntityId: arc.id };
+			}
 
-		let newEndPtId = movingEndId;
-		if (isEndpointConnected(sketch, arc.id, movingEndId) || movingPt.fixed) {
-			newEndPtId = sketch.addPoint(toPoint).id;
-			sketch.replaceArcEndpoint(arc, edge, newEndPtId);
-		} else {
-			removeExternalPointConstraints(sketch, movingEndId);
-			movingPt.x = toPoint.x;
-			movingPt.y = toPoint.y;
-		}
-
-		attachExtendIntersectionConstraint(sketch, newEndPtId, intersectedCurveId, intersectedCurveType);
-
-		sketch.solve();
-		return { modifiedEntityId: arc.id };
+			let newEndId = movingEndId;
+			if (movingPt.fixed || isEndpointConnected(sketch, arc.id, movingEndId)) {
+				newEndId = sketch.addPoint(toPoint).id;
+				sketch.replaceArcEndpoint(arc, edge, newEndId);
+				sketch.addPointOnCircleConstraint(movingEndId, arc.id);
+			} else {
+				removeExternalPointConstraints(sketch, movingEndId);
+				movingPt.copy(toPoint);
+			}
+			updateArcSweep(sketch, arc, constraints, 'extend');
+			attachExtendIntersectionConstraint(sketch, newEndId, intersectedCurveId, intersectedCurveType);
+			return { modifiedEntityId: arc.id };
+		});
 	}
 
 	if (targetType === 'elliptical_arc') {

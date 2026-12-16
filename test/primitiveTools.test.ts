@@ -13,6 +13,7 @@ import { SplineTool } from '../src/canvas/tools/primitives/spline';
 import { CanvasInteraction } from '../src/canvas/interaction';
 import { Viewport } from '../src/canvas/viewport';
 import { findLineDirectionSnap } from '../src/canvas/lineDirectionSnap';
+import { findLineGuides } from '../src/canvas/lineGuideSnap';
 import {
 	applyAutoOrientation,
 	applySnapConstraint,
@@ -128,7 +129,7 @@ function makeMouseEvent(worldX: number, worldY: number, snap: any = null): ToolM
 	};
 }
 
-describe('Line direction snaps', () => {
+describe('Line direction and length snaps', () => {
 	function scene() {
 		const sketch = new SketchDocument();
 		const viewport = new Viewport();
@@ -161,6 +162,225 @@ describe('Line direction snaps', () => {
 		tool.activate(ctx);
 		return { sketch, viewport, a, b, guide, pt, ctx, event, tool };
 	}
+
+	it('previews and commits Equal on Enter and follows the reference length after undo, redo and SVG', () => {
+		const { sketch, a, b, tool, event } = scene();
+		const before = sketch.takeSnapshot();
+		tool.onMouseDown(event(-55, -45));
+		const move = event(5.6, 35.8);
+		tool.onMouseMove(move);
+		assert.equal(tool.popup.getNumericValue('length'), 100);
+		assert.equal(sketch.constraints.size, 0);
+		tool.onKeyDown({ key: 'Enter', preventDefault() {}, stopPropagation() {} } as KeyboardEvent);
+		tool.cancel();
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(new Vec2(5, 35)) < 1e-6);
+		const [equal] = sketch.constraints.values();
+		assert.ok(equal instanceof EqualLengthConstraint);
+		assert.equal(sketch.constraints.size, 1);
+		assert.ok(sketch.undo());
+		assert.deepEqual(sketch.takeSnapshot(), before);
+		assert.ok(sketch.redo());
+		const copy = new SketchDocument();
+		assert.ok(copy.importSVG(sketch.exportSVG()).success);
+		copy.getPoint(b.id)!.x += 15;
+		copy.solve();
+		const refLength = copy.getPoint(a.id)!.distanceTo(copy.getPoint(b.id)!);
+		assert.ok(Math.abs(copy.getPoint(line.p1Id)!.distanceTo(copy.getPoint(line.p2Id)!) - refLength) < 1e-5);
+	});
+
+	for (const [kind, x, y] of [
+		['parallel', 20.5, 50.1],
+		['perpendicular', -120.5, 70.1],
+		['horizontal', 40.5, -9.9],
+	] as const) {
+		it(`combines Equal with ${kind} without changing the previewed direction`, () => {
+			const { sketch, tool, event } = scene();
+			tool.onMouseDown(event(-60, -10));
+			tool.onMouseDown(event(x, y));
+			tool.cancel();
+			const line = [...sketch.lines.values()].at(-1)!;
+			assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['equal_length', kind].sort());
+			assert.ok(Math.abs(sketch.getPoint(line.p1Id)!.distanceTo(sketch.getPoint(line.p2Id)!) - 100) < 1e-6);
+		});
+	}
+
+	for (const first of [true, false]) {
+		it(`snaps the ${first ? 'start' : 'end'} onto the extension and keeps the source segment intact`, () => {
+			const { sketch, tool, event, a, b, guide } = scene();
+			const hit = first ? event(-30.6, -19.2) : event(109.4, 85.8);
+			const free = event(20, 65);
+			tool.onMouseDown(first ? hit : free);
+			tool.onMouseMove(first ? free : hit);
+			tool.onMouseDown(first ? free : hit);
+			tool.cancel();
+			assert.equal(sketch.lines.size, 2);
+			assert.deepEqual([guide.p1Id, guide.p2Id], [a.id, b.id]);
+			const line = [...sketch.lines.values()].at(-1)!;
+			const id = first ? line.p1Id : line.p2Id;
+			const c = [...sketch.constraints.values()].find(c => c instanceof PointOnLineConstraint)!;
+			assert.equal(c.pointId, id);
+			assert.deepEqual([c.lineP1Id, c.lineP2Id], [a.id, b.id]);
+			const expected = first ? new Vec2(-30, -20) : new Vec2(110, 85);
+			assert.ok(sketch.getPoint(id)!.distanceTo(expected) < 1e-6);
+			assert.ok(sketch.undo());
+			assert.equal(sketch.lines.size, 1);
+			assert.ok(sketch.redo());
+			const copy = new SketchDocument();
+			assert.ok(copy.importSVG(sketch.exportSVG()).success);
+			const origin = copy.getPoint(a.id)!;
+			const end = copy.getPoint(b.id)!;
+			end.y -= 12;
+			copy.solve();
+			const dir = end.clone().sub(origin).normalize();
+			assert.ok(Math.abs(copy.getPoint(id)!.clone().sub(origin).cross(dir)) < 1e-5);
+		});
+	}
+
+	it('cancels the provisional extension point and its constraint together', () => {
+		const { sketch, tool, event } = scene();
+		const before = sketch.takeSnapshot();
+		tool.onMouseDown(event(109.4, 85.8));
+		assert.ok([...sketch.constraints.values()].some(c => c instanceof PointOnLineConstraint));
+		tool.cancel();
+		assert.deepEqual(sketch.takeSnapshot(), before);
+	});
+
+	it('drops a perpendicular onto an extension without lengthening the guide', () => {
+		const { sketch, tool, event } = scene();
+		tool.onMouseDown(event(-60, 20));
+		tool.onMouseDown(event(-29.7, -19.9));
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(new Vec2(-30, -20)) < 1e-6);
+		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['perpendicular', 'point_on_line']);
+	});
+
+	it('matches the guide length when continuing from its endpoint along the extension', () => {
+		const { sketch, tool, event, a } = scene();
+		tool.onMouseDown(event(a.x, a.y));
+		const move = event(-70.5, -50.2);
+		tool.onMouseMove(move);
+		assert.equal(tool.popup.getNumericValue('length'), 100);
+		tool.onMouseDown(move);
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.equal(line.p1Id, a.id);
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(new Vec2(-70, -50)) < 1e-6);
+		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['equal_length', 'point_on_line']);
+	});
+
+	it('renders a dashed extension before the first click and separates Equal from the direction marker', () => {
+		const { sketch, viewport, tool, event } = scene();
+		const preview = (e: ToolMouseEvent) => {
+			const elements: Array<{ tag: string; attrs: Record<string, string> }> = [];
+			const previous = globalThis.document;
+			try {
+				globalThis.document = {
+					createElementNS(_ns: string, tag: string) {
+						const attrs: Record<string, string> = {};
+						elements.push({ tag, attrs });
+						return {
+							style: {},
+							setAttribute(key: string, value: string) {
+								attrs[key] = value;
+							},
+						};
+					},
+				} as unknown as Document;
+				tool.renderPreview({
+					sketch,
+					viewport,
+					snap: e.snap,
+					cursorWorld: e.world,
+					cursorScreen: e.screen,
+					isConstruction: false,
+					targetGroup: { appendChild() {} } as unknown as SVGGElement,
+				});
+			} finally {
+				globalThis.document = previous;
+			}
+			return elements;
+		};
+		const guide = preview(event(109.4, 85.8));
+		const dash = guide.find(el => el.attrs['stroke-dasharray'])!;
+		assert.equal(dash.tag, 'line');
+		assert.deepEqual([dash.attrs.x1, dash.attrs.y1, dash.attrs.x2, dash.attrs.y2], ['670', '90', '730', '45']);
+		tool.onMouseDown(event(-60, -10));
+		const markers = preview(event(20.5, 50.1));
+		assert.ok(!markers.some(el => el.tag === 'text'));
+		const locations = new Set(markers.filter(el => el.tag === 'path').map(el => el.attrs.transform));
+		assert.equal(locations.size, 2);
+		tool.cancel();
+	});
+
+	it('keeps vertices ahead of an extension and Equal', () => {
+		const { sketch, pt, tool, event } = scene();
+		const vertex = pt(110, 85);
+		tool.onMouseDown(event(50, 5));
+		tool.onMouseDown(event(109.4, 85.8));
+		tool.cancel();
+		assert.equal([...sketch.lines.values()].at(-1)?.p2Id, vertex.id);
+		assert.equal(sketch.constraints.size, 0);
+	});
+
+	it('keeps typed dimensions ahead of inferred lengths and extension points', () => {
+		const { sketch, tool, event } = scene();
+		tool.onMouseDown(event(50, 5));
+		tool.popup.setValue('length', '95 + 4');
+		tool.popup.setLocked('length', true, true);
+		tool.onMouseDown(event(109.4, 85.8));
+		tool.cancel();
+		const line = [...sketch.lines.values()].at(-1)!;
+		assert.equal(sketch.getDistanceConstraint(line.p1Id, line.p2Id)?.expression, '95 + 4');
+		assert.equal(sketch.constraints.size, 1);
+	});
+
+	it('allows Equal along a locked angle', () => {
+		const { sketch, tool, event } = scene();
+		tool.onMouseDown(event(-55, -45));
+		tool.popup.setValue('angle', 45);
+		tool.popup.setLocked('angle', true, true);
+		tool.onMouseDown(event(5.6, 35.8));
+		tool.cancel();
+		const line = [...sketch.lines.values()].at(-1)!;
+		const expected = sketch
+			.getPoint(line.p1Id)!
+			.clone()
+			.add(Vec2.fromPolar(100, Math.PI / 4));
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(expected) < 1e-6);
+		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['angle', 'equal_length']);
+	});
+
+	it('respects the global toggle and Cmd/Ctrl at either end', () => {
+		for (const modifier of [false, true]) {
+			const { sketch, tool, ctx, event } = scene();
+			ctx.isSnappingEnabled = modifier;
+			ctx.isSnapModifierPressed = modifier;
+			tool.onMouseDown(event(109.4, 85.8));
+			tool.onMouseDown(event(50, 5));
+			tool.cancel();
+			assert.equal(sketch.constraints.size, 0);
+			const line = [...sketch.lines.values()].at(-1)!;
+			assert.ok(sketch.getPoint(line.p1Id)!.distanceTo(new Vec2(109.4, 85.8)) < 1e-6);
+		}
+	});
+
+	it('uses screen-space tolerances and ignores invisible lines, spline handles and degenerate lines', () => {
+		const { sketch, viewport, guide, pt } = scene();
+		const find = (x: number, y: number) => findLineGuides(sketch, viewport, new Vec2(x, y), new Vec2(-55, -45));
+		assert.equal(find(5.6, 35.8).equal?.lineId, guide.id);
+		assert.equal(find(109.4, 85.8).extension?.id, guide.id);
+		assert.equal(find(50, 40).extension, undefined);
+		assert.equal(find(92, 71.5).extension, undefined);
+		viewport.zoom = 6;
+		assert.equal(find(5.6, 35.8).equal, undefined);
+		assert.equal(find(109.4, 85.8).extension, undefined);
+		viewport.zoom = 3;
+		viewport.pan(2000, 0);
+		sketch.addLine(pt(-690, 10).id, pt(-590, 10).id, 'spline_handle');
+		sketch.addLine(pt(-680, 0).id, pt(-680, 0).id);
+		assert.equal(find(5.6, 35.8).equal, undefined);
+		assert.equal(find(109.4, 85.8).extension, undefined);
+	});
 
 	for (const kind of ['parallel', 'perpendicular'] as const) {
 		it(`keeps a ${kind} segment associated through rotation, undo and redo`, () => {

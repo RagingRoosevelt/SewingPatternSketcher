@@ -1337,7 +1337,7 @@ export class SketchDocument {
 	}
 
 	// --- Deletion with cascade ---
-	removeEntity(id: string): void {
+	removeEntity(id: string, keepPointIds?: ReadonlySet<string>): void {
 		if (this.texts.has(id)) {
 			this.texts.delete(id);
 			this.selection.textIds.delete(id);
@@ -1396,7 +1396,7 @@ export class SketchDocument {
 
 		// Remove candidate points if they are no longer used by any remaining primitive
 		for (const ptId of candidatePointIds) {
-			if (this.points.has(ptId) && !this.isPointUsed(ptId)) {
+			if (!keepPointIds?.has(ptId) && this.points.has(ptId) && !this.isPointUsed(ptId)) {
 				this.points.delete(ptId);
 				this.selection.pointIds.delete(ptId);
 			}

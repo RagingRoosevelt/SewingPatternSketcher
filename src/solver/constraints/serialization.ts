@@ -77,6 +77,7 @@ type ConstraintSnapshotData =
 	  }
 	| {
 			type: 'angle';
+			sweepDirection?: -1 | 1;
 			line1Id: string;
 			line2Id: string;
 			l1P1: string;

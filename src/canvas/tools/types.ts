@@ -89,10 +89,14 @@ export type SnapFeature =
 
 export type SnapIndicator = SnapResult['type'] | SnapFeature['kind'];
 
+export type AlignmentMode = boolean | ((cursor: Vec2) => boolean) | { center: Vec2; radius: number };
+
 export interface SnapResult {
-	type: 'point' | 'line' | 'circle' | 'spline' | 'ellipse' | 'grid';
+	type: 'point' | 'line' | 'circle' | 'spline' | 'ellipse' | 'grid' | 'alignment';
 	id?: string;
 	feature?: SnapFeature;
+	/** Point IDs supplying the X (vertical) and Y (horizontal) coordinates. */
+	alignment?: { x?: string; y?: string };
 	/** Coordinate from fixed geometry outside the editable document. */
 	reference?: true;
 	worldPos: Vec2;
@@ -267,6 +271,9 @@ export interface ITool {
 
 	/** Returns false to temporarily suppress snapping, or 'no-grid' to suppress only grid snapping (e.g. arc endpoints) */
 	shouldSnap?(): boolean | 'no-grid';
+
+	/** Allow guides, optionally filtered at the cursor or restricted to a circle. */
+	getAlignmentMode?(): AlignmentMode;
 
 	/** Cancel current operation (e.g. Esc key or tool switch) */
 	cancel?(): void;

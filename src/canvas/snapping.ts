@@ -1,4 +1,5 @@
 import { collectSnapNeighbors, screenQueryCurve, snapPrimitives } from './geometryQueries';
+import { alignmentSearch } from './alignmentSnap';
 import { applySnapFeature, findSnapFeature } from './snapFeatures';
 import { isWithinCurveSpan, type GeoCurve } from '../math/intersection';
 import { getQueryKernel } from '../math/queries';
@@ -8,7 +9,7 @@ import type { Viewport } from './viewport';
 import { ORIGIN, Vec2 } from '../math/vector';
 import { SNAP_GEOMETRY_DISTANCE_PX, SNAP_GRID_DISTANCE_PX, SNAP_POINT_DISTANCE_PX } from './distances';
 import { HorizontalConstraint, VerticalConstraint } from '../solver/constraints';
-import { isConstraintTool, type SnapResult, type ToolType } from './tools';
+import { isConstraintTool, type AlignmentMode, type SnapResult, type ToolType } from './tools';
 import { showToast } from '../ui/toast';
 
 export function getSelectedSplineIds(sketch: SketchDocument): Set<string> {
@@ -144,6 +145,7 @@ export function findSnapTarget(
 		isSnappingEnabled: boolean;
 		excludePointId?: string;
 		allowGrid?: boolean;
+		alignment?: AlignmentMode;
 		references?: SnapReferences;
 	}
 ): SnapResult | null {
@@ -153,6 +155,7 @@ export function findSnapTarget(
 		isSnappingEnabled,
 		excludePointId,
 		allowGrid = true,
+		alignment = activeTool === 'point' || activeTool === 'line',
 		references,
 	} = options;
 	// Suppress all snapping if snap modifier is held (metaKey on Mac, ctrlKey on Windows)
@@ -191,6 +194,8 @@ export function findSnapTarget(
 	}
 
 	const selectedSplineIds = getSelectedSplineIds(sketch);
+	const guides =
+		isSnappingEnabled && alignment && !excludePointId ? alignmentSearch(viewport, screenPos, alignment) : undefined;
 
 	for (const pt of sketch.points.values()) {
 		if (pt.id === excludePointId || excludedHandlePointIds.has(pt.id)) continue;
@@ -220,6 +225,7 @@ export function findSnapTarget(
 		if (isHiddenSplinePoint) continue;
 
 		const s = viewport.worldToScreen(pt);
+		guides?.add(pt, s);
 		const d = screenPos.distanceTo(s);
 		if (d < closestPointDist) {
 			closestPointDist = d;
@@ -229,6 +235,7 @@ export function findSnapTarget(
 
 	for (const vertex of references?.vertices ?? []) {
 		const screen = viewport.worldToScreen(vertex);
+		if (guides && sketch.getPoint(vertex.id)) guides.add(vertex, screen);
 		const distance = screenPos.distanceTo(screen);
 		if (distance < closestPointDist) {
 			closestPointDist = distance;
@@ -303,7 +310,8 @@ export function findSnapTarget(
 			screenPos: foundGeom.screenPos,
 		});
 
-	if (!isSnappingEnabled || !allowGrid || (geometrySnap && geometrySnap.type !== 'line')) {
+	if (!allowGrid) return geometrySnap ?? guides?.result() ?? null;
+	if (!isSnappingEnabled || (geometrySnap && geometrySnap.type !== 'line')) {
 		return geometrySnap;
 	}
 
@@ -321,7 +329,7 @@ export function findSnapTarget(
 		return coordinateSnap ? { ...geometrySnap, ...coordinateSnap } : geometrySnap;
 	}
 
-	// Priority 3: Coordinate axes & grid snapping without nearby geometry
+	// Priority 3: Coordinate axes, then alignment guides, then grid
 	const sOrigin = viewport.worldToScreen(ORIGIN);
 	const dAxisX = Math.abs(screenPos.y - sOrigin.y);
 	const dAxisY = Math.abs(screenPos.x - sOrigin.x);
@@ -344,6 +352,9 @@ export function findSnapTarget(
 		};
 	}
 
+	const aligned = guides?.result();
+	if (aligned) return aligned;
+
 	if (screenPos.distanceTo(nearestScreen) <= SNAP_GRID_DISTANCE_PX) {
 		return {
 			type: 'grid',
@@ -356,7 +367,15 @@ export function findSnapTarget(
 }
 
 export function applySnapConstraint(sketch: SketchDocument, pointId: string, snap: SnapResult | null): void {
-	if (!snap || !snap.id) return;
+	if (snap?.alignment) {
+		const { x, y } = snap.alignment;
+		sketch.withDeferredSolve(() => {
+			if (x && x !== pointId && sketch.getPoint(x)) sketch.addVerticalConstraint(x, pointId);
+			if (y && y !== pointId && sketch.getPoint(y)) sketch.addHorizontalConstraint(y, pointId);
+		});
+		return;
+	}
+	if (!snap?.id) return;
 	if (snap.feature && snap.type !== 'point') {
 		if (applySnapFeature(sketch, pointId, snap.id, snap.feature)) {
 			showToast(`Point constrained to ${snap.feature.kind}`);

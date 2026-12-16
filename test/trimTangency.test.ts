@@ -24,7 +24,7 @@ function scene() {
 		sketch.beginTransaction();
 		operation(sketch, candidate);
 		sketch.commitTransaction();
-		if (original && operation === executeTrim) {
+		if (original) {
 			assert.equal(sketch.arcs.get(id), original);
 		} else {
 			assert.ok(!sketch.getPrimitive(id));

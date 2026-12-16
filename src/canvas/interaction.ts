@@ -16,6 +16,7 @@ import type { IConstraint } from '../solver/types';
 import { SketchArc, SketchCircle, SketchLine, type ISketchPrimitive } from '../model/types';
 import { isRoundCurveLineType, type AuxiliaryLineType, type EditableLineType } from '../model/lineTypes';
 import { showToast } from '../ui/toast';
+import { renderAlignment } from './snapPreview';
 import { HighlightManager } from './highlightManager';
 import {
 	applyAutoOrientation,
@@ -356,10 +357,12 @@ export class CanvasInteraction implements SelectInteractionHost {
 			const screen = this.lastMouseScreen;
 			const world = this.viewport.screenToWorld(screen);
 			const snap = isDrawingPrimitiveTool(this.activeTool) ? this.computeToolSnap(screen) : null;
+			const ctx = this.createToolRenderContext(screen, world, snap);
+			this.activeToolInstance.renderPreview?.(ctx);
 			if (snap && !this.activeToolInstance.rendersSnapIndicator) {
-				this.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
+				if (snap.alignment) renderAlignment(ctx, snap);
+				else this.renderer.renderSnapIndicator(snap.screenPos, snap.feature?.kind ?? snap.type, false);
 			}
-			this.activeToolInstance.renderPreview?.(this.createToolRenderContext(screen, world, snap));
 		}
 	}
 
@@ -640,8 +643,9 @@ export class CanvasInteraction implements SelectInteractionHost {
 			if (e.code === 'Space') {
 				this.isSpacePressed = false;
 			}
-			if (this.isMac ? e.key === 'Meta' || !e.metaKey : e.key === 'Control' || !e.ctrlKey) {
-				this.isSnapModifierPressed = this.isMac ? e.metaKey : e.ctrlKey;
+			if (this.isSnapModifierPressed && !this.isSnapModifier(e)) {
+				this.isSnapModifierPressed = false;
+				if (isDrawingPrimitiveTool(this.activeTool)) this.updateToolPreview();
 			}
 		});
 
@@ -656,6 +660,15 @@ export class CanvasInteraction implements SelectInteractionHost {
 	public handleKeyDown(e: KeyboardEvent): void {
 		const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
 		if (isEditableElement(e.target as HTMLElement | null) || isEditableElement(activeEl)) {
+			// The drawing popup keeps focus while the user temporarily bypasses guides.
+			if (
+				isDrawingPrimitiveTool(this.activeTool) &&
+				this.activeToolInstance?.popup?.isOpen() &&
+				e.key === (this.isMac ? 'Meta' : 'Control')
+			) {
+				this.isSnapModifierPressed = true;
+				this.updateToolPreview();
+			}
 			return;
 		}
 
@@ -754,6 +767,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 			excludePointId,
 			allowGrid,
 			references: this.snapReferences,
+			alignment: this.activeToolInstance?.getAlignmentMode?.(),
 		});
 	}
 

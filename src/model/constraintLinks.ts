@@ -1,6 +1,6 @@
 import type { SketchDocument } from './sketch';
 import type { IConstraint } from '../solver/types';
-import type { PrimitiveType, SketchLine } from './types';
+import type { PrimitiveType, SketchArc, SketchLine } from './types';
 import {
 	FixedConstraint,
 	CoincidentConstraint,
@@ -30,7 +30,7 @@ import {
 	CircularPatternConstraint,
 	RectangularPatternConstraint,
 } from '../solver/constraints';
-import { deserializeConstraint, serializeConstraint } from '../solver/constraints/serialization';
+import { serializeConstraint } from '../solver/constraints/serialization';
 
 function lineFromPoints(sketch: SketchDocument, p1Id: string, p2Id: string): SketchLine | undefined {
 	const endpoint = p1Id === 'origin' ? p2Id : p2Id === 'origin' ? p1Id : undefined;
@@ -94,14 +94,31 @@ export function matchesEndpoints(pA: string, pB: string, end1: string, end2: str
 	return (pA === end1 && pB === end2) || (pA === end2 && pB === end1);
 }
 
+/** Detach a resized line without dissolving an Equal group anchored on it. */
+export function detachEqualLengths(sketch: SketchDocument, line: SketchLine, constraints: IConstraint[]): void {
+	let anchor: SketchLine | undefined;
+	for (const c of constraints) {
+		if (!(c instanceof EqualLengthConstraint)) continue;
+		const other = matchesEndpoints(c.line1P1, c.line1P2, line.p1Id, line.p2Id)
+			? sketch.getLineBetween(c.line2P1, c.line2P2)
+			: sketch.getLineBetween(c.line1P1, c.line1P2);
+		if (other && anchor) sketch.addEqualLengthConstraint(anchor.id, other.id);
+		else if (other) anchor = other;
+		sketch.removeConstraint(c.id);
+	}
+}
+
 export function remapLineConstraints(
 	sketch: SketchDocument,
 	line: SketchLine,
 	oldPointId: string,
-	newPointId: string
+	newPointId: string,
+	operation?: 'trim' | 'break' | 'extend'
 ): void {
 	for (const constraint of sketch.constraints.values()) {
 		if (constraint.type === 'circular_pattern' || !constraint.entityIds.includes(oldPointId)) continue;
+		// Break preserves the full span between the original endpoints.
+		if (operation === 'break' && (constraint.type === 'midpoint' || constraint.type === 'equal_length')) continue;
 		const data = serializeConstraint(constraint);
 		let changed = false;
 		const remapPair = <T>(record: T, first: keyof T, second: keyof T) => {
@@ -115,6 +132,10 @@ export function remapLineConstraints(
 		};
 
 		switch (data.type) {
+			case 'distance':
+				if ((operation === 'trim' || operation === 'extend') && data.isReference && !data.circleIds)
+					remapPair(data, 'p1Id', 'p2Id');
+				break;
 			case 'horizontal':
 			case 'vertical':
 			case 'midpoint':
@@ -175,8 +196,71 @@ export function remapLineConstraints(
 					));
 			data.entityIds = [...new Set([...entityIds.filter(id => id !== oldPointId || stillUsesOldPoint), newPointId])];
 		}
-		const updated = deserializeConstraint(data);
-		if (updated) sketch.constraints.set(updated.id, updated);
+		Object.assign(constraint, data);
+	}
+}
+
+/** Update a radial constraint when a circle becomes an arc or vice versa. */
+export function remapRoundConstraint(c: IConstraint, fromId: string, toId: string, type: 'arc' | 'circle'): void {
+	const data = serializeConstraint(c);
+	const replace = (id: string) => (id === fromId ? toId : id);
+	switch (data.type) {
+		case 'tangent_circle_circle':
+		case 'equal_radius':
+			data.circle1Id = replace(data.circle1Id);
+			data.circle2Id = replace(data.circle2Id);
+			if (data.type === 'tangent_circle_circle' && data.outerCircleId === fromId) data.outerCircleId = toId;
+			break;
+		case 'tangent_line_circle':
+		case 'point_on_circle':
+		case 'radius':
+			data.circleId = replace(data.circleId);
+			break;
+		case 'distance':
+			if (!data.circleIds) return;
+			data.circleIds = [replace(data.circleIds[0]), replace(data.circleIds[1])];
+			break;
+		case 'circular_pattern':
+		case 'rectangular_pattern':
+			data.sourceObjectIds = data.sourceObjectIds.map(replace);
+			for (const copy of data.copies) {
+				for (const pair of copy.radiusPairs ?? []) {
+					pair.sourceCircleId = replace(pair.sourceCircleId);
+					pair.patternCircleId = replace(pair.patternCircleId);
+				}
+				for (const item of copy.createdEntityIds) {
+					if (item.id === fromId) Object.assign(item, { id: toId, type });
+				}
+			}
+			break;
+		default:
+			return;
+	}
+	data.entityIds = data.entityIds.map(replace);
+	Object.assign(c, data);
+}
+
+export function updateArcSweep(
+	sketch: SketchDocument,
+	arc: SketchArc,
+	constraints: IConstraint[],
+	operation: 'trim' | 'break' | 'extend'
+): void {
+	for (const c of constraints) {
+		if (!(c instanceof AngleConstraint && c.line1Id === arc.id && c.line2Id === arc.id)) continue;
+		if (operation === 'break') {
+			// The original angle is now the angle between the two outer radii.
+			c.sweepDirection = arc.clockwise ? -1 : 1;
+			Object.assign(c, { line1Id: '', line2Id: '', entityIds: c.entityIds.filter(id => id !== arc.id) });
+		} else if (c.isReference) {
+			Object.assign(c, {
+				l1P2: arc.startPointId,
+				l2P2: arc.endPointId,
+				entityIds: [arc.id, arc.centerId, arc.startPointId, arc.endPointId],
+			});
+		} else {
+			sketch.removeConstraint(c.id);
+		}
 	}
 }
 

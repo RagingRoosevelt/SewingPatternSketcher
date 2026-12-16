@@ -2,7 +2,11 @@
 export const SNAP_POINT_DISTANCE_PX = 10;
 export const SNAP_GEOMETRY_DISTANCE_PX = 10;
 export const SNAP_FEATURE_DISTANCE_PX = 8;
+export const SNAP_ALIGNMENT_DISTANCE_PX = 4;
 export const SNAP_GRID_DISTANCE_PX = 4;
+export const SNAP_EQUAL_LENGTH_DISTANCE_PX = 4;
+export const SNAP_EQUAL_RADIUS_DISTANCE_PX = 4;
+export const SNAP_EXTENSION_DISTANCE_PX = 5;
 
 export const POINT_DISTANCE_PX = 10;
 export const LINE_DISTANCE_PX = 8;

@@ -1,6 +1,7 @@
 import { arcThreePoint, arcTangent, arcCenter, pointAtDistance, viewOrientation } from '../../../math/construction';
+import { concentricTarget, matchRadius, renderRoundSnap, type RadiusMatch } from '../../roundSnap';
 import { BaseTool } from '../base';
-import type { ToolContext, ToolMouseEvent, ToolRenderContext } from '../types';
+import type { AlignmentMode, ToolContext, ToolMouseEvent, ToolRenderContext } from '../types';
 import { Vec2 } from '../../../math/vector';
 import { renderArcPreviewVisual } from '../../previewHelpers';
 import { getRoundCurveLineType } from '../../../model/lineTypes';
@@ -93,6 +94,8 @@ export class ArcTool extends BaseTool {
 	private arcPoint2WorldPos: Vec2 | null = null;
 
 	// --- Centerpoint Arc State ---
+	private concentricId?: string;
+	private equalRadiusId?: string;
 	private centerId: string | null = null;
 	private centerWorldPos: Vec2 | null = null;
 	private arcPoint1Id: string | null = null;
@@ -203,7 +206,15 @@ export class ArcTool extends BaseTool {
 		if (e.key === 'Enter') {
 			e.preventDefault();
 			e.stopPropagation();
-			this.onMouseDown(this.lastPointer);
+			const pointer = this.lastPointer;
+			const refresh = this.shouldSnap() === 'no-grid' && (!pointer.snap || pointer.snap.alignment);
+			const snap = refresh && this.ctx.findSnap ? this.ctx.findSnap(pointer.screen, undefined, false) : pointer.snap;
+			this.onMouseDown({
+				...pointer,
+				snap,
+				effectiveWorld: snap?.worldPos ?? pointer.world,
+				effectiveScreen: snap?.screenPos ?? pointer.screen,
+			});
 			return true;
 		}
 		if (e.key === 'Tab') {
@@ -227,17 +238,34 @@ export class ArcTool extends BaseTool {
 		const point = this.shouldSnap() !== false ? e.effectiveWorld : e.world;
 		if (this.mode === 'center' && this.centerWorldPos) {
 			if (this.drawingStep === 1) {
-				this.popup.updateValueIfUnlocked('radius', this.centerWorldPos.distanceTo(point));
+				this.popup.updateValueIfUnlocked('radius', this.getCenterStart(this.centerWorldPos, point, e.snap).radius);
 			} else if (this.arcPoint1WorldPos) {
 				const { sweep } = this.getCenterEnd(point);
 				this.popup.updateValueIfUnlocked('angle', (sweep * 180) / Math.PI);
 			}
 		} else {
-			const geometry = this.mode === 'three_point' ? this.getThreePointGeometry(point) : this.getTangentGeometry(point);
+			const geometry =
+				this.mode === 'three_point' ? this.getThreePointGeometry(point) : this.getTangentGeometry(point, e.snap);
 			this.popup.updateValueIfUnlocked('radius', geometry?.radius ?? 0);
 			this.popup.updateValueIfUnlocked('angle', ((geometry?.sweepAngle ?? 0) * 180) / Math.PI);
 		}
 		this.popup.updatePosition(e.client);
+	}
+
+	getAlignmentMode(): AlignmentMode {
+		if (this.mode === 'three_point') return this.drawingStep < 2;
+		if (this.drawingStep === 0) return this.mode === 'center';
+		if (this.drawingStep === 2) {
+			if (this.popup.isLocked('angle')) return false;
+			const center = this.centerWorldPos!;
+			return { center, radius: center.distanceTo(this.arcPoint1WorldPos!) };
+		}
+		if (this.popup.isLocked('radius') || this.popup.isLocked('angle')) return false;
+		// Check the free radius only when a guide would otherwise hide an Equal Radius snap.
+		return cursor =>
+			this.mode === 'center'
+				? !this.getCenterStart(this.centerWorldPos!, cursor, null).equal
+				: !this.getTangentGeometry(cursor, null)?.equal;
 	}
 
 	override shouldSnap(): boolean | 'no-grid' {
@@ -307,6 +335,8 @@ export class ArcTool extends BaseTool {
 
 		// center
 		this.centerId = null;
+		this.concentricId = undefined;
+		this.equalRadiusId = undefined;
 		this.centerWorldPos = null;
 		this.arcPoint1Id = null;
 		this.arcPoint1WorldPos = null;
@@ -369,26 +399,22 @@ export class ArcTool extends BaseTool {
 				geometry.clockwise,
 				getRoundCurveLineType(this.ctx.lineType)
 			);
-			this.finalizeArcCommit(arc, '3-point arc created');
+			this.finalizeArcCommit(arc, '3-point arc created', geometry.equal?.id);
 		}
 	}
 
-	private getThreePointGeometry(cursor: Vec2) {
+	private getThreePointGeometry(cursor: Vec2): RadiusMatch<NonNullable<ReturnType<typeof arcThreePoint>>> | null {
 		const start = this.startWorldPos,
 			end = this.arcPoint2WorldPos;
 		if (!start || !end) return null;
-		return arcThreePoint(
-			start,
-			end,
-			cursor,
-			{
-				radius: this.popup.isLocked('radius')
-					? this.popup.getNumericValue('radius', start.distanceTo(end) / 2)
-					: undefined,
-				angle: this.popup.isLocked('angle') ? (this.popup.getNumericValue('angle', 90) * Math.PI) / 180 : undefined,
-			},
-			viewOrientation(this.ctx.viewport)
-		);
+		const orientation = viewOrientation(this.ctx.viewport);
+		const radius = this.popup.isLocked('radius')
+			? this.popup.getNumericValue('radius', start.distanceTo(end) / 2)
+			: undefined;
+		const angle = this.popup.isLocked('angle') ? (this.popup.getNumericValue('angle', 90) * Math.PI) / 180 : undefined;
+		const build = (r?: number) => arcThreePoint(start, end, cursor, { radius: r, angle }, orientation);
+		const geometry = build(radius);
+		return geometry && radius === undefined && angle === undefined ? matchRadius(this.ctx, geometry, build) : geometry;
 	}
 
 	private renderPreviewThreePoint(ctx: ToolRenderContext): void {
@@ -413,6 +439,7 @@ export class ArcTool extends BaseTool {
 			geometry.clockwise,
 			getRoundCurveLineType(this.ctx.lineType)
 		);
+		renderRoundSnap(ctx, 'equal', geometry.equal);
 	}
 
 	// =========================================================================
@@ -426,7 +453,8 @@ export class ArcTool extends BaseTool {
 
 		if (this.drawingStep === 0) {
 			sketch.beginTransaction();
-			const pt = this.acquirePoint(snap?.worldPos ?? world, snap);
+			this.concentricId = concentricTarget(this.ctx, snap)?.id;
+			const pt = this.acquirePoint(snap?.worldPos ?? world, snap, !this.concentricId);
 			this.centerId = pt.id;
 			this.centerWorldPos = pt.pos;
 			this.drawingStep = 1;
@@ -439,7 +467,8 @@ export class ArcTool extends BaseTool {
 			const locked = this.popup.isLocked('radius');
 			if (!locked && center.distanceTo(cursor) < 2) return;
 
-			const start = this.getCenterStart(center, cursor);
+			const { start, equal } = this.getCenterStart(center, cursor, snap);
+			this.equalRadiusId = equal?.id;
 			const startId = this.acquirePoint(start, snap, !locked, this.centerId).id;
 			this.arcPoint1Id = startId;
 			this.arcPoint1WorldPos = start;
@@ -461,7 +490,8 @@ export class ArcTool extends BaseTool {
 			const { end, radius, clockwise, sweep } = this.getCenterEnd(cursor);
 			if (sweep < 1e-6) return;
 			const useSnap =
-				!this.popup.isLocked('angle') && (!this.popup.isLocked('radius') || end.distanceTo(cursor) < 1e-6);
+				!this.popup.isLocked('angle') &&
+				((!this.popup.isLocked('radius') && !this.equalRadiusId) || end.distanceTo(cursor) < 1e-6);
 
 			const endId = this.acquirePoint(end, snap, useSnap, this.centerId, this.arcPoint1Id).id;
 			const arc = sketch.addArc(
@@ -472,14 +502,20 @@ export class ArcTool extends BaseTool {
 				clockwise,
 				getRoundCurveLineType(this.ctx.lineType)
 			);
-			this.finalizeArcCommit(arc, 'Centerpoint arc created');
+			this.finalizeArcCommit(arc, 'Centerpoint arc created', this.equalRadiusId);
 		}
 	}
 
-	private getCenterStart(center: Vec2, cursor: Vec2): Vec2 {
-		return this.popup.isLocked('radius')
-			? pointAtDistance(center, cursor, this.popup.getNumericValue('radius', 0.1))
-			: cursor;
+	private getCenterStart(
+		center: Vec2,
+		cursor: Vec2,
+		snap: ToolMouseEvent['snap']
+	): RadiusMatch<{ center: Vec2; radius: number; start: Vec2 }> {
+		const atRadius = (radius: number) => ({ center, radius, start: pointAtDistance(center, cursor, radius) });
+		if (this.popup.isLocked('radius')) return atRadius(this.popup.getNumericValue('radius', 0.1));
+		const geometry = { center, radius: center.distanceTo(cursor), start: cursor };
+		if (snap || geometry.radius < 2) return geometry;
+		return matchRadius(this.ctx, geometry, r => (r >= 2 ? atRadius(r) : null));
 	}
 
 	private getCenterEnd(cursor: Vec2) {
@@ -520,14 +556,19 @@ export class ArcTool extends BaseTool {
 
 	private renderPreviewCenter(ctx: ToolRenderContext): void {
 		const center = this.centerWorldPos;
-		if (!center) return;
+		if (!center) {
+			renderRoundSnap(ctx, 'concentric', concentricTarget(this.ctx, ctx.snap));
+			return;
+		}
 		const cursor = ctx.snap?.worldPos ?? ctx.cursorWorld;
 		const { viewport, targetGroup } = ctx;
 		const sc = viewport.worldToScreen(center);
 		if (this.drawingStep === 1) {
-			const ss = viewport.worldToScreen(this.getCenterStart(center, cursor));
+			const { start, equal } = this.getCenterStart(center, cursor, ctx.snap);
+			const ss = viewport.worldToScreen(start);
 			createSvgCircle(sc, sc.distanceTo(ss), GUIDE_OUTLINE_ATTRS, targetGroup);
 			createSvgLine(sc, ss, AUX_RAY_ATTRS, targetGroup);
+			renderRoundSnap(ctx, 'equal', equal, ss);
 		} else if (this.arcPoint1WorldPos) {
 			const { end, radius, clockwise } = this.getCenterEnd(cursor);
 			renderArcPreviewVisual(
@@ -589,7 +630,7 @@ export class ArcTool extends BaseTool {
 			this.onStateChange?.();
 			this.ctx.requestRender();
 		} else if (this.drawingStep === 1) {
-			const geom = this.getTangentGeometry(snap?.worldPos ?? world);
+			const geom = this.getTangentGeometry(snap?.worldPos ?? world, snap);
 			if (!geom) {
 				return;
 			}
@@ -612,25 +653,22 @@ export class ArcTool extends BaseTool {
 				sketch.addTangentConstraint(this.connectedEntityId, arc.id);
 			}
 
-			this.finalizeArcCommit(arc, 'Tangent arc created');
+			this.finalizeArcCommit(arc, 'Tangent arc created', geom.equal?.id);
 		}
 	}
 
-	private getTangentGeometry(cursor: Vec2) {
+	private getTangentGeometry(cursor: Vec2, snap: ToolMouseEvent['snap']) {
 		const start = this.tangentStartWorldPos,
 			tangent = this.tangentDir;
 		if (!start || !tangent) return null;
-		const geometry = arcTangent(
-			start,
-			cursor,
-			tangent,
-			{
-				radius: this.popup.isLocked('radius') ? this.popup.getNumericValue('radius', 1) : undefined,
-				angle: this.popup.isLocked('angle') ? (this.popup.getNumericValue('angle', 90) * Math.PI) / 180 : undefined,
-			},
-			viewOrientation(this.ctx.viewport)
-		);
-		if (!geometry) return null;
+		const orientation = viewOrientation(this.ctx.viewport);
+		const radius = this.popup.isLocked('radius') ? this.popup.getNumericValue('radius', 1) : undefined;
+		const angle = this.popup.isLocked('angle') ? (this.popup.getNumericValue('angle', 90) * Math.PI) / 180 : undefined;
+		const build = (r?: number) => arcTangent(start, cursor, tangent, { radius: r, angle }, orientation);
+		const base = build(radius);
+		if (!base) return null;
+		const geometry: RadiusMatch<typeof base> =
+			!snap && radius === undefined && angle === undefined ? matchRadius(this.ctx, base, build) : base;
 		const vp = this.ctx.viewport;
 		return {
 			...geometry,
@@ -644,7 +682,7 @@ export class ArcTool extends BaseTool {
 		const start = this.tangentStartWorldPos;
 		if (!start) return;
 		const cursor = ctx.snap?.worldPos ?? ctx.cursorWorld;
-		const geometry = this.getTangentGeometry(cursor);
+		const geometry = this.getTangentGeometry(cursor, ctx.snap);
 		if (geometry) {
 			renderArcPreviewVisual(
 				ctx.targetGroup,
@@ -655,6 +693,7 @@ export class ArcTool extends BaseTool {
 				geometry.clockwise,
 				getRoundCurveLineType(this.ctx.lineType)
 			);
+			renderRoundSnap(ctx, 'equal', geometry.equal, geometry.s2);
 		} else {
 			createSvgLine(
 				ctx.viewport.worldToScreen(start),
@@ -704,7 +743,9 @@ export class ArcTool extends BaseTool {
 		return { id: pt.id, pos: pt.clone() };
 	}
 
-	private finalizeArcCommit(arc: SketchArc, toastMessage: string): void {
+	private finalizeArcCommit(arc: SketchArc, toastMessage: string, equalId?: string): void {
+		if (this.concentricId) this.ctx.sketch.addConcentricConstraint(this.concentricId, arc.id);
+		if (equalId) this.ctx.sketch.addEqualRadiusConstraint(equalId, arc.id);
 		this.constrainDimensions(arc);
 		this.ctx.sketch.commitTransaction();
 		this.resetState();

@@ -25,6 +25,8 @@ export class AngleConstraint extends BaseConstraint {
 	s1: number; // orientation factor for line 1 (+1 or -1)
 	s2: number; // orientation factor for line 2 (+1 or -1)
 	sign: number; // cross direction factor (+1 or -1)
+	/** Directed sweep of a split arc, now measured between its outer radii. */
+	declare sweepDirection?: -1 | 1;
 
 	constructor(
 		id: string,
@@ -159,13 +161,17 @@ export class AngleConstraint extends BaseConstraint {
 		});
 	}
 
+	private getSweepDirection(sketch?: SketchDocument): number {
+		const arc = this.line1Id === this.line2Id ? sketch?.arcs.get(this.line1Id) : undefined;
+		return arc ? (arc.clockwise ? -1 : 1) : (this.sweepDirection ?? 0);
+	}
+
 	getReferenceMeasurement(paramMap: Map<string, number>, sketch?: SketchDocument): ReferenceMeasurement {
 		const points = [this.l1P1, this.l1P2, this.l2P1, this.l2P2].flatMap(id => {
 			const p = readParamPoint(paramMap, id);
 			return [p.x, p.y];
 		});
-		const arc = this.line1Id === this.line2Id ? sketch?.arcs.get(this.line1Id) : undefined;
-		return { kind: 4, data: [...points, this.s1, this.s2, arc ? (arc.clockwise ? -1 : 1) : 0] };
+		return { kind: 4, data: [...points, this.s1, this.s2, this.getSweepDirection(sketch)] };
 	}
 	updateReferenceValue(paramMap: Map<string, number>, sketch?: SketchDocument, measured?: number): void {
 		if (!this.isReference) return;
@@ -241,8 +247,8 @@ export class AngleConstraint extends BaseConstraint {
 		let delta = a2 - a1;
 		while (delta > Math.PI) delta -= TWO_PI;
 		while (delta < -Math.PI) delta += TWO_PI;
-		const arc = this.line1Id === this.line2Id ? sketch.arcs.get(this.line1Id) : undefined;
-		if (this.isReference && arc) delta = ((arc.clockwise ? 1 : -1) * this.targetAngle * Math.PI) / 180;
+		const sweep = this.getSweepDirection(sketch);
+		if (this.isReference && sweep) delta = (-sweep * this.targetAngle * Math.PI) / 180;
 
 		const rWorld = this.arcRadius ?? 40;
 		const rScreen = Math.max(28, rWorld * viewport.zoom);

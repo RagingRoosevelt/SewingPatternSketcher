@@ -6,7 +6,8 @@ import {
 	circleThreeTangent,
 } from '../../../math/construction';
 import { BaseTool } from '../base';
-import type { ToolMouseEvent, ToolRenderContext } from '../types';
+import { concentricTarget, matchRadius, renderRoundSnap, type RadiusMatch } from '../../roundSnap';
+import type { SnapResult, ToolMouseEvent, ToolRenderContext } from '../types';
 import { getCircumcircle, Vec2 } from '../../../math/vector';
 import { createSvgCircle, createSvgLine } from '../../svg';
 import { applyDrawingLineStyle, AUX_RAY_ATTRS, COLORS, getPreviewStrokeAttrs } from '../../styles';
@@ -40,17 +41,18 @@ export class CircleTool extends BaseTool {
 				lockable: true,
 			},
 		],
-		onKeyDown: e => this.sidebarPanel.handleKeyDown(e),
+		onKeyDown: e => this.sidebarPanel.handleKeyDown(e) || this.acceptRadius(e),
 	});
 
 	private drawingStep = 0;
 	private points: Vec2[] = [];
+	private concentricId?: string;
+	private lastPointer?: Pick<ToolMouseEvent, 'world' | 'snap'>;
 	private centerId: string | null = null;
 	private center: Vec2 | null = null;
 	private lineIds: string[] = [];
 	private _mode: CircleMode = 'center_diameter';
 	private onStateChange?: () => void;
-	private lastCursorWorld: Vec2 = new Vec2(0, 0);
 
 	readonly sidebarPanel = new VariationToolPanel<CircleMode>({
 		title: 'Circle Tool',
@@ -113,7 +115,16 @@ export class CircleTool extends BaseTool {
 		this.onStateChange?.();
 	}
 
+	private acceptRadius(e: KeyboardEvent): boolean {
+		if (e.key !== 'Enter') return false;
+		if (!this.finishAtPointer('enter')) return false;
+		e.preventDefault();
+		e.stopPropagation();
+		return true;
+	}
+
 	override onKeyDown(e: KeyboardEvent): boolean | void {
+		if (this.acceptRadius(e)) return true;
 		if (e.key === 'Tab' && this.drawingStep > 0 && this.popup.isOpen()) {
 			e.preventDefault();
 			this.popup.cycleFocus(e.shiftKey);
@@ -124,7 +135,7 @@ export class CircleTool extends BaseTool {
 	override activate(ctx: any): void {
 		super.activate(ctx);
 		this.popup.setSketch(ctx.sketch);
-		this.popup.onCommit = () => this.commitPopupValue();
+		this.popup.onCommit = () => this.finishAtPointer('enter');
 		this.popup.onCancel = () => this.ctx.setTool('select');
 		this.popup.onChange = () => this.ctx.requestRender();
 	}
@@ -133,6 +144,10 @@ export class CircleTool extends BaseTool {
 		this.popup.hide();
 		this.cancel();
 		super.deactivate();
+	}
+
+	getAlignmentMode(): boolean {
+		return this._mode === 'center_diameter' && this.drawingStep === 0;
 	}
 
 	override shouldSnap(): boolean {
@@ -169,9 +184,10 @@ export class CircleTool extends BaseTool {
 		this.ctx.requestRender();
 	}
 
-	private finish(center: Vec2, radius: number, existingCenterId?: string, dimensionMode?: 'radius' | 'diameter'): void {
+	private finish({ center, radius, equal }: RadiusMatch, labelPosition?: Vec2): void {
+		const dimensionMode = this._mode === 'two_tangent' ? 'radius' : 'diameter';
 		const sketch = this.ctx.sketch;
-		const point = existingCenterId ? sketch.points.get(existingCenterId)! : sketch.addPoint(center);
+		const point = this.centerId ? sketch.points.get(this.centerId)! : sketch.addPoint(center);
 		const circle = sketch.addCircle(point.id, Math.max(radius, 0.1), getRoundCurveLineType(this.ctx.lineType));
 
 		if (this._mode === 'three_tangent' || this._mode === 'two_tangent') {
@@ -180,18 +196,16 @@ export class CircleTool extends BaseTool {
 			}
 		}
 
-		if (dimensionMode) {
+		if (this.concentricId) sketch.addConcentricConstraint(this.concentricId, circle.id);
+		if (equal) sketch.addEqualRadiusConstraint(equal.id, circle.id);
+		if (labelPosition && this.popup.isLocked('radius')) {
 			const constraint = sketch.addRadiusConstraint(circle.id, radius, dimensionMode);
 			const expression = this.popup.getExpression('radius');
 			if (constraint) {
 				if (expression && (dimensionMode === 'radius' || this.popup.getNumericValue('radius', 20) >= MIN_DIAMETER)) {
 					constraint.expression = expression;
 				}
-				constraint.placeLabelInsideNear(
-					this.ctx.viewport.worldToScreen(this.lastCursorWorld),
-					sketch,
-					this.ctx.viewport
-				);
+				constraint.placeLabelInsideNear(this.ctx.viewport.worldToScreen(labelPosition), sketch, this.ctx.viewport);
 			}
 		}
 
@@ -218,130 +232,53 @@ export class CircleTool extends BaseTool {
 		return start.clone().addScaledVector(direction, diameter / distance);
 	}
 
-	private commitPopupValue(): void {
-		if (!this.popup.isLocked('radius')) return;
-
-		const value = this.popup.getNumericValue('radius', 10);
-
-		if (this._mode === 'center_diameter' && this.center) {
-			this.finish(this.center, this.getDiameter(value) / 2, this.centerId!, 'diameter');
-			return;
+	private finishAtPointer(action: 'click' | 'enter'): boolean {
+		if (!this.lastPointer || !this.popup.isOpen()) return false;
+		const { world, snap } = this.lastPointer;
+		const locked = this.popup.isLocked('radius');
+		const circle = this.resolveCircle(world, snap);
+		// Enter normally locks the field. Two-point circles still need a click to position a typed diameter.
+		if (action === 'enter' && !circle?.equal && (!locked || this._mode === 'two_point')) return false;
+		if (circle) this.finish(circle, snap?.worldPos ?? world);
+		else if (this._mode === 'two_tangent') {
+			this.ctx.showToast('The selected lines are parallel');
+			this.cancel();
+		} else if (locked) {
+			this.ctx.showToast('Diameter must be at least the distance between the first two points');
+		} else {
+			this.ctx.showToast('The three points must not be collinear');
+			this.cancel();
 		}
-
-		if (this._mode === 'three_point' && this.points.length === 2) {
-			const circle = this.getThreePointCircleForDiameter(this.getDiameter(value), this.lastCursorWorld);
-			if (!circle) {
-				this.ctx.showToast('Diameter must be at least the distance between the first two points');
-				return;
-			}
-
-			this.finish(circle.center, circle.radius, undefined, 'diameter');
-			return;
-		}
-
-		if (this._mode === 'two_tangent' && this.lineIds.length === 2) {
-			const center = this.twoLineCenter(value, this.lastCursorWorld);
-			if (!center) {
-				this.ctx.showToast('The selected lines are parallel');
-				this.cancel();
-				return;
-			}
-
-			this.finish(center, value, undefined, 'radius');
-		}
-
-		// 2-Point uses its final click to position the circle, so Enter locks the value and keeps the tool waiting.
+		return true;
 	}
 
 	override onMouseDown(e: ToolMouseEvent): void {
-		this.lastCursorWorld = e.snap?.worldPos ?? e.world;
-		const sketch = this.ctx.sketch;
-
+		this.lastPointer = e;
+		if (this.finishAtPointer('click')) return;
+		const { sketch } = this.ctx;
+		const { snap, world } = e;
 		if (this._mode === 'center_diameter') {
-			if (!this.drawingStep) {
-				this.start();
-				const snap = e.snap;
-
-				if (snap?.type === 'point' && snap.id && sketch.points.has(snap.id)) {
-					this.centerId = snap.id;
-					this.center = snap.worldPos;
-				} else {
-					this.center = snap ? snap.worldPos : e.world;
-					const point = sketch.addPoint(this.center);
-					this.centerId = point.id;
-					this.ctx.applySnapConstraintIfNeeded?.(point.id, snap);
-				}
-
-				this.drawingStep = 1;
-				this.openRadiusPopup(e.screen);
-				this.notify();
+			this.start();
+			this.concentricId = concentricTarget(this.ctx, snap)?.id;
+			this.center = snap?.worldPos ?? world;
+			if (!this.concentricId && snap?.type === 'point' && snap.id && sketch.points.has(snap.id)) {
+				this.centerId = snap.id;
 			} else {
-				const locked = this.popup.isLocked('radius');
-				const radius = this.getDiameter(2 * this.center!.distanceTo(e.world)) / 2;
-				this.finish(this.center!, radius, this.centerId!, locked ? 'diameter' : undefined);
+				this.centerId = sketch.addPoint(this.center).id;
+				if (!this.concentricId) this.ctx.applySnapConstraintIfNeeded?.(this.centerId, snap);
 			}
-
+			this.drawingStep = 1;
+			this.openRadiusPopup(e.screen);
+			this.notify();
 			return;
 		}
 
 		if (this._mode === 'two_point' || this._mode === 'three_point') {
 			this.start();
-			this.points.push(e.snap?.worldPos ?? e.world);
+			this.points.push(snap?.worldPos ?? world);
 			this.drawingStep++;
-
-			if (
-				(this._mode === 'two_point' && this.drawingStep === 1) ||
-				(this._mode === 'three_point' && this.drawingStep === 2)
-			) {
-				this.openRadiusPopup(e.screen);
-			}
-
-			if (this._mode === 'two_point' && this.points.length === 2) {
-				const [a, cursor] = this.points;
-				const locked = this.popup.isLocked('radius');
-				const diameter = this.getDiameter(a.distanceTo(cursor));
-				const b = this.getDiameterEnd(a, cursor, diameter);
-
-				this.finish(new Vec2().midpoint(a, b), diameter / 2, undefined, locked ? 'diameter' : undefined);
-				return;
-			}
-
-			if (this._mode === 'three_point' && this.points.length === 3) {
-				const circle = getCircumcircle(this.points[0], this.points[1], this.points[2]);
-				if (!circle) {
-					this.ctx.showToast('The three points must not be collinear');
-					this.cancel();
-					return;
-				}
-
-				const locked = this.popup.isLocked('radius');
-				const finalCircle = locked
-					? this.getThreePointCircleForDiameter(this.getDiameter(2 * circle.radius), this.points[2])
-					: circle;
-				if (!finalCircle) {
-					this.ctx.showToast('Diameter must be at least the distance between the first two points');
-					return;
-				}
-
-				this.finish(finalCircle.center, finalCircle.radius, undefined, locked ? 'diameter' : undefined);
-				return;
-			}
-
+			if (this._mode === 'two_point' || this.drawingStep === 2) this.openRadiusPopup(e.screen);
 			this.notify();
-			return;
-		}
-
-		if (this._mode === 'two_tangent' && this.drawingStep === 2) {
-			const locked = this.popup.isLocked('radius');
-			const circle = this.resolveTwoTangentCircle(e.world);
-
-			if (!circle) {
-				this.ctx.showToast('The selected lines are parallel');
-				this.cancel();
-				return;
-			}
-
-			this.finish(circle.center, circle.radius, undefined, locked ? 'radius' : undefined);
 			return;
 		}
 
@@ -369,31 +306,52 @@ export class CircleTool extends BaseTool {
 	}
 
 	override onMouseMove(e: ToolMouseEvent): void {
-		this.lastCursorWorld = e.snap?.worldPos ?? e.world;
+		if (!this.popup.isOpen()) return;
+		this.lastPointer = e;
+		if (!this.popup.isLocked('radius')) {
+			const circle = this.resolveCircle(e.world, e.snap, true);
+			if (circle) this.popup.updateValues({ radius: this._mode === 'two_tangent' ? circle.radius : 2 * circle.radius });
+		}
+		this.popup.updatePosition(e.screen);
+	}
 
-		if (this._mode === 'center_diameter' && this.drawingStep === 1 && !this.popup.isLocked('radius')) {
-			this.popup.updateValues({
-				radius: this.getDiameter(2 * this.center!.distanceTo(e.effectiveWorld)),
+	private resolveCircle(world: Vec2, snap: SnapResult | null, preview = false): RadiusMatch | null {
+		const locked = this.popup.isLocked('radius');
+		if (this._mode === 'center_diameter') {
+			const center = this.center!;
+			const radius = this.getDiameter(2 * center.distanceTo(world)) / 2;
+			const circle = { center, radius };
+			return locked
+				? circle
+				: matchRadius(this.ctx, circle, r => (2 * r >= MIN_DIAMETER ? { center, radius: r } : null));
+		}
+		if (this._mode === 'two_tangent') {
+			const atRadius = (radius: number) => {
+				const center = this.twoLineCenter(radius, world);
+				return center ? { center, radius } : null;
+			};
+			if (locked) return atRadius(this.popup.getNumericValue('radius', 10));
+			const circle = this.getTwoTangentCircle(world);
+			return circle && matchRadius(this.ctx, circle, atRadius);
+		}
+
+		const [a, b] = this.points;
+		const cursor = snap?.worldPos ?? world;
+		if (this._mode === 'two_point') {
+			const atRadius = (radius: number) => ({
+				center: new Vec2().midpoint(a, this.getDiameterEnd(a, cursor, 2 * radius)),
+				radius,
 			});
+			const circle = atRadius(this.getDiameter(a.distanceTo(cursor)) / 2);
+			return locked || (snap && snap.type !== 'grid')
+				? circle
+				: matchRadius(this.ctx, circle, r => (2 * r >= MIN_DIAMETER ? atRadius(r) : null));
 		}
-
-		if (this._mode === 'two_point' && this.drawingStep > 0 && !this.popup.isLocked('radius')) {
-			this.popup.updateValues({
-				radius: this.getDiameter(this.points[0].distanceTo(e.effectiveWorld)),
-			});
-		}
-
-		if (this._mode === 'three_point' && this.drawingStep === 2 && !this.popup.isLocked('radius')) {
-			const circle = this.getThreePointCircle(e.effectiveWorld);
-			if (circle) this.popup.updateValues({ radius: 2 * circle.radius });
-		}
-
-		if (this._mode === 'two_tangent' && this.drawingStep === 2 && !this.popup.isLocked('radius')) {
-			const circle = this.getTwoTangentCircle(e.world);
-			if (circle) this.popup.updateValues({ radius: circle.radius });
-		}
-
-		if (this.popup.isOpen()) this.popup.updatePosition(e.screen);
+		if (locked) return this.getThreePointCircleForDiameter(this.getDiameter(0), cursor);
+		const circle = getCircumcircle(a, b, cursor);
+		if (!circle) return preview ? circlePreview(a, b, cursor) : null;
+		if (snap && snap.type !== 'grid') return circle;
+		return matchRadius(this.ctx, circle, r => this.getThreePointCircleForDiameter(2 * r, circle.center));
 	}
 
 	private getLine(lineId: string): TangentLine | null {
@@ -434,15 +392,11 @@ export class CircleTool extends BaseTool {
 			return;
 		}
 
-		this.finish(circle.center, circle.radius);
+		this.finish(circle);
 	}
 
 	private solveThreeLines(lines: TangentLine[]): CircleGeometry | null {
 		return circleThreeTangent(lines);
-	}
-
-	private getThreePointCircle(cursor: Vec2): CircleGeometry | null {
-		return circlePreview(this.points[0], this.points[1], cursor);
 	}
 
 	private getThreePointCircleForDiameter(diameter: number, cursor: Vec2): CircleGeometry | null {
@@ -472,40 +426,26 @@ export class CircleTool extends BaseTool {
 			);
 		}
 
-		if (this._mode === 'center_diameter' && this.drawingStep === 1 && this.center) {
-			this.renderCenterDiameterPreview(ctx);
-			return;
-		}
-
-		if (this._mode === 'two_tangent' && this.drawingStep === 2) {
-			this.renderTwoTangentPreview(ctx);
-			return;
-		}
-
-		const cursor = ctx.snap ? ctx.snap.worldPos : ctx.cursorWorld;
-		if (this._mode === 'two_point' && this.drawingStep === 1 && this.points[0]) {
-			this.renderTwoPointPreview(ctx, cursor);
-			return;
-		}
-
-		if (this._mode === 'three_point' && this.drawingStep === 1 && this.points[0]) {
+		if (this._mode === 'center_diameter' && this.drawingStep === 0) {
+			renderRoundSnap(ctx, 'concentric', concentricTarget(this.ctx, ctx.snap));
+		} else if (this._mode === 'three_point' && this.drawingStep === 1) {
 			this.drawPointMarker(ctx, this.points[0]);
-			return;
-		}
-
-		if (this._mode === 'three_point' && this.drawingStep === 2 && this.points.length === 2) {
-			this.renderThreePointPreview(ctx, cursor);
-			return;
-		}
-
-		if (this._mode === 'three_tangent' && this.drawingStep === 2) {
+		} else if (this._mode === 'three_tangent' && this.drawingStep === 2) {
 			this.renderThreeTangentPreview(ctx);
+		} else if (this.popup.isOpen()) {
+			const circle = this.resolveCircle(ctx.cursorWorld, ctx.snap, true);
+			if (this._mode === 'three_point') this.renderThreePointPreview(ctx, circle);
+			else if (circle) {
+				if (this._mode === 'center_diameter') this.renderCenterDiameterPreview(ctx, circle.radius);
+				else if (this._mode === 'two_tangent') this.renderTwoTangentPreview(ctx, circle);
+				else this.renderTwoPointPreview(ctx, circle);
+			}
+			renderRoundSnap(ctx, 'equal', circle?.equal);
 		}
 	}
 
-	private renderCenterDiameterPreview(ctx: ToolRenderContext): void {
-		const cursor = this.shouldSnap() && ctx.snap ? ctx.snap.worldPos : ctx.cursorWorld;
-		const radius = this.getDiameter(2 * this.center!.distanceTo(cursor)) / 2;
+	private renderCenterDiameterPreview(ctx: ToolRenderContext, radius: number): void {
+		const cursor = ctx.cursorWorld;
 		const dir = new Vec2().subVectors(cursor, this.center!);
 		const length = dir.length() || 1;
 		const edge = ctx.viewport.worldToScreen(this.center!.clone().addScaledVector(dir, radius / length));
@@ -521,10 +461,7 @@ export class CircleTool extends BaseTool {
 		createSvgLine(centerScreen.clone().multiplyScalar(2).sub(edge), edge, AUX_RAY_ATTRS, ctx.targetGroup);
 	}
 
-	private renderTwoTangentPreview(ctx: ToolRenderContext): void {
-		const circle = this.resolveTwoTangentCircle(ctx.cursorWorld);
-		if (!circle) return;
-
+	private renderTwoTangentPreview(ctx: ToolRenderContext, circle: CircleGeometry): void {
 		this.drawPreviewCircle(ctx, circle.center, circle.radius);
 		const intersection = this.lineIntersection();
 		if (!intersection) return;
@@ -540,24 +477,18 @@ export class CircleTool extends BaseTool {
 		createSvgLine(pointA, pointB, AUX_RAY_ATTRS, ctx.targetGroup);
 	}
 
-	private renderTwoPointPreview(ctx: ToolRenderContext, cursor: Vec2): void {
+	private renderTwoPointPreview(ctx: ToolRenderContext, { center, radius }: CircleGeometry): void {
 		const firstPoint = this.points[0];
-		const diameter = this.getDiameter(firstPoint.distanceTo(cursor));
-		const secondPoint = this.getDiameterEnd(firstPoint, cursor, diameter);
-		const center = new Vec2().midpoint(firstPoint, secondPoint);
+		const secondPoint = center.clone().multiplyScalar(2).sub(firstPoint);
 		const screenA = ctx.viewport.worldToScreen(firstPoint);
 		const screenB = ctx.viewport.worldToScreen(secondPoint);
 
-		this.drawPreviewCircle(ctx, center, diameter / 2);
+		this.drawPreviewCircle(ctx, center, radius);
 		createSvgLine(screenA, screenB, AUX_RAY_ATTRS, ctx.targetGroup);
 		this.drawPointMarker(ctx, firstPoint);
 	}
 
-	private renderThreePointPreview(ctx: ToolRenderContext, cursor: Vec2): void {
-		const circle = this.popup.isLocked('radius')
-			? this.getThreePointCircleForDiameter(this.getDiameter(0), cursor)
-			: this.getThreePointCircle(cursor);
-
+	private renderThreePointPreview(ctx: ToolRenderContext, circle: CircleGeometry | null): void {
 		if (circle) {
 			this.drawPreviewCircle(ctx, circle.center, circle.radius);
 
@@ -625,13 +556,6 @@ export class CircleTool extends BaseTool {
 		this.popup.show(screen);
 	}
 
-	private resolveTwoTangentCircle(cursor: Vec2): CircleGeometry | null {
-		if (!this.popup.isLocked('radius')) return this.getTwoTangentCircle(cursor);
-		const radius = this.popup.getNumericValue('radius', 10);
-		const center = this.twoLineCenter(radius, cursor);
-		return center ? { center, radius } : null;
-	}
-
 	private lineIntersection(offsetA = 0, offsetB = 0): Vec2 | null {
 		const a = this.getLine(this.lineIds[0]),
 			b = this.getLine(this.lineIds[1]);
@@ -663,6 +587,8 @@ export class CircleTool extends BaseTool {
 		this.drawingStep = 0;
 		this.points = [];
 		this.centerId = null;
+		this.concentricId = undefined;
+		this.lastPointer = undefined;
 		this.center = null;
 		this.lineIds = [];
 	}
