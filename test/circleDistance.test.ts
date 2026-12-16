@@ -107,7 +107,7 @@ test('circle distance label rotates, renders at both perimeters and remains sele
 	}
 });
 
-test('distance command accepts concentric circles and rejects other pairs', () => {
+test('distance command uses radial distance for concentric circles and center distance for other pairs', () => {
 	const { sketch, inner, outer } = scene();
 	sketch.selectEntity(inner.id, 'circle', false);
 	sketch.selectEntity(outer.id, 'circle', true);
@@ -119,8 +119,11 @@ test('distance command accepts concentric circles and rejects other pairs', () =
 	const other = sketch.addCircle(offCenter.id, 30);
 	sketch.selectEntity(other.id, 'circle', false);
 	sketch.selectEntity(inner.id, 'circle', true);
-	assert.equal(ConstraintTool.canApplyConstraint(sketch, 'distance'), false);
-	assert.equal(sketch.addCircleDistanceConstraint(inner.id, other.id), null);
+	assert.equal(ConstraintTool.canApplyConstraint(sketch, 'distance'), true);
+	assert.ok(ConstraintTool.applyConstraintToSelection('distance', { sketch, showToast: () => {} }));
+	const center = sketch.getDistanceConstraint(inner.centerId, other.centerId)!;
+	assert.equal(center.targetDistance, 10);
+	assert.equal(sketch.addCircleDistanceConstraint(inner.id, other.id), center);
 });
 
 test('dimension tool supports selecting two circles, placement, and cancellation without creating radius constraints', () => {
@@ -163,7 +166,7 @@ test('dimension tool supports selecting two circles, placement, and cancellation
 	assert.equal(tool.canHighlight({ type: 'point', id: inner.centerId }), false);
 	const offsetCenter = sketch.addPoint(new Vec2(100, 100));
 	const offsetCircle = sketch.addCircle(offsetCenter.id, 12);
-	assert.equal(tool.canHighlight({ type: 'circle', id: offsetCircle.id }), false);
+	assert.equal(tool.canHighlight({ type: 'circle', id: offsetCircle.id }), true);
 	hit = outer;
 	tool.onMouseDown(event(outer.id));
 	assert.equal(tool.isHighlightEnabled(), false);

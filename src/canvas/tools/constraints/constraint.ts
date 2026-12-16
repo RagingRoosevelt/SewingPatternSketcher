@@ -791,7 +791,7 @@ export class ConstraintTool extends BaseTool {
 						applyDistancePair(pIds[0], pIds[1]);
 					}
 				} else if (cIds.length === 2 && lIds.length === 0 && pIds.length === 0) {
-					applyDim(sketch.addCircleDistanceConstraint(cIds[0], cIds[1]), 'Radial distance constraint applied');
+					applyDim(sketch.addCircleDistanceConstraint(cIds[0], cIds[1]), 'Distance constraint applied');
 				} else if (cIds.length === 1) {
 					if (!sketch.hasRadiusConstraint(cIds[0])) {
 						opts.setTool?.('dimension');

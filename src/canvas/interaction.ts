@@ -399,6 +399,10 @@ export class CanvasInteraction implements SelectInteractionHost {
 			const { circleIds, arcIds, pointIds, lineIds } = this.sketch.selection;
 			const radialIds = [...circleIds, ...arcIds];
 			if (
+				(!lineIds.size &&
+					!pointIds.size &&
+					radialIds.length === 2 &&
+					this.sketch.canAddCircleDistanceConstraint(radialIds[0], radialIds[1])) ||
 				(lineIds.size === 1 && (pointIds.size === 1 || radialIds.length === 1)) ||
 				(!pointIds.size && !lineIds.size && radialIds.length === 1 && !this.sketch.hasRadiusConstraint(radialIds[0]))
 			) {

@@ -1,3 +1,4 @@
+import { perimeterEndpoints, perimeterModes, type PerimeterMode } from '../../math/circleDistance';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
 import type { SketchDocument } from '../../model/sketch';
@@ -32,8 +33,9 @@ export class DistanceConstraint extends BaseConstraint {
 	labelPosition?: number;
 	/** Fixed direction for projected distances; omitted means unsigned distance. */
 	side?: number;
-	/** Radial gap between circles or circular arcs; point IDs identify the centers. */
+	/** Paired curves. Older sketches omit perimeterMode for concentric radial dimensions. */
 	circleIds?: [string, string];
+	declare perimeterMode?: PerimeterMode;
 	leaderAngle?: number;
 	/** Signed radial offset of the label from the outer perimeter. */
 	leaderOffset?: number;
@@ -68,8 +70,13 @@ export class DistanceConstraint extends BaseConstraint {
 		this.name = this.displayName;
 	}
 
+	get isRadialGap(): boolean {
+		return !!this.circleIds && !this.perimeterMode;
+	}
+
 	get displayName(): string {
 		if (this.isReference) return 'Reference Distance';
+		if (this.perimeterMode) return this.perimeterMode === 'span' ? 'Outside Span' : 'Circle Gap';
 		if (this.circleIds) return 'Radial Distance';
 		if (this.p1Id === 'origin')
 			return this.orientation === 'horizontal'
@@ -86,13 +93,18 @@ export class DistanceConstraint extends BaseConstraint {
 
 	override getEquationsCount(): number {
 		if (this.isReference) return 0;
-		return this.circleIds && this.p1Id !== this.p2Id ? 3 : 1;
+		return this.isRadialGap && this.p1Id !== this.p2Id ? 3 : 1;
 	}
 
 	override evaluate(paramMap: Map<string, number>): number[] {
 		if (this.isReference) return [];
 		if (this.circleIds) {
 			const [a, b] = this.circleIds.map(id => paramMap.get(`${id}.r`) ?? 0);
+			if (this.perimeterMode) {
+				const k = perimeterModes[this.perimeterMode];
+				const separation = readParamPoint(paramMap, this.p1Id).distanceTo(readParamPoint(paramMap, this.p2Id));
+				return [(k.d * separation + k.a * a + k.b * b - this.targetDistance) * this.weight];
+			}
 			const residuals = [(Math.abs(b - a) - this.targetDistance) * this.weight];
 			if (this.p1Id !== this.p2Id) {
 				const p1 = readParamPoint(paramMap, this.p1Id);
@@ -129,7 +141,7 @@ export class DistanceConstraint extends BaseConstraint {
 	): JacobianEntry[] {
 		if (this.isReference) return [];
 		const res: JacobianEntry[] = [];
-		if (this.circleIds) {
+		if (this.circleIds && !this.perimeterMode) {
 			const [a, b] = this.circleIds;
 			const sign = (paramMap.get(`${b}.r`) ?? 0) >= (paramMap.get(`${a}.r`) ?? 0) ? 1 : -1;
 			this.addJacobianEntry(res, paramIndices, `${a}.r`, baseRow, -sign * this.weight);
@@ -164,7 +176,12 @@ export class DistanceConstraint extends BaseConstraint {
 		const dir = new Vec2().subVectors(p2, p1);
 		const cur = Math.max(dir.length(), 1e-7);
 
-		const dP2 = dir.clone().multiplyScalar((this.weight * 1) / cur);
+		const k = this.perimeterMode && perimeterModes[this.perimeterMode];
+		if (k && this.circleIds) {
+			this.addJacobianEntry(res, paramIndices, `${this.circleIds[0]}.r`, baseRow, k.a * this.weight);
+			this.addJacobianEntry(res, paramIndices, `${this.circleIds[1]}.r`, baseRow, k.b * this.weight);
+		}
+		const dP2 = dir.clone().multiplyScalar((this.weight * (k?.d ?? 1)) / cur);
 
 		this.addJacobianEntry(res, paramIndices, `${this.p1Id}.x`, baseRow, -dP2.x);
 		this.addJacobianEntry(res, paramIndices, `${this.p1Id}.y`, baseRow, -dP2.y);
@@ -175,7 +192,13 @@ export class DistanceConstraint extends BaseConstraint {
 	}
 
 	getReferenceMeasurement(paramMap: Map<string, number>): ReferenceMeasurement {
-		if (this.circleIds) return { kind: 2, data: this.circleIds.map(id => paramMap.get(`${id}.r`) ?? 0) };
+		if (this.circleIds) {
+			const radii = this.circleIds.map(id => paramMap.get(`${id}.r`) ?? 0);
+			if (!this.perimeterMode) return { kind: 2, data: radii };
+			const p1 = readParamPoint(paramMap, this.p1Id);
+			const p2 = readParamPoint(paramMap, this.p2Id);
+			return { kind: 6, data: [p1.x, p1.y, p2.x, p2.y, ...radii, perimeterModes[this.perimeterMode].tag] };
+		}
 		const p1 = readParamPoint(paramMap, this.p1Id);
 		const p2 = readParamPoint(paramMap, this.p2Id);
 		return {
@@ -197,6 +220,7 @@ export class DistanceConstraint extends BaseConstraint {
 		if (!this.circleIds || !p1 || !p2) return [p1, p2];
 		const [a, b] = this.circleIds.map(id => sketch.circles.get(id) ?? sketch.arcs.get(id));
 		if (!a || !b) return [undefined, undefined];
+		if (this.perimeterMode) return perimeterEndpoints(p1, p2, a.radius, b.radius, this.perimeterMode);
 		const direction = new Vec2(Math.cos(this.leaderAngle ?? 0), Math.sin(this.leaderAngle ?? 0));
 		return [p1.clone().addScaledVector(direction, a.radius), p2.clone().addScaledVector(direction, b.radius)];
 	}
@@ -222,7 +246,7 @@ export class DistanceConstraint extends BaseConstraint {
 	}
 
 	private dimensionLabelPosition(sketch: SketchDocument): number {
-		if (!this.circleIds) return this.labelPosition ?? 0.5;
+		if (!this.circleIds || this.perimeterMode) return this.labelPosition ?? 0.5;
 		const [a, b] = this.circleIds.map(id => sketch.circles.get(id) ?? sketch.arcs.get(id));
 		if (!a || !b || Math.abs(b.radius - a.radius) < 1e-7) return this.labelPosition ?? 0.5;
 		const outerRadius = Math.max(a.radius, b.radius);
@@ -232,7 +256,7 @@ export class DistanceConstraint extends BaseConstraint {
 	}
 
 	moveLabelTo(screen: Vec2, sketch: SketchDocument, viewport: Viewport): void {
-		if (this.circleIds) {
+		if (this.circleIds && !this.perimeterMode) {
 			const center = sketch.points.get(this.p1Id);
 			if (!center) return;
 			const world = viewport.screenToWorld(screen);
@@ -278,6 +302,12 @@ export class DistanceConstraint extends BaseConstraint {
 	}
 
 	getLabelScreenPos(sketch: SketchDocument, viewport: Viewport): Vec2 | null {
+		if (this.perimeterMode) {
+			const visual = this.resolveDimensionVisual(sketch, viewport);
+			if (!visual) return null;
+			const { d1, d2 } = visual.geom;
+			return d1.clone().addScaledVector(d2.clone().sub(d1), visual.labelPosition);
+		}
 		if (!this.circleIds && (this.p1Id === 'origin' || this.p2Id === 'origin')) {
 			const userPtId = this.p1Id === 'origin' ? this.p2Id : this.p1Id;
 			const pt = sketch.points.get(userPtId);
@@ -303,11 +333,11 @@ export class DistanceConstraint extends BaseConstraint {
 
 		const s1 = viewport.worldToScreen(p1);
 		const s2 = viewport.worldToScreen(p2);
-		const offsetMm = this.circleIds ? 0 : (this.offset ?? DEFAULT_DISTANCE_OFFSET);
+		const offsetMm = this.isRadialGap ? 0 : (this.offset ?? DEFAULT_DISTANCE_OFFSET);
 		const geom = computeDistanceDimensionGeometry(
 			s1,
 			s2,
-			this.circleIds ? 'direct' : (this.orientation ?? 'aligned'),
+			this.isRadialGap ? 'direct' : (this.orientation ?? 'aligned'),
 			offsetMm * viewport.zoom
 		);
 		if (!geom) return null;

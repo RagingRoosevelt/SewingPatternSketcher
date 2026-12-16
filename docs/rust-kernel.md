@@ -53,7 +53,7 @@ npm run build:wasm
 ## Boundary and next steps
 
 - `crates/sketcher-core` contains native-testable geometry without JavaScript dependencies.
-- `crates/sketcher-wasm` validates and decodes numeric buffers and exports API version 39 through `wasm-bindgen`. Older binaries are rejected before use; rebuild the kernel after updating the source.
+- `crates/sketcher-wasm` validates and decodes numeric buffers and exports API version 40 through `wasm-bindgen`. Older binaries are rejected before use; rebuild the kernel after updating the source.
 - `src/kernel` contains the shared contract, TypeScript backend, WASM adapter and browser initialization.
 - Each input curve occupies nine `f64` slots: segment `[0, x1, y1, x2, y2, 0, 0, 0, 0]`, circle `[1, cx, cy, radius, 0, 0, 0, 0, 0]`, ellipse `[2, cx, cy, majorX, majorY, minorX, minorY, 0, 0]`, cubic `[3, x0, y0, x1, y1, x2, y2, x3, y3]`. Every input pair produces `[count, x, y, ...]`, including a count of zero for an empty result. Inputs must contain finite coordinates and nonnegative radii.
 - Candidate ordering and existing tolerances are preserved. Arc filtering precedes deduplication so a discarded candidate cannot hide a valid arc contact.
@@ -63,6 +63,11 @@ The sampled ellipse/conic root finder retains its existing 128 intervals, 28 bis
 Cubic/conic and cubic/segment calculations retain 16 sampling intervals, 28 bisection steps and the additional near-root check at the final sample. Cubic/cubic calculations retain bounding-box subdivision, depth 15, four Newton refinement steps, the cap of 16 candidate contacts and per-pair deduplication at 1e-3. Composite spline results are subsequently deduplicated at 1e-4 after arc-span filtering. The packed protocol allows up to 17 candidates for a pair containing a cubic.
 
 ## Numerical solver boundary
+
+API 40 adds circle perimeter dimensions. Native constraint 31 takes the two center points followed by both radii.
+Field `a` is the target. Field `b` selects the external gap (0), outside span (1), gap inside the first circle (2)
+or gap inside the second circle (3). Each contributes one equation. Reference measurement 6 takes the same six
+coordinates and radii followed by the mode. Concentric radial dimensions retain their existing representation.
 
 API 39 adds `point_motions(values, native_constraints, fallback, equations, points)` for the optional DoF overlay.
 The first `points` pairs of columns hold x/y coordinates. Other movable coordinates and radii remain in the system.

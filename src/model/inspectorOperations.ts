@@ -115,6 +115,7 @@ export function setLineLength(sketch: SketchDocument, lineId: string, newLength:
 	for (const c of sketch.constraints.values()) {
 		if (
 			c instanceof DistanceConstraint &&
+			!c.circleIds &&
 			!c.isReference &&
 			((c.p1Id === line.p1Id && c.p2Id === line.p2Id) || (c.p1Id === line.p2Id && c.p2Id === line.p1Id))
 		) {

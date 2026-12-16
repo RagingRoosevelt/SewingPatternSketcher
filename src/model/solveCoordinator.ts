@@ -272,7 +272,7 @@ export class SolveCoordinator {
 	private lockedRadiusError(constraints: IConstraint[], values: Map<string, number>, limit: number): number {
 		let sumSq = 0;
 		for (const c of constraints) {
-			if (c instanceof EqualRadiusConstraint || (c instanceof DistanceConstraint && c.circleIds)) {
+			if (c instanceof EqualRadiusConstraint || (c instanceof DistanceConstraint && c.isRadialGap)) {
 				const [residual] = c.evaluate(values);
 				sumSq += residual * residual;
 			} else if (c instanceof CircularPatternConstraint || c instanceof RectangularPatternConstraint) {
@@ -307,7 +307,7 @@ export class SolveCoordinator {
 		for (const c of constraints) {
 			if (c instanceof EqualRadiusConstraint) {
 				link(`${c.circle1Id}.r`, `${c.circle2Id}.r`);
-			} else if (c instanceof DistanceConstraint && c.circleIds) {
+			} else if (c instanceof DistanceConstraint && c.circleIds && !c.perimeterMode) {
 				link(`${c.circleIds[0]}.r`, `${c.circleIds[1]}.r`);
 			} else if (c instanceof CircularPatternConstraint || c instanceof RectangularPatternConstraint) {
 				this.forEachActivePatternRadiusPair(c, link);

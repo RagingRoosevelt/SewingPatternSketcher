@@ -1,3 +1,4 @@
+import { perimeterModes } from '../math/circleDistance';
 import {
 	FixedConstraint,
 	DragPointConstraint,
@@ -109,6 +110,13 @@ export function describeNativeConstraint(c: IConstraint): Description | Descript
 	if (c instanceof EqualRadiusConstraint)
 		return { kind: 5, refs: [scalar(`${c.circle1Id}.r`), scalar(`${c.circle2Id}.r`)], a: 0, b: 0 };
 	if (c instanceof DistanceConstraint && c.circleIds) {
+		if (c.perimeterMode)
+			return {
+				kind: 31,
+				refs: [...point(c.p1Id), ...point(c.p2Id), scalar(`${c.circleIds[0]}.r`), scalar(`${c.circleIds[1]}.r`)],
+				a: c.targetDistance,
+				b: perimeterModes[c.perimeterMode].tag,
+			};
 		const gap: Description = {
 			kind: 6,
 			refs: [scalar(`${c.circleIds[0]}.r`), constant(0), scalar(`${c.circleIds[1]}.r`), constant(0)],

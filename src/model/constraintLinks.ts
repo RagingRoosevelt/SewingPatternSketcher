@@ -421,7 +421,7 @@ export function getConstraintsForEntity(sketch: SketchDocument, type: PrimitiveT
 			} else if (
 				c instanceof HorizontalConstraint ||
 				c instanceof VerticalConstraint ||
-				c instanceof DistanceConstraint
+				(c instanceof DistanceConstraint && !c.circleIds)
 			) {
 				if (matchesEndpoints(c.p1Id, c.p2Id, p1Id, p2Id)) {
 					res.push(c);

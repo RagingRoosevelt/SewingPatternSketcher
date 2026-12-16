@@ -1,3 +1,4 @@
+import type { CircleDistanceMode } from '../math/circleDistance';
 import type { PreparedCopy } from './copyGeometry';
 import type { SketchImage } from './image';
 import type { NumericalSolver, ParamManager } from '../solver/solver';
@@ -882,9 +883,10 @@ export class SketchDocument {
 	addCircleDistanceConstraint(
 		circle1Id: string,
 		circle2Id: string,
-		targetDistance?: number
+		targetDistance?: number,
+		mode?: CircleDistanceMode
 	): DistanceConstraint | null {
-		return addCircleDistanceConstraint(this, circle1Id, circle2Id, targetDistance);
+		return addCircleDistanceConstraint(this, circle1Id, circle2Id, targetDistance, mode);
 	}
 
 	canAddCircleToLineDistanceConstraint(radialId: string, lineId: string): boolean {

@@ -7,7 +7,7 @@ fn point(data: &[f64], offset: usize) -> Point2 {
     Point2::new(data[offset], data[offset + 1])
 }
 
-pub const ARITIES: [usize; 6] = [1, 5, 2, 10, 11, 12];
+pub const ARITIES: [usize; 7] = [1, 5, 2, 10, 11, 12, 7];
 
 pub fn angle_valid(p: &[f64], s1: f64, s2: f64, sign: f64, target: f64) -> bool {
     let a = (point(p, 2) - point(p, 0)) * s1;
@@ -68,6 +68,7 @@ pub fn measure(kind: usize, p: &[f64]) -> Result<f64, &'static str> {
             }
         }
         5 => f64::from(angle_valid(p, p[8], p[9], p[10], p[11])),
+        6 => crate::constraints::circle_distance(p, p[6])?.max(0.0),
         _ => unreachable!(),
     })
 }

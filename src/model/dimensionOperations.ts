@@ -1,3 +1,5 @@
+import { circlePair, makeCircleDimension } from './circleDimensions';
+import type { CircleDistanceMode } from '../math/circleDistance';
 import type { SketchDocument } from './sketch';
 import { addConstraint, findConstraint, getRadial, isBuiltInLineId } from './constraintOperations';
 import { matchesEndpoints } from './constraintLinks';
@@ -170,37 +172,36 @@ export function addDistanceConstraint(
 }
 
 export function canAddCircleDistanceConstraint(sketch: SketchDocument, circle1Id: string, circle2Id: string): boolean {
-	if (circle1Id === circle2Id) return false;
-	const a = getRadial(sketch, circle1Id);
-	const b = getRadial(sketch, circle2Id);
-	const p1 = a && sketch.points.get(a.centerId);
-	const p2 = b && sketch.points.get(b.centerId);
-	return !!p1 && !!p2 && p1.distanceTo(p2) < 1e-5;
+	return !!circlePair(sketch, circle1Id, circle2Id);
 }
 
 export function addCircleDistanceConstraint(
 	sketch: SketchDocument,
 	circle1Id: string,
 	circle2Id: string,
-	targetDistance?: number
+	targetDistance?: number,
+	mode?: CircleDistanceMode
 ): DistanceConstraint | null {
-	const existing = findConstraint(
-		sketch,
-		DistanceConstraint,
-		c => !!c.circleIds && c.circleIds.includes(circle1Id) && c.circleIds.includes(circle2Id) && circle1Id !== circle2Id
-	);
-	if (existing) {
-		return updateExistingDistanceConstraint(sketch, existing, targetDistance);
+	const pair = circlePair(sketch, circle1Id, circle2Id);
+	if (!pair) return null;
+	mode ??= pair.modes[0];
+	if (!pair.modes.includes(mode)) return null;
+	if (mode === 'center') {
+		const c = addDistanceConstraint(sketch, pair.a.centerId, pair.b.centerId, targetDistance);
+		if (c) {
+			for (const id of [circle1Id, circle2Id]) {
+				if (!c.entityIds.includes(id)) c.entityIds.push(id);
+			}
+		}
+		return c;
 	}
-	if (!canAddCircleDistanceConstraint(sketch, circle1Id, circle2Id)) return null;
-	const a = getRadial(sketch, circle1Id)!;
-	const b = getRadial(sketch, circle2Id)!;
-	const distance = targetDistance ?? roundDimensionDefault(Math.abs(a.radius - b.radius));
-	const c = new DistanceConstraint(sketch.nextId('c_dist'), a.centerId, b.centerId, distance);
-	c.circleIds = [circle1Id, circle2Id];
-	c.leaderOffset = -Math.abs(a.radius - b.radius) / 2;
-	c.entityIds = [...new Set([a.centerId, b.centerId, circle1Id, circle2Id])];
-	c.name = c.displayName;
+	const existing = findConstraint(sketch, DistanceConstraint, c => {
+		if (!c.circleIds || !matchesEndpoints(...c.circleIds, circle1Id, circle2Id)) return false;
+		if (c.isRadialGap) return mode === 'radial';
+		return mode === (c.perimeterMode === 'span' ? 'span' : 'gap');
+	});
+	if (existing) return updateExistingDistanceConstraint(sketch, existing, targetDistance);
+	const c = makeCircleDimension(pair, mode, sketch.nextId('c_dist'), targetDistance);
 	return addConstraint(sketch, c) ? c : null;
 }
 

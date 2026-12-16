@@ -224,6 +224,7 @@ export class SelectTool extends BaseTool {
 				let distConstraint = [...sketch.constraints.values()].find(
 					(c): c is DistanceConstraint =>
 						c instanceof DistanceConstraint &&
+						!c.circleIds &&
 						((c.p1Id === line.p1Id && c.p2Id === line.p2Id) || (c.p1Id === line.p2Id && c.p2Id === line.p1Id))
 				);
 				if (!distConstraint) {

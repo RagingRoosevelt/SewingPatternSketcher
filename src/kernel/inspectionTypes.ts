@@ -1,9 +1,9 @@
-/** Packed measurement tags: scalar, distance, radius gap, point/line, angle, angle validity. */
+/** Packed measurement tags: scalar, distance, radius gap, point/line, angle, angle validity, circle perimeter distance. */
 export interface ReferenceMeasurement {
-	kind: 0 | 1 | 2 | 3 | 4 | 5;
+	kind: 0 | 1 | 2 | 3 | 4 | 5 | 6;
 	data: readonly number[];
 }
-export const MEASUREMENT_ARITIES = [1, 5, 2, 10, 11, 12] as const;
+export const MEASUREMENT_ARITIES = [1, 5, 2, 10, 11, 12, 7] as const;
 export interface InspectionInput {
 	/** Existing native constraint records with all references stored as constants (free index -1). */
 	nativeConstraints: Float64Array;

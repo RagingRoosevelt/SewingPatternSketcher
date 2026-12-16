@@ -39,6 +39,7 @@ enum ConstraintKind {
     LineToAxisDistance,
     PointOnSpline,
     AutomaticSplineHandles,
+    CircleDistance,
 }
 
 impl TryFrom<usize> for ConstraintKind {
@@ -78,6 +79,7 @@ impl TryFrom<usize> for ConstraintKind {
             28 => LineToAxisDistance,
             29 => PointOnSpline,
             30 => AutomaticSplineHandles,
+            31 => CircleDistance,
             _ => return Err("Unknown native constraint kind"),
         })
     }
@@ -103,6 +105,23 @@ fn integer(value: f64) -> Result<usize, &'static str> {
         return Err("Invalid native constraint index");
     }
     Ok(value as usize)
+}
+
+// Coefficients of center distance, first radius and second radius.
+// Keep the chosen branch stable when the solver moves the circles.
+pub(crate) fn circle_distance_factors(mode: f64) -> Result<(f64, f64, f64), &'static str> {
+    match mode {
+        0.0 => Ok((1.0, -1.0, -1.0)), // external gap
+        1.0 => Ok((1.0, 1.0, 1.0)),   // outside span
+        2.0 => Ok((-1.0, 1.0, -1.0)), // first contains second
+        3.0 => Ok((-1.0, -1.0, 1.0)), // second contains first
+        _ => Err("Invalid circle distance mode"),
+    }
+}
+
+pub(crate) fn circle_distance(p: &[f64], mode: f64) -> Result<f64, &'static str> {
+    let (d, a, b) = circle_distance_factors(mode)?;
+    Ok(d * (p[2] - p[0]).hypot(p[3] - p[1]) + a * p[4] + b * p[5])
 }
 
 impl Constraint {
@@ -142,6 +161,7 @@ impl Constraint {
             Vertical => out.push((p[2] - p[0]) * w),
             Radius => out.push((p[0] - self.a) * w),
             EqualRadius => out.push((p[0] - p[1]) * w),
+            CircleDistance => out.push((circle_distance(p, self.b).unwrap() - self.a) * w),
             Distance => {
                 let (dx, dy) = (p[2] - p[0], p[3] - p[1]);
                 let distance = if self.b == 1.0 {
@@ -349,6 +369,17 @@ impl Constraint {
             EqualRadius => {
                 add(0, 0, w);
                 add(0, 1, -w);
+            }
+            CircleDistance => {
+                let (d, a, b) = circle_distance_factors(self.b).unwrap();
+                let (dx, dy) = (p[2] - p[0], p[3] - p[1]);
+                let scale = d * w / dx.hypot(dy).max(1e-7);
+                add(0, 0, -dx * scale);
+                add(0, 1, -dy * scale);
+                add(0, 2, dx * scale);
+                add(0, 3, dy * scale);
+                add(0, 4, a * w);
+                add(0, 5, b * w);
             }
             Distance => {
                 let (dx, dy) = (p[2] - p[0], p[3] - p[1]);
@@ -815,8 +846,8 @@ impl Program {
                 EqualLength | Parallel | Perpendicular | Collinear | PointOnEllipse | Symmetry
                 | CircularPatternPoint => 8,
                 OffsetCircle if count == 2 => 2,
-                Midpoint | PointOnLine | TangentCircleCircle | PointToLineDistance
-                | OffsetLineEndpoint | OffsetCircle => 6,
+                CircleDistance | Midpoint | PointOnLine | TangentCircleCircle
+                | PointToLineDistance | OffsetLineEndpoint | OffsetCircle => 6,
                 PointOnCircle => 5,
                 Angle => 11,
                 TangentLineCircle | CircularArcEndpoints | OffsetSplinePoint => 7,
@@ -830,6 +861,9 @@ impl Program {
             }
             if count > (data.len() - offset - 7) / 2 {
                 return Err("Truncated native constraint references");
+            }
+            if kind == CircleDistance {
+                circle_distance_factors(header[5])?;
             }
             if (kind == Distance && ![0.0, 1.0, 2.0].contains(&header[5]))
                 || (kind == Collinear && header[4] != 0.0 && header[4] != 1.0)

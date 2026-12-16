@@ -51,6 +51,7 @@ type ConstraintSnapshotData =
 	| {
 			type: 'distance';
 			circleIds?: [string, string];
+			perimeterMode?: DistanceConstraint['perimeterMode'];
 			labelRadius?: number;
 			leaderOffset?: number;
 			leaderAngle?: number;

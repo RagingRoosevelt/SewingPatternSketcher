@@ -3,7 +3,8 @@ import { BaseTool } from '../base';
 import type { ToolContext, ToolMouseEvent, ToolRenderContext } from '../types';
 import type { HoverTarget, FindHoverTargetOptions } from '../hoverTarget';
 import { ORIGIN, Vec2 } from '../../../math/vector';
-import { DistanceConstraint } from '../../../solver/constraints/distance';
+import { circlePair, makeCircleDimension, type CirclePair } from '../../../model/circleDimensions';
+import type { CircleDistanceMode } from '../../../math/circleDistance';
 import { RadiusConstraint } from '../../../solver/constraints/radius';
 import { withDimensionCreation } from './dimensionCreation';
 
@@ -73,9 +74,36 @@ function computeLabelPosition(
 	return Math.abs(t - 0.5) < 0.04 ? 0.5 : t;
 }
 
+// Near the centerline, place the clearance between the closest edges.
+// Beyond either center, prefer the outside span. Elsewhere measure the centers.
+function circleModeAtCursor(pair: CirclePair, cursor: Vec2, zoom: number): CircleDistanceMode {
+	const { a, b, p, q, d, modes } = pair;
+	if (modes.length === 1) return modes[0];
+	const axis = q.clone().sub(p).divideScalar(d);
+	const delta = cursor.clone().sub(p);
+	const along = delta.dot(axis);
+	if (modes.includes('gap') && Math.abs(delta.cross(axis)) * zoom <= 16) {
+		const first = b.radius > d + a.radius ? -a.radius : a.radius;
+		const second = a.radius > d + b.radius ? d + b.radius : d - b.radius;
+		if (along >= Math.min(first, second) && along <= Math.max(first, second)) return 'gap';
+	}
+	if (modes.includes('span') && (along < 0 || along > d)) return 'span';
+	return 'center';
+}
+
+const modeLabels: Record<CircleDistanceMode, string> = {
+	center: 'Center distance',
+	gap: 'Minimum gap',
+	span: 'Outside span',
+	radial: 'Radial distance',
+};
+
+type PairDraft = { pair: CirclePair; mode: CircleDistanceMode; manual: boolean };
+
 export class DimensionTool extends BaseTool {
 	readonly id = 'dimension' as const;
-	private radialDraft: { constraint: RadiusConstraint | DistanceConstraint; returnToSelect: boolean } | null = null;
+	private radialDraft: { constraint: RadiusConstraint; returnToSelect: boolean } | null = null;
+	private pairDraft: PairDraft | null = null;
 	private dimensionEditor?: ToolContext['onEditDimension'];
 
 	state: DimensionState = { ...EMPTY_STATE };
@@ -279,21 +307,52 @@ export class DimensionTool extends BaseTool {
 
 	beginCircleDistancePlacement(firstId: string, secondId: string): void {
 		const { sketch } = this.ctx;
-		if (!sketch.canAddCircleDistanceConstraint(firstId, secondId)) return;
-		const a = (sketch.circles.get(firstId) ?? sketch.arcs.get(firstId))!;
-		const b = (sketch.circles.get(secondId) ?? sketch.arcs.get(secondId))!;
-		const draft = new DistanceConstraint(
-			'distance-preview',
-			a.centerId,
-			b.centerId,
-			Math.max(0.01, Number(Math.abs(a.radius - b.radius).toFixed(2)))
+		const pair = circlePair(sketch, firstId, secondId);
+		if (!pair) return;
+		this.radialDraft = null;
+		this.pairDraft = { pair, mode: pair.modes[0], manual: false };
+		sketch.selectEntity(firstId, pair.a.type, false);
+		sketch.selectEntity(secondId, pair.b.type, true);
+		this.ctx.showToast(
+			pair.modes.length > 1
+				? 'Move to place the dimension. Press Tab to switch measurements.'
+				: 'Click to place the distance label'
 		);
-		draft.circleIds = [firstId, secondId];
-		this.radialDraft = { constraint: draft, returnToSelect: false };
-		sketch.selectEntity(firstId, sketch.circles.has(firstId) ? 'circle' : 'arc', false);
-		sketch.selectEntity(secondId, sketch.circles.has(secondId) ? 'circle' : 'arc', true);
-		this.ctx.showToast('Click to place the distance label');
 		this.ctx.requestRender();
+	}
+
+	override onKeyDown(e: KeyboardEvent): boolean | void {
+		const draft = this.pairDraft;
+		if (e.key !== 'Tab' || !draft || draft.pair.modes.length < 2) return;
+		e.preventDefault();
+		const modes = draft.pair.modes;
+		draft.mode = modes[(modes.indexOf(draft.mode) + (e.shiftKey ? -1 : 1) + modes.length) % modes.length];
+		draft.manual = true;
+		this.ctx.showToast(modeLabels[draft.mode]);
+		this.ctx.requestRender();
+		return true;
+	}
+
+	private pairMode(draft: PairDraft, screen: Vec2) {
+		const { viewport } = this.ctx;
+		if (!draft.manual) draft.mode = circleModeAtCursor(draft.pair, viewport.screenToWorld(screen), viewport.zoom);
+		return draft.mode;
+	}
+
+	private secondCurve(firstId: string, screen: Vec2) {
+		const line = this.ctx.findLineNear?.(screen, undefined, true);
+		if (line && line.id !== 'axis_x' && line.id !== 'axis_y') return line;
+		// A circle edge on a coordinate axis should still be selectable.
+		const hit = [this.ctx.findCircleNear?.(screen), this.ctx.findArcNear?.(screen)].find(
+			entity => entity && this.ctx.sketch.canAddCircleDistanceConstraint(firstId, entity.id)
+		);
+		return hit ?? line;
+	}
+
+	private previewPair(ctx: ToolRenderContext, pair: CirclePair, mode: CircleDistanceMode) {
+		const preview = makeCircleDimension(pair, mode, 'distance-preview');
+		preview.moveLabelTo(ctx.cursorScreen, ctx.sketch, ctx.viewport);
+		preview.renderDimension(ctx.sketch, ctx.viewport, ctx.targetGroup);
 	}
 
 	beginRadiusPlacement(id: string, returnToSelect = false): void {
@@ -344,6 +403,7 @@ export class DimensionTool extends BaseTool {
 	}
 
 	override cancel(): void {
+		this.pairDraft = null;
 		this.radialDraft = null;
 		this.setState();
 		this.ctx.renderer.clearPreviews();
@@ -352,8 +412,9 @@ export class DimensionTool extends BaseTool {
 	}
 
 	override isHighlightEnabled(): boolean {
+		if (this.pairDraft) return false;
 		if (this.radialDraft) {
-			return this.radialDraft.constraint instanceof RadiusConstraint && !this.radialDraft.returnToSelect;
+			return !this.radialDraft.returnToSelect;
 		}
 		return (
 			this.state.step < 2 ||
@@ -362,11 +423,11 @@ export class DimensionTool extends BaseTool {
 	}
 
 	override canHighlight(target: HoverTarget): boolean {
+		if (this.pairDraft) return false;
 		if (this.radialDraft) {
 			const { constraint, returnToSelect } = this.radialDraft;
 			return (
 				!returnToSelect &&
-				constraint instanceof RadiusConstraint &&
 				((target.type === 'line' &&
 					this.ctx.sketch.canAddCircleToLineDistanceConstraint(constraint.circleId, target.id)) ||
 					((target.type === 'circle' || target.type === 'arc') &&
@@ -423,43 +484,41 @@ export class DimensionTool extends BaseTool {
 		if (this.state.step === 2 && this.state.point1Id && this.state.line1Id && !this.state.point2Id) {
 			return this.placePointLineDistance(e);
 		}
+		if (this.pairDraft) {
+			const draft = this.pairDraft;
+			const { a, b } = draft.pair;
+			const mode = this.pairMode(draft, screen);
+			this.pairDraft = null;
+			const { sketch, viewport } = this.ctx;
+			const c = sketch.addCircleDistanceConstraint(a.id, b.id, undefined, mode);
+			if (c) {
+				c.moveLabelTo(screen, sketch, viewport);
+				sketch.selectEntity(c.id, 'constraint', false);
+				this.finishDimensionPlacement(c, modeLabels[mode] + ' applied', e.client, true);
+			} else this.cancel();
+			return true;
+		}
 		if (this.radialDraft) {
 			const { sketch, viewport } = this.ctx;
 			const { constraint: draft, returnToSelect } = this.radialDraft;
-			if (draft instanceof RadiusConstraint && !returnToSelect) {
-				const line = this.ctx.findLineNear?.(screen, undefined, true);
-				if (line && this.beginCenterLinePlacement(draft.circleId, line.id, e)) return true;
-			}
-			if (draft instanceof RadiusConstraint && !returnToSelect) {
-				const hit = [this.ctx.findCircleNear?.(screen), this.ctx.findArcNear?.(screen)].find(
-					entity => entity && sketch.canAddCircleDistanceConstraint(draft.circleId, entity.id)
-				);
-				if (hit) {
+			if (!returnToSelect) {
+				const hit = this.secondCurve(draft.circleId, screen);
+				if (hit?.type === 'line') {
+					if (this.beginCenterLinePlacement(draft.circleId, hit.id, e)) return true;
+				} else if (hit) {
 					this.beginCircleDistancePlacement(draft.circleId, hit.id);
 					return true;
 				}
 			}
 			this.radialDraft = null;
 			draft.moveLabelTo(screen, sketch, viewport);
-			const constraint =
-				draft instanceof DistanceConstraint
-					? sketch.addCircleDistanceConstraint(...draft.circleIds!)
-					: sketch.addRadiusConstraint(draft.circleId, undefined, undefined, draft);
-			if (constraint instanceof DistanceConstraint && draft instanceof DistanceConstraint) {
-				constraint.leaderAngle = draft.leaderAngle;
-				constraint.labelPosition = draft.labelPosition;
-				constraint.leaderOffset = draft.leaderOffset;
-			}
+			const constraint = sketch.addRadiusConstraint(draft.circleId, undefined, undefined, draft);
 			this.ctx.renderer.clearPreviews();
 			if (returnToSelect) this.ctx.setTool('select');
 			if (constraint) {
 				sketch.selectEntity(constraint.id, 'constraint', false);
 				this.ctx.showToast(
-					constraint instanceof DistanceConstraint
-						? 'Radial distance constraint applied'
-						: constraint.displayMode === 'diameter'
-							? 'Diameter constraint applied'
-							: 'Radius constraint applied'
+					constraint.displayMode === 'diameter' ? 'Diameter constraint applied' : 'Radius constraint applied'
 				);
 				this.ctx.requestRender();
 				if (!constraint.isReference) (this.dimensionEditor ?? this.ctx.onEditDimension)?.(constraint, e.client);
@@ -749,11 +808,20 @@ export class DimensionTool extends BaseTool {
 
 	override renderPreview(ctx: ToolRenderContext): void {
 		const screen = ctx.cursorScreen;
+		if (this.pairDraft) {
+			this.previewPair(ctx, this.pairDraft.pair, this.pairMode(this.pairDraft, screen));
+			return;
+		}
 		if (this.radialDraft) {
 			const { constraint, returnToSelect } = this.radialDraft;
-			if (constraint instanceof RadiusConstraint && !returnToSelect) {
-				const line = this.ctx.findLineNear?.(screen, undefined, true);
-				if (line && this.renderCenterLinePreview(constraint.circleId, line.id, screen)) return;
+			if (!returnToSelect) {
+				const hit = this.secondCurve(constraint.circleId, screen);
+				if (hit?.type === 'line') {
+					if (this.renderCenterLinePreview(constraint.circleId, hit.id, screen)) return;
+				} else if (hit) {
+					const pair = circlePair(ctx.sketch, constraint.circleId, hit.id);
+					if (pair) return this.previewPair(ctx, pair, pair.modes[0]);
+				}
 			}
 			constraint.moveLabelTo(screen, ctx.sketch, ctx.viewport);
 			constraint.renderDimension(ctx.sketch, ctx.viewport, ctx.targetGroup);
