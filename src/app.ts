@@ -1,4 +1,4 @@
-import { Vec2 } from './math/vector';
+import { Vec2, type XY } from './math/vector';
 import './style.css';
 import { DEFAULT_ZOOM } from './constants';
 import { SketchDocument } from './model/sketch';
@@ -8,6 +8,7 @@ import { SVGRenderer } from './canvas/renderer';
 import { SVG_EXPORT_STYLE } from './canvas/styles';
 import { CanvasInteraction } from './canvas/interaction';
 import type { SnapReferences } from './canvas/snapping';
+import type { ProjectionHost } from './canvas/tools/types';
 import { Toolbar, showToast } from './ui/toolbar';
 import { Sidebar } from './ui/sidebar';
 import { DimensionModal } from './ui/modal';
@@ -49,6 +50,9 @@ export interface SketcherApp {
 	redraw(): void;
 	setGridVisible(visible: boolean): void;
 	setReferenceGeometry(references: SnapReferences): void;
+	/** Highlights host geometry under the pointer of the Project tool. An empty list hides it. */
+	setProjectionCandidate(points: readonly XY[]): void;
+	showToast(message: string): void;
 	getHoveredId(): string | null;
 }
 
@@ -60,6 +64,8 @@ export interface SketcherOptions {
 	onReady?: (editor: SketcherApp) => void;
 	/** Called when the grid button is pressed. */
 	onGridVisibilityChange?: (visible: boolean) => void;
+	/** Adds the Project tool, which picks geometry of the host document. */
+	projectionHost?: ProjectionHost;
 }
 
 function initApp(options: SketcherOptions): void {
@@ -241,6 +247,7 @@ function initApp(options: SketcherOptions): void {
 		regionSolverTime.textContent = `${elapsedMs.toFixed(2)} ms`;
 	};
 	const interaction = new CanvasInteraction(svg, sketch, viewport, renderer);
+	if (options.projectionHost) interaction.setProjectionHost(options.projectionHost);
 	const toolbar = new Toolbar(toolbarContainer, sketch, interaction);
 	const sidebar = new Sidebar(sidebarContainer, sketch, interaction);
 	const dimModal = new DimensionModal(sketch);
@@ -852,6 +859,11 @@ function initApp(options: SketcherOptions): void {
 			renderer.externalReferenceVertices = references.vertices;
 			interaction.snapReferences = references;
 		},
+		setProjectionCandidate: points => {
+			interaction.projectTool.setCandidate(points);
+			if (interaction.activeTool === 'project') interaction.updateToolPreview();
+		},
+		showToast,
 		getHoveredId: () => interaction.highlightManager.getHoveredId(),
 	});
 }

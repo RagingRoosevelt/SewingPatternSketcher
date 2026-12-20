@@ -24,7 +24,7 @@ export class DeleteTool extends BaseTool {
 	}
 
 	override getHoverTargetOptions(): FindHoverTargetOptions {
-		return { allowSplineHandles: false };
+		return { allowSplineHandles: false, allowExternalReferences: true };
 	}
 
 	override onMouseDown(e: ToolMouseEvent): void {

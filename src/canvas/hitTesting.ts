@@ -4,6 +4,7 @@ import type { GeoCurve } from '../math/intersection';
 import { getOffsetLines } from '../math/offsetTopology';
 import type { SketchDocument } from '../model/sketch';
 import type {
+	ISketchPrimitive,
 	SketchPoint,
 	SketchLine,
 	SketchCircle,
@@ -179,6 +180,21 @@ export function findSplineNear(
 		? [...sketch.splines.values(), ...sketch.splines.references.values()]
 		: sketch.splines.values();
 	return findClosest(sketch, viewport, primitives, screen, thresholdPx);
+}
+
+/** Finds fixed geometry projected by an external reference. The boundary of the support face is not included. */
+export function findExternalReferenceNear(
+	sketch: SketchDocument,
+	viewport: Viewport,
+	screen: Vec2
+): ISketchPrimitive | null {
+	if (!sketch.externalReferences.size) return null;
+	const projected = <T extends ISketchPrimitive>(items: Iterable<T>) =>
+		[...items].filter(item => sketch.getExternalReference(item.id));
+	return (
+		findClosest(sketch, viewport, projected(sketch.getFixedReferenceCurves()), screen, LINE_DISTANCE_PX) ??
+		findClosest(sketch, viewport, projected(sketch.points.references.values()), screen, POINT_DISTANCE_PX)
+	);
 }
 
 export function findTextNear(

@@ -12,6 +12,14 @@ import type {
 	TextSnapshot,
 } from './primitives';
 
+/** Geometry a host application projects into the sketch. Only the link is stored; the host supplies the curves. */
+export interface ExternalReference {
+	id: string;
+	/** Host-defined description of the source, opaque to the sketcher. */
+	source: unknown;
+	construction?: true;
+}
+
 export interface SketchSnapshot {
 	points: PointSnapshot[];
 	lines: LineSnapshot[];
@@ -22,6 +30,7 @@ export interface SketchSnapshot {
 	splines?: SplineSnapshot[];
 	texts?: TextSnapshot[];
 	images?: SketchImage[];
+	externalReferences?: ExternalReference[];
 	constraints: ConstraintSnapshot[];
 	parameters?: SketchParameter[];
 	idCounter: number;
@@ -40,6 +49,7 @@ type SnapshotCollection =
 	| 'splines'
 	| 'texts'
 	| 'images'
+	| 'externalReferences'
 	| 'constraints';
 type HistoryPatch = {
 	collections: Partial<Record<SnapshotCollection, DeltaMap>>;
@@ -59,6 +69,7 @@ const SNAPSHOT_COLLECTIONS: readonly SnapshotCollection[] = [
 	'splines',
 	'texts',
 	'images',
+	'externalReferences',
 	'constraints',
 ];
 

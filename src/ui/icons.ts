@@ -48,6 +48,7 @@ import extend from '../assets/icons/extend.svg?raw';
 import breakIcon from '../assets/icons/break.svg?raw';
 import image from '../assets/icons/image.svg?raw';
 import transform from '../assets/icons/transform.svg?raw';
+import project from '../assets/icons/project.svg?raw';
 import mirror from '../assets/icons/mirror.svg?raw';
 import circularPattern from '../assets/icons/circular-pattern.svg?raw';
 import rectangularPattern from '../assets/icons/rectangular-pattern.svg?raw';
@@ -178,6 +179,7 @@ export const ICONS = {
 	offsetTwoSides,
 	offsetSymmetric,
 	break: breakIcon,
+	project,
 	mirror,
 	transform,
 	image,

@@ -1,6 +1,7 @@
 import type { ToolContext } from './types';
 import { ORIGIN, Vec2 } from '../../math/vector';
 import { LINE_DISTANCE_PX, POINT_DISTANCE_PX } from '../distances';
+import { findExternalReferenceNear } from '../hitTesting';
 
 export interface HoverTarget {
 	type: 'point' | 'line' | 'circle' | 'arc' | 'ellipse' | 'elliptical_arc' | 'spline' | 'text' | 'constraint';
@@ -13,6 +14,8 @@ export interface FindHoverTargetOptions {
 	allowOrigin?: boolean;
 	maxProximityDist?: number;
 	pointRadius?: number;
+	/** Include geometry projected from the host, except the support face. */
+	allowExternalReferences?: boolean;
 }
 
 export function findHoverTarget(
@@ -110,6 +113,11 @@ export function findHoverTarget(
 			bestDist = d;
 			bestTarget = { type, id: item.id };
 		}
+	}
+
+	if (!bestTarget && options.allowExternalReferences) {
+		const projected = findExternalReferenceNear(ctx.sketch, ctx.viewport, screen);
+		if (projected) return { type: projected.type as HoverTarget['type'], id: projected.id };
 	}
 
 	if (allowAxes) {

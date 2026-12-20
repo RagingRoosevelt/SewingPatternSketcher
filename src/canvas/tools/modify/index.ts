@@ -2,6 +2,7 @@ export * from './trim';
 export * from './extend';
 export * from './break';
 export * from './delete';
+export * from './project';
 export * from './fillet';
 export * from './chamfer';
 export * from './offset';

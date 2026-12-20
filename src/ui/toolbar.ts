@@ -39,6 +39,12 @@ const TOOLBAR_SECTIONS: ReadonlyArray<{
 			{ key: 'spline', icon: ICONS.spline_fit, title: 'Fit Point Spline', tooltip: 'Fit Spline' },
 			{ key: 'ellipse', icon: ICONS.ellipse, title: 'Ellipse (E)' },
 			{ key: 'text', icon: ICONS.text, title: 'Text' },
+			{
+				key: 'project',
+				icon: ICONS.project,
+				title: 'Project edges and points of the model (U)',
+				tooltip: 'Project (U)',
+			},
 		],
 	},
 	{
@@ -188,6 +194,7 @@ export class Toolbar {
 			${section.title ? `<div class="toolbar-title">${section.title}</div>` : ''}
 			<div class="toolbar-grid">
 				${section.items
+					.filter(item => item.key !== 'project' || this.interaction.projectTool.host)
 					.map(
 						item => `
 				<button class="tool-btn${item.active ? ' active' : ''}" ${section.attr}="${item.key}"${item.id ? ` id="${item.id}"` : ''} title="${item.title}">

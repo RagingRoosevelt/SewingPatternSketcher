@@ -79,6 +79,7 @@ export type ToolType =
 	| 'offset'
 	| 'transform'
 	| 'image'
+	| 'project'
 	| DrawingPrimitiveToolType
 	| ConstraintToolType;
 
@@ -101,6 +102,13 @@ export interface SnapResult {
 	reference?: true;
 	worldPos: Vec2;
 	screenPos: Vec2;
+}
+
+/** A host application that can project its own geometry into the sketch. Positions are client coordinates. */
+export interface ProjectionHost {
+	/** Called with null once the pointer stops pointing at the canvas. */
+	hover(client: Vec2 | null): void;
+	pick(client: Vec2, construction: boolean): void;
 }
 
 /**
@@ -220,6 +228,9 @@ export interface ITool {
 
 	/** Whether this tool keeps its gizmo/preview visible and continues active drags when the cursor leaves the canvas SVG */
 	readonly keepPreviewOutsideCanvas?: boolean;
+
+	/** Called when the pointer leaves the canvas while this tool is active */
+	onMouseLeave?(): void;
 
 	/** Whether undoing a sketch change while this tool is active should switch back to the Select tool */
 	shouldExitOnUndo?(sketch: SketchDocument): boolean;

@@ -169,7 +169,7 @@ import type { GeoCurve } from '../math/intersection';
 import type { Vec2, XY } from '../math/vector';
 import type { AABB } from '../math/aabb';
 import { serializePrimitive } from './primitives/serialization';
-import { HistoryManager, type SketchSnapshot } from './history';
+import { HistoryManager, type ExternalReference, type SketchSnapshot } from './history';
 import { serializeConstraint, deserializeConstraint } from '../solver/constraints/serialization';
 import { evaluateParameterGraph, type SketchParameter, type ParameterGraphResult } from '../math/expression';
 import {
@@ -247,6 +247,9 @@ export class SketchDocument {
 	splines = new ReferenceMap<SketchSpline>();
 	texts = new Map<string, SketchText>();
 	images = new Map<string, SketchImage>();
+	readonly externalReferences = new Map<string, ExternalReference>();
+	/** The host supplies geometry for the current external references here, before the sketch is solved again. */
+	onExternalReferencesChange?: () => void;
 	constraints = new Map<string, IConstraint>();
 	parameters = new Map<string, SketchParameter>();
 
@@ -347,6 +350,7 @@ export class SketchDocument {
 			this.primitiveCollections.some(col => col.map.has(id)) ||
 			this.texts.has(id) ||
 			this.images.has(id) ||
+			this.externalReferences.has(id) ||
 			this.constraints.has(id);
 
 		let next = (this.counters.get(prefix) ?? 0) + 1;
@@ -479,6 +483,9 @@ export class SketchDocument {
 			splines: [...this.splines.values()].map(spline => serializePrimitive(spline)),
 			texts: [...this.texts.values()].map(text => text.serialize()),
 			images: [...this.images.values()].map(image => ({ ...image })),
+			...(this.externalReferences.size && {
+				externalReferences: [...this.externalReferences.values()].map(reference => ({ ...reference })),
+			}),
 			constraints: Array.from(this.constraints.values()).map(c => serializeConstraint(c)),
 			parameters: Array.from(this.parameters.values()).map(p => ({ ...p })),
 			idCounter: this.idCounter,
@@ -500,6 +507,11 @@ export class SketchDocument {
 			this.images.set(image.id, { ...image });
 		}
 
+		this.externalReferences.clear();
+		for (const reference of snapshot.externalReferences ?? []) {
+			this.externalReferences.set(reference.id, { ...reference });
+		}
+
 		this.constraints.clear();
 		for (const sc of snapshot.constraints) {
 			const c = deserializeConstraint(sc);
@@ -513,6 +525,7 @@ export class SketchDocument {
 			...this.primitiveCollections.map(col => col.map),
 			this.texts,
 			this.images,
+			this.externalReferences,
 			this.constraints,
 		];
 		for (const map of idMaps) {
@@ -546,6 +559,7 @@ export class SketchDocument {
 			}
 		}
 
+		this.onExternalReferencesChange?.();
 		this.recomputeParametersAndConstraints(false);
 		this.rebuildParamManager();
 		this.solve();
@@ -579,6 +593,34 @@ export class SketchDocument {
 
 	isFixedReference(id: string): boolean {
 		return isFixedReferenceId(id) && !!this.getPrimitive(id) && !this.hasOwnPrimitive(id);
+	}
+
+	/** The external reference that the fixed entity was projected from. */
+	getExternalReference(entityId: string): ExternalReference | undefined {
+		if (!isFixedReferenceId(entityId)) return undefined;
+		return this.externalReferences.get(entityId.slice(FIXED_REFERENCE_PREFIX.length).split(':', 1)[0]);
+	}
+
+	addExternalReference(source: unknown, construction = false): ExternalReference {
+		this.pushHistory(false);
+		const reference: ExternalReference = { id: this.nextId('Ref'), source, ...(construction && { construction }) };
+		this.externalReferences.set(reference.id, reference);
+		this.onExternalReferencesChange?.();
+		this.notify();
+		return reference;
+	}
+
+	/** Removes the projected geometry together with the constraints attached to it. */
+	removeExternalReference(id: string): void {
+		if (!this.externalReferences.has(id)) return;
+		this.beginTransaction();
+		const attached = [...this.constraints.values()].filter(constraint =>
+			constraint.entityIds.some(entityId => this.getExternalReference(entityId)?.id === id)
+		);
+		for (const constraint of attached) this.removeConstraint(constraint.id);
+		this.externalReferences.delete(id);
+		this.onExternalReferencesChange?.();
+		this.commitTransaction(false);
 	}
 
 	hasMissingFixedReference(constraint: IConstraint): boolean {
@@ -1340,6 +1382,11 @@ export class SketchDocument {
 
 	// --- Deletion with cascade ---
 	removeEntity(id: string, keepPointIds?: ReadonlySet<string>): void {
+		const reference = this.getExternalReference(id);
+		if (reference) {
+			this.removeExternalReference(reference.id);
+			return;
+		}
 		if (this.texts.has(id)) {
 			this.texts.delete(id);
 			this.selection.textIds.delete(id);
@@ -1702,10 +1749,12 @@ export class SketchDocument {
 		for (const col of this.primitiveCollections) col.map.clear();
 		this.texts.clear();
 		this.images.clear();
+		this.externalReferences.clear();
 		this.constraints.clear();
 		this.parameters.clear();
 		clearSelectionSets(this);
 		this.counters.clear();
+		this.onExternalReferencesChange?.();
 		this.rebuildParamManager();
 		this.solve();
 	}

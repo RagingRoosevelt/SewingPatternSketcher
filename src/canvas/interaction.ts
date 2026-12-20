@@ -48,9 +48,11 @@ import {
 	isDrawingPrimitiveTool,
 	createToolMap,
 	ImageTool,
+	ProjectTool,
 	ConstraintTool,
 	SelectTool,
 	type SelectInteractionHost,
+	type ProjectionHost,
 } from './tools';
 export * from './tools';
 
@@ -72,6 +74,7 @@ const TOOL_KEY_SHORTCUTS: Readonly<Record<string, ToolType>> = {
 	KeyD: 'dimension',
 	KeyI: 'coincident',
 	KeyF: 'fixed',
+	KeyU: 'project',
 };
 
 function isEditableElement(el: HTMLElement | null | undefined): boolean {
@@ -385,6 +388,15 @@ export class CanvasInteraction implements SelectInteractionHost {
 		return this.activeToolInstance instanceof ImageTool ? this.activeToolInstance.imageId : null;
 	}
 
+	get projectTool(): ProjectTool {
+		return this.tools.get('project') as ProjectTool;
+	}
+
+	/** Without a host there is nothing to project, so the tool stays unavailable. */
+	setProjectionHost(host: ProjectionHost): void {
+		this.projectTool.host = host;
+	}
+
 	selectImage(id: string): void {
 		const tool = this.tools.get('image');
 		if (!(tool instanceof ImageTool) || !this.sketch.images.has(id)) return;
@@ -395,6 +407,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 
 	setTool(tool: ToolType): void {
 		if (this.isSettingTool) return;
+		if (tool === 'project' && !this.projectTool.host) return;
 		if (tool === 'distance') {
 			const { circleIds, arcIds, pointIds, lineIds } = this.sketch.selection;
 			const radialIds = [...circleIds, ...arcIds];
@@ -634,6 +647,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 		this.svg.addEventListener('dblclick', this.handleDoubleClick.bind(this));
 		this.svg.addEventListener('mouseleave', () => {
 			this.highlightManager.clearCanvasHover();
+			this.activeToolInstance?.onMouseLeave?.();
 		});
 
 		// Prevent default context menu for smooth right-click panning
