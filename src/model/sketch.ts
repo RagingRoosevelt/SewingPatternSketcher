@@ -1,6 +1,7 @@
 import type { CircleDistanceMode } from '../math/circleDistance';
 import { readPrintSettings, type PrintSettings } from './print/layout';
 import { defaultPieces, type PieceRecord } from './pieces';
+import { defaultPrintLayouts, type PrintLayouts } from './print/printLayouts';
 import { entitySizes, isHiddenBySize, readSizeSettings, type SizeSettings, type SizedEntity } from './sizes';
 
 function stripSize(entity: SizedEntity, sizeId: string): void {
@@ -309,6 +310,9 @@ export class SketchDocument {
 	/** Pattern pieces (PCE-1); the active one's geometry is this sketch. Outside undo history. */
 	pieces: PieceRecord[] = defaultPieces().pieces;
 	activePieceId = defaultPieces().activeId;
+
+	/** Page sizes and a print layout per page size (PRJ-4, PRJ-5), outside undo history. */
+	printLayouts: PrintLayouts = defaultPrintLayouts();
 
 	/** Print/PDF settings saved with the file, outside undo history (PRT-10). */
 	printSettings: PrintSettings = readPrintSettings(undefined);

@@ -1,14 +1,26 @@
+import { DEFAULT_PRINT_SETTINGS, assemblyHelp, readPrintSettings, type PrintSettings } from '../model/print/layout';
+import { buildPrintPdf, planPrint } from '../model/print/pdf';
 import {
-	DEFAULT_PRINT_SETTINGS,
-	PAPERS,
-	POINTS_PER_MM,
-	assemblyHelp,
-	readPrintSettings,
-	type PrintSettings,
-} from '../model/print/layout';
-import { buildPrintPdf, planPrint, type PrintArtwork } from '../model/print/pdf';
+	activeLayout,
+	composeLayoutArtwork,
+	layoutPrintSettings,
+	pageLabel,
+	pageSize,
+	type PrintLayouts,
+} from '../model/print/printLayouts';
+import type { LayoutPiece } from './printLayoutsDialog';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+/** What the print dialog prints from; layouts are edited in the layout editor (PRJ-5). */
+export interface PrintSource {
+	getPieces(): LayoutPiece[];
+	getLayouts(): PrintLayouts;
+	setLayouts(layouts: PrintLayouts): void;
+	getSettings(): PrintSettings;
+	setSettings(settings: PrintSettings): void;
+	/** Opens the layout editor on a page size; the dialog reopens its view when it closes. */
+	arrange(pageId: string, done: () => void): void;
+}
+
 const MM_PER = { in: 25.4, mm: 1 } as const;
 
 export function printDialogMarkup(): string {
@@ -28,10 +40,8 @@ export function printDialogMarkup(): string {
 							${radio('mode', 'full', 'Full size (one page)')}
 						</fieldset>
 						<div data-poster>
-							<label class="svg-export-row">Paper
-								<select name="paper">${Object.entries(PAPERS)
-									.map(([id, { label }]) => `<option value="${id}">${label}</option>`)
-									.join('')}</select>
+							<label class="svg-export-row">Page size
+								<select name="page"></select>
 							</label>
 							<label class="svg-export-row">Orientation
 								<select name="orientation">
@@ -65,15 +75,15 @@ export function printDialogMarkup(): string {
 							${check('joinLabels', 'Join labels')}
 						</fieldset>
 						${check('scaleBar', 'Scale bar on each page')}
+						<fieldset id="print-pieces">
+							<legend>Pieces</legend>
+							<div id="print-piece-list"></div>
+						</fieldset>
 					</div>
 					<div class="print-pages">
-						<div data-poster>
-							<svg class="print-map" id="print-map" tabindex="0" role="img" aria-label="Page map: drag the sketch or use the arrow keys to move it"></svg>
+						<div class="print-place">
 							<p class="print-caption" id="print-caption" aria-live="polite"></p>
-							<div class="print-place">
-								<button type="button" class="btn-header" id="btn-print-center">Center</button>
-								<button type="button" class="btn-header" id="btn-print-corner">Corner</button>
-							</div>
+							<button type="button" class="btn-header" id="btn-print-arrange" data-poster>Arrange pieces…</button>
 						</div>
 						<iframe class="print-preview" id="print-preview" title="PDF preview"></iframe>
 						<p class="print-help" id="print-help"></p>
@@ -87,30 +97,38 @@ export function printDialogMarkup(): string {
 		</dialog>`;
 }
 
-/**
- * Wires the print dialog. getArtwork gives the sketch's print artwork; settings changes go back
- * through onChange so they are saved with the sketch.
- */
+/** Wires the print dialog: it prints the chosen pieces as the chosen page size's layout places them (PCE-7). */
 export function bindPrintDialog(
 	dialog: HTMLDialogElement,
-	getArtwork: () => PrintArtwork,
-	getSettings: () => PrintSettings,
-	onChange: (settings: PrintSettings) => void,
+	source: PrintSource,
 	download: (pdf: Uint8Array) => void,
 	showError: (message: string) => void
 ): { open: () => void } {
 	const form = dialog.querySelector('form')!;
-	const map = dialog.querySelector<SVGSVGElement>('#print-map')!;
 	const caption = dialog.querySelector<HTMLElement>('#print-caption')!;
 	const preview = dialog.querySelector<HTMLIFrameElement>('#print-preview')!;
 	const help = dialog.querySelector<HTMLElement>('#print-help')!;
+	const pieceList = dialog.querySelector<HTMLElement>('#print-piece-list')!;
 	const downloadButton = dialog.querySelector<HTMLButtonElement>('#btn-print-download')!;
+	const pageSelect = form.elements.namedItem('page') as HTMLSelectElement;
 	const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
-	let artwork: PrintArtwork | null = null;
-	let settings = readPrintSettings(DEFAULT_PRINT_SETTINGS);
+	let pieces: LayoutPiece[] = [];
+	let chosen = new Set<string>();
+	let layouts: PrintLayouts = source.getLayouts();
+	let base = readPrintSettings(DEFAULT_PRINT_SETTINGS);
 	let previewUrl: string | null = null;
 	let buildToken = 0;
 	let buildTimer = 0;
+
+	// The PDF's settings: the dialog's output mode and marks with the page size's layout.
+	const settings = (): PrintSettings => ({ ...layoutPrintSettings(activeLayout(layouts), base), mode: base.mode });
+	const artwork = () =>
+		composeLayoutArtwork(
+			activeLayout(layouts),
+			pieces.filter(p => chosen.has(p.id))
+		);
+	const size = () => pageSize(layouts, activeLayout(layouts).pageId);
+	const plan = () => (chosen.size ? planPrint(artwork(), settings(), size()) : null);
 
 	const read = (): PrintSettings => {
 		const data = new FormData(form);
@@ -118,7 +136,6 @@ export function bindPrintDialog(
 		const length = (name: string) => Number(data.get(name)) * MM_PER[unit];
 		return readPrintSettings({
 			mode: data.get('mode'),
-			paper: data.get('paper'),
 			orientation: data.get('orientation'),
 			unit,
 			margin: length('margin'),
@@ -129,18 +146,21 @@ export function bindPrintDialog(
 			marks: data.getAll('marks'),
 			joinLabels: data.has('joinLabels'),
 			scaleBar: data.has('scaleBar'),
-			placement: settings.placement,
 		});
 	};
 
-	const fill = (s: PrintSettings) => {
+	const fill = () => {
+		const s = settings();
+		pageSelect.innerHTML = layouts.layouts
+			.map(l => `<option value="${l.pageId}">${pageLabel(layouts, l.pageId).replace(/</g, '&lt;')}</option>`)
+			.join('');
+		pageSelect.value = activeLayout(layouts).pageId;
 		const set = (name: string, value: string) =>
 			form.querySelectorAll<HTMLInputElement>(`[name="${name}"]`).forEach(el => {
 				if (el.type === 'radio' || el.type === 'checkbox') el.checked = el.value === value;
 				else el.value = value;
 			});
 		set('mode', s.mode);
-		set('paper', s.paper);
 		set('orientation', s.orientation);
 		set('unit', s.unit);
 		set('join', s.join);
@@ -151,55 +171,51 @@ export function bindPrintDialog(
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
 		});
-	};
-
-	const el = (name: string, attrs: Record<string, string | number>, parent: Element) => {
-		const node = document.createElementNS(SVG_NS, name);
-		for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
-		parent.append(node);
-		return node;
+		pieceList.replaceChildren(
+			...pieces.map(p => {
+				const label = document.createElement('label');
+				const box = document.createElement('input');
+				box.type = 'checkbox';
+				box.dataset.piece = p.id;
+				box.checked = chosen.has(p.id);
+				label.append(box, ` ${p.name}`);
+				return label;
+			})
+		);
+		dialog.querySelector<HTMLElement>('#print-pieces')!.hidden = pieces.length < 2;
 	};
 
 	const render = () => {
+		const s = settings();
 		form.querySelectorAll<HTMLElement>('[data-poster]').forEach(node => {
-			node.hidden = settings.mode !== 'poster';
+			node.hidden = s.mode !== 'poster';
 		});
 		form.querySelectorAll<HTMLElement>('[data-overlap]').forEach(node => {
-			node.hidden = settings.join !== 'overlap';
+			node.hidden = s.join !== 'overlap';
 		});
-		help.textContent = assemblyHelp(settings);
-		const plan = artwork && planPrint(artwork, settings);
-		map.replaceChildren();
-		downloadButton.disabled = !plan;
-		if (!plan) {
-			caption.textContent = 'The margins leave no room on the page.';
+		help.textContent = assemblyHelp(s);
+		const p = plan();
+		downloadButton.disabled = !p;
+		if (!p) {
+			caption.textContent = chosen.size ? 'The margins leave no room on the page.' : 'Choose a piece to print.';
 			return;
 		}
-		const L = plan.layout;
-		const width = (L.cols - 1) * L.step[0] + L.cw;
-		const height = (L.rows - 1) * L.step[1] + L.ch;
-		map.setAttribute('viewBox', `-4 -4 ${width + 8} ${height + 8}`);
-		for (let r = 0; r < L.rows; r++) {
-			for (let c = 0; c < L.cols; c++) {
-				const [x, y] = [c * L.step[0], r * L.step[1]];
-				el('rect', { x, y, width: L.cw, height: L.ch, class: 'print-map-page' }, map);
-				const label = el('text', { x: x + L.cw / 2, y: y + L.ch / 2, class: 'print-map-number' }, map);
-				label.textContent = String(r * L.cols + c + 1);
-			}
-		}
-		el('rect', { x: L.off[0], y: L.off[1], width: plan.width, height: plan.height, class: 'print-map-sketch' }, map);
-		const across = L.cols * L.rows === 1 ? '1 page' : `${L.cols * L.rows} pages (${L.cols} across × ${L.rows} down)`;
-		const portrait = L.page[0] <= L.page[1] ? 'portrait' : 'landscape';
-		caption.textContent = `${across}, ${portrait} ${PAPERS[settings.paper].label}, ${settings.join === 'overlap' ? 'overlapped' : 'trimmed and butted'}`;
+		const L = p.layout;
+		const count = L.cols * L.rows;
+		const across = count === 1 ? '1 page' : `${count} pages (${L.cols} across × ${L.rows} down)`;
+		caption.textContent =
+			s.mode === 'full'
+				? '1 page, full size'
+				: `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, activeLayout(layouts).pageId)}, ${s.join === 'overlap' ? 'overlapped' : 'trimmed and butted'}`;
 	};
 
 	const rebuildPreview = () => {
 		clearTimeout(buildTimer);
 		const token = ++buildToken;
 		buildTimer = window.setTimeout(async () => {
-			if (!artwork || !planPrint(artwork, settings)) return;
+			if (!plan()) return;
 			try {
-				const pdf = await buildPrintPdf(artwork, settings);
+				const pdf = await buildPrintPdf(artwork(), settings(), size());
 				if (token !== buildToken) return;
 				if (previewUrl) URL.revokeObjectURL(previewUrl);
 				previewUrl = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
@@ -210,80 +226,62 @@ export function bindPrintDialog(
 		}, 250);
 	};
 
-	const update = (next: PrintSettings) => {
-		settings = next;
-		onChange(settings);
+	const refresh = () => {
+		fill();
 		render();
 		rebuildPreview();
 	};
 
-	// The sketch's corner as layoutPages placed it, in mm, after any clamping.
-	const currentPlacement = () => {
-		const plan = artwork && planPrint(artwork, settings);
-		return plan ? { x: plan.layout.off[0] / POINTS_PER_MM, y: plan.layout.off[1] / POINTS_PER_MM } : { x: 0, y: 0 };
-	};
-	const moveBy = (dx: number, dy: number) => {
-		const p = currentPlacement();
-		update({ ...settings, placement: { x: p.x + dx, y: p.y + dy } });
-	};
-
-	form.addEventListener('change', () => {
+	form.addEventListener('change', e => {
+		const target = e.target as HTMLInputElement | HTMLSelectElement;
+		if (target.dataset.piece && target instanceof HTMLInputElement) {
+			if (target.checked) chosen.add(target.dataset.piece);
+			else chosen.delete(target.dataset.piece);
+			render();
+			rebuildPreview();
+			return;
+		}
+		if (target === pageSelect) {
+			layouts = { ...layouts, activePage: pageSelect.value };
+			source.setLayouts(layouts);
+			refresh();
+			return;
+		}
 		if (!form.checkValidity()) return;
-		const unitChanged = (form.elements.namedItem('unit') as HTMLSelectElement).value !== settings.unit;
+		const current = settings();
 		const next = read();
 		// Changing the unit converts the shown margin and overlap, it does not reinterpret them.
-		if (unitChanged) {
-			next.margin = settings.margin;
-			next.overlap = settings.overlap;
-			fill(next);
+		if (next.unit !== current.unit) {
+			next.margin = current.margin;
+			next.overlap = current.overlap;
 		}
-		update(next);
+		base = { ...base, mode: next.mode };
+		source.setSettings(base);
+		const { orientation, unit, margin, join, overlap, shadeOverlap, cutLines, marks, joinLabels, scaleBar } = next;
+		layouts = structuredClone(layouts);
+		activeLayout(layouts).settings = {
+			orientation,
+			unit,
+			margin,
+			join,
+			overlap,
+			shadeOverlap,
+			cutLines,
+			marks,
+			joinLabels,
+			scaleBar,
+		};
+		source.setLayouts(layouts);
+		refresh();
 	});
 
-	let drag: { x: number; y: number; start: { x: number; y: number } } | null = null;
-	const toMapPoints = (e: PointerEvent) => {
-		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
-		return { x: point.x, y: point.y };
-	};
-	map.addEventListener('pointerdown', e => {
-		if (!(e.target instanceof SVGElement) || !e.target.classList.contains('print-map-sketch')) return;
-		drag = { ...toMapPoints(e), start: currentPlacement() };
-		map.setPointerCapture(e.pointerId);
+	dialog.querySelector('#btn-print-arrange')!.addEventListener('click', () => {
+		source.arrange(activeLayout(layouts).pageId, () => {
+			layouts = source.getLayouts();
+			pieces = source.getPieces();
+			refresh();
+		});
 	});
-	map.addEventListener('pointermove', e => {
-		if (!drag) return;
-		const p = toMapPoints(e);
-		settings = {
-			...settings,
-			placement: {
-				x: drag.start.x + (p.x - drag.x) / POINTS_PER_MM,
-				y: drag.start.y + (p.y - drag.y) / POINTS_PER_MM,
-			},
-		};
-		render();
-	});
-	map.addEventListener('pointerup', () => {
-		if (!drag) return;
-		drag = null;
-		update({ ...settings, placement: currentPlacement() });
-	});
-	map.addEventListener('keydown', e => {
-		const step = (e.shiftKey ? 10 : 1) * (settings.unit === 'in' ? 25.4 / 16 : 1);
-		const moves: Record<string, [number, number]> = {
-			ArrowLeft: [-step, 0],
-			ArrowRight: [step, 0],
-			ArrowUp: [0, -step],
-			ArrowDown: [0, step],
-		};
-		const move = moves[e.key];
-		if (!move) return;
-		e.preventDefault();
-		moveBy(...move);
-	});
-	dialog.querySelector('#btn-print-center')!.addEventListener('click', () => update({ ...settings, placement: null }));
-	dialog
-		.querySelector('#btn-print-corner')!
-		.addEventListener('click', () => update({ ...settings, placement: { x: 0, y: 0 } }));
 	dialog.querySelector('#btn-cancel-print')!.addEventListener('click', () => dialog.close());
 	dialog.addEventListener('keydown', e => e.stopPropagation());
 	dialog.addEventListener('close', () => {
@@ -294,9 +292,9 @@ export function bindPrintDialog(
 	});
 	form.addEventListener('submit', async e => {
 		e.preventDefault();
-		if (!artwork) return;
+		if (!plan()) return;
 		try {
-			download(await buildPrintPdf(artwork, settings));
+			download(await buildPrintPdf(artwork(), settings(), size()));
 		} catch (error) {
 			showError(error instanceof Error ? error.message : 'Could not build the PDF');
 		}
@@ -304,11 +302,11 @@ export function bindPrintDialog(
 
 	return {
 		open: () => {
-			artwork = getArtwork();
-			settings = readPrintSettings(getSettings());
-			fill(settings);
-			render();
-			rebuildPreview();
+			pieces = source.getPieces();
+			chosen = new Set(pieces.map(p => p.id));
+			layouts = source.getLayouts();
+			base = readPrintSettings(source.getSettings());
+			refresh();
 			dialog.showModal();
 		},
 	};

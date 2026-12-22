@@ -1,0 +1,421 @@
+import { PAPERS, POINTS_PER_MM, readPrintSettings, type PrintSettings } from '../model/print/layout';
+import { planPrint, type PrintArtwork } from '../model/print/pdf';
+import {
+	completePlacements,
+	composeLayoutArtwork,
+	layoutMatrix,
+	layoutPrintSettings,
+	newCustomPageId,
+	newLayout,
+	pageLabel,
+	pageSize,
+	placedBox,
+	STANDARD_PAGE_IDS,
+	type LayoutPlacement,
+	type PrintLayouts,
+} from '../model/print/printLayouts';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MM_PER = { in: 25.4, mm: 1 } as const;
+
+export interface LayoutPiece {
+	id: string;
+	name: string;
+	/** The piece's print artwork in its own frame. */
+	artwork: PrintArtwork;
+}
+
+export function printLayoutsDialogMarkup(): string {
+	return `
+		<dialog class="layout-editor" id="print-layouts-dialog" aria-labelledby="print-layouts-title">
+			<form method="dialog" class="layout-editor-form">
+				<header class="layout-editor-header">
+					<h2 id="print-layouts-title">Print layouts</h2>
+					<div class="layout-tabs" id="layout-tabs" role="tablist" aria-label="Page sizes"></div>
+					<label class="layout-add">Add page size
+						<select id="layout-add-page"></select>
+					</label>
+					<button type="button" class="btn-header" id="btn-close-layouts">Close</button>
+				</header>
+				<div class="layout-editor-body">
+					<aside class="layout-editor-side">
+						<fieldset class="layout-custom" id="layout-custom" hidden>
+							<legend>Custom page size</legend>
+							<label class="svg-export-row">Name <input type="text" name="customLabel" /></label>
+							<label class="svg-export-row">Width <input type="number" name="customWidth" min="1" step="any" /></label>
+							<label class="svg-export-row">Height <input type="number" name="customHeight" min="1" step="any" /></label>
+						</fieldset>
+						<label class="svg-export-row">Orientation
+							<select name="orientation">
+								<option value="auto">Fewest pages</option>
+								<option value="portrait">Portrait</option>
+								<option value="landscape">Landscape</option>
+							</select>
+						</label>
+						<label class="svg-export-row">Units
+							<select name="unit"><option value="in">in</option><option value="mm">mm</option></select>
+						</label>
+						<label class="svg-export-row">Margin <input type="number" name="margin" min="0" step="any" /></label>
+						<fieldset>
+							<legend>Joins</legend>
+							<label><input type="radio" name="join" value="overlap" /> Overlap</label>
+							<label><input type="radio" name="join" value="trim" /> Trim and butt</label>
+							<label class="svg-export-row" data-overlap>Overlap <input type="number" name="overlap" min="0" step="any" /></label>
+						</fieldset>
+						<fieldset>
+							<legend>Selected piece</legend>
+							<p class="layout-selected" id="layout-selected">Click a piece on the map.</p>
+							<div class="print-place">
+								<button type="button" class="btn-header" data-rotate="-90" aria-label="Rotate 90° counterclockwise">⟲ 90°</button>
+								<button type="button" class="btn-header" data-rotate="90" aria-label="Rotate 90° clockwise">⟳ 90°</button>
+							</div>
+						</fieldset>
+						<button type="button" class="btn-header" id="btn-layout-row">Line up all pieces</button>
+						<button type="button" class="btn-header" id="btn-layout-remove">Remove this page size</button>
+						<p class="print-help">Drag pieces, or select one and use the arrow keys (Shift for bigger steps) and R to rotate.</p>
+					</aside>
+					<div class="layout-editor-main">
+						<svg class="layout-map" id="layout-map" tabindex="0" role="application" aria-label="Page map: drag pieces or use the arrow keys to move the selected piece"></svg>
+						<p class="print-caption" id="layout-caption" aria-live="polite"></p>
+					</div>
+				</div>
+			</form>
+		</dialog>`;
+}
+
+/** Wires the layout editor (PRJ-4, PRJ-5). Layout changes go back through onChange. */
+export function bindPrintLayoutsDialog(
+	dialog: HTMLDialogElement,
+	getPieces: () => LayoutPiece[],
+	getLayouts: () => PrintLayouts,
+	getSettings: () => PrintSettings,
+	onChange: (layouts: PrintLayouts) => void
+): { open: (pageId?: string) => void } {
+	const form = dialog.querySelector('form')!;
+	const map = dialog.querySelector<SVGSVGElement>('#layout-map')!;
+	const tabs = dialog.querySelector<HTMLElement>('#layout-tabs')!;
+	const addPage = dialog.querySelector<HTMLSelectElement>('#layout-add-page')!;
+	const caption = dialog.querySelector<HTMLElement>('#layout-caption')!;
+	const selectedText = dialog.querySelector<HTMLElement>('#layout-selected')!;
+	const custom = dialog.querySelector<HTMLFieldSetElement>('#layout-custom')!;
+	const removeButton = dialog.querySelector<HTMLButtonElement>('#btn-layout-remove')!;
+	const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+	let pieces: LayoutPiece[] = [];
+	let layouts: PrintLayouts = getLayouts();
+	let selected: string | null = null;
+
+	const layout = () => layouts.layouts.find(l => l.pageId === layouts.activePage) ?? layouts.layouts[0];
+	const save = () => {
+		layouts = structuredClone(layouts);
+		onChange(layouts);
+	};
+	const placements = () =>
+		completePlacements(
+			layout(),
+			pieces.map(p => ({ id: p.id, viewBox: p.artwork.viewBox }))
+		);
+	const toLength = (mm: number, unit: 'in' | 'mm') =>
+		String(Number((mm / MM_PER[unit]).toFixed(unit === 'in' ? 3 : 1)));
+
+	const fill = () => {
+		const l = layout();
+		const s = l.settings;
+		(form.elements.namedItem('orientation') as HTMLSelectElement).value = s.orientation;
+		(form.elements.namedItem('unit') as HTMLSelectElement).value = s.unit;
+		field('margin').value = toLength(s.margin, s.unit);
+		field('overlap').value = toLength(s.overlap, s.unit);
+		form.querySelectorAll<HTMLInputElement>('[name="join"]').forEach(el => {
+			el.checked = el.value === s.join;
+		});
+		const c = layouts.customPageSizes.find(p => p.id === l.pageId);
+		custom.hidden = !c;
+		if (c) {
+			field('customLabel').value = c.label;
+			field('customWidth').value = toLength(c.width, s.unit);
+			field('customHeight').value = toLength(c.height, s.unit);
+		}
+		removeButton.disabled = layouts.layouts.length === 1;
+		tabs.replaceChildren(
+			...layouts.layouts.map(x => {
+				const tab = document.createElement('button');
+				tab.type = 'button';
+				tab.className = 'layout-tab';
+				tab.setAttribute('role', 'tab');
+				tab.setAttribute('aria-selected', String(x.pageId === l.pageId));
+				tab.dataset.page = x.pageId;
+				tab.textContent = pageLabel(layouts, x.pageId);
+				return tab;
+			})
+		);
+		const used = new Set(layouts.layouts.map(x => x.pageId));
+		addPage.innerHTML = `<option value="">Choose…</option>${STANDARD_PAGE_IDS.filter(id => !used.has(id))
+			.map(id => `<option value="${id}">${PAPERS[id].label}</option>`)
+			.join('')}<option value="custom">Custom size…</option>`;
+	};
+
+	const el = (name: string, attrs: Record<string, string | number>, parent: Element) => {
+		const node = document.createElementNS(SVG_NS, name);
+		for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+		parent.append(node);
+		return node;
+	};
+
+	const render = () => {
+		const l = layout();
+		const s = l.settings;
+		dialog.querySelectorAll<HTMLElement>('[data-overlap]').forEach(node => {
+			node.hidden = s.join !== 'overlap';
+		});
+		const piece = pieces.find(p => p.id === selected);
+		selectedText.textContent = piece
+			? `${piece.name}, ${Number((placements()[piece.id].rotation % 360).toFixed(1))}°`
+			: 'Click a piece on the map.';
+		dialog.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach(b => {
+			b.disabled = !piece;
+		});
+		map.replaceChildren();
+		const size = pageSize(layouts, l.pageId);
+		const art = composeLayoutArtwork(l, pieces);
+		const plan = size && planPrint(art, layoutPrintSettings(l, readPrintSettings(getSettings())), size);
+		if (!plan) {
+			caption.textContent = 'The margins leave no room on the page.';
+			return;
+		}
+		const L = plan.layout;
+		const k = POINTS_PER_MM;
+		const width = Math.max((L.cols - 1) * L.step[0] + L.cw, plan.width);
+		const height = Math.max((L.rows - 1) * L.step[1] + L.ch, plan.height);
+		map.setAttribute('viewBox', `-8 -8 ${width + 16} ${height + 16}`);
+		for (let r = 0; r < L.rows; r++) {
+			for (let c = 0; c < L.cols; c++) {
+				const [x, y] = [c * L.step[0], r * L.step[1]];
+				el('rect', { x, y, width: L.cw, height: L.ch, class: 'print-map-page' }, map);
+				const label = el('text', { x: x + L.cw / 2, y: y + L.ch / 2, class: 'print-map-number' }, map);
+				label.textContent = String(r * L.cols + c + 1);
+			}
+		}
+		const all = placements();
+		for (const p of pieces) {
+			const m = layoutMatrix(all[p.id]);
+			const g = el(
+				'g',
+				{
+					class: `layout-piece${p.id === selected ? ' is-selected' : ''}`,
+					'data-piece': p.id,
+					transform: `scale(${k}) matrix(${m.join(' ')})`,
+				},
+				map
+			);
+			const [vx, vy, vw, vh] = p.artwork.viewBox;
+			el('rect', { x: vx, y: vy, width: vw, height: vh, class: 'layout-piece-box' }, g);
+			for (const d of p.artwork.drawables) {
+				if (d.kind === 'text') continue;
+				const path = el('path', { d: d.d, class: d.kind === 'fill' ? 'layout-piece-fill' : 'layout-piece-line' }, g);
+				if (d.matrix) path.setAttribute('transform', `matrix(${d.matrix.join(' ')})`);
+			}
+			const box = placedBox(p.artwork.viewBox, all[p.id]);
+			const name = el(
+				'text',
+				{ x: ((box.minX + box.maxX) / 2) * k, y: box.minY * k - 4, class: 'layout-piece-name' },
+				map
+			);
+			name.textContent = p.name;
+		}
+		const count = L.cols * L.rows;
+		const across = count === 1 ? '1 page' : `${count} pages (${L.cols} across × ${L.rows} down)`;
+		caption.textContent = `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, l.pageId)}`;
+	};
+
+	/** Writes placements, moved so no piece is left of or above the grid's corner. */
+	const setPlacements = (next: Record<string, LayoutPlacement>) => {
+		let minX = Infinity;
+		let minY = Infinity;
+		for (const p of pieces) {
+			const box = placedBox(p.artwork.viewBox, next[p.id]);
+			minX = Math.min(minX, box.minX);
+			minY = Math.min(minY, box.minY);
+		}
+		const dx = Number.isFinite(minX) ? -Math.min(0, minX) : 0;
+		const dy = Number.isFinite(minY) ? -Math.min(0, minY) : 0;
+		const l = layout();
+		l.pieces = Object.fromEntries(Object.entries(next).map(([id, p]) => [id, { ...p, x: p.x + dx, y: p.y + dy }]));
+	};
+
+	const moveSelected = (dx: number, dy: number) => {
+		if (!selected) return;
+		const all = placements();
+		all[selected] = { ...all[selected], x: all[selected].x + dx, y: all[selected].y + dy };
+		setPlacements(all);
+		save();
+		render();
+	};
+
+	// Turns the selected piece about its box's center, so it stays where it is.
+	const rotateSelected = (by: number) => {
+		const piece = pieces.find(p => p.id === selected);
+		if (!piece) return;
+		const all = placements();
+		const before = placedBox(piece.artwork.viewBox, all[piece.id]);
+		const turned = { ...all[piece.id], rotation: (((all[piece.id].rotation + by) % 360) + 360) % 360 };
+		const after = placedBox(piece.artwork.viewBox, turned);
+		turned.x += (before.minX + before.maxX - after.minX - after.maxX) / 2;
+		turned.y += (before.minY + before.maxY - after.minY - after.maxY) / 2;
+		all[piece.id] = turned;
+		setPlacements(all);
+		save();
+		render();
+	};
+
+	form.addEventListener('change', e => {
+		const target = e.target as HTMLInputElement | HTMLSelectElement;
+		if (target === addPage || !target.name) return;
+		const l = layout();
+		const s = l.settings;
+		const unit = (form.elements.namedItem('unit') as HTMLSelectElement).value === 'mm' ? 'mm' : 'in';
+		const length = (name: string, fallback: number) => {
+			const v = Number(field(name).value);
+			return Number.isFinite(v) && v >= 0 && field(name).value !== '' ? v * MM_PER[s.unit] : fallback;
+		};
+		if (target.name === 'unit') {
+			s.unit = unit;
+		} else {
+			s.orientation = (form.elements.namedItem('orientation') as HTMLSelectElement).value as typeof s.orientation;
+			s.margin = length('margin', s.margin);
+			s.overlap = length('overlap', s.overlap);
+			s.join = form.querySelector<HTMLInputElement>('[name="join"]:checked')?.value === 'trim' ? 'trim' : 'overlap';
+			const c = layouts.customPageSizes.find(p => p.id === l.pageId);
+			if (c) {
+				c.label = field('customLabel').value.trim() || c.label;
+				const w = length('customWidth', c.width);
+				const h = length('customHeight', c.height);
+				if (w > 0) c.width = w;
+				if (h > 0) c.height = h;
+			}
+		}
+		save();
+		fill();
+		render();
+	});
+
+	tabs.addEventListener('click', e => {
+		const page = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+		if (!page) return;
+		layouts.activePage = page;
+		save();
+		fill();
+		render();
+	});
+	addPage.addEventListener('change', () => {
+		let id = addPage.value;
+		if (!id) return;
+		if (id === 'custom') {
+			id = newCustomPageId(layouts);
+			layouts.customPageSizes.push({
+				id,
+				label: `Custom ${layouts.customPageSizes.length + 1}`,
+				width: 600,
+				height: 900,
+			});
+		}
+		const added = newLayout(id);
+		// A new page size starts from the current one's arrangement.
+		added.pieces = structuredClone(placements());
+		added.settings = { ...structuredClone(layout().settings) };
+		layouts.layouts.push(added);
+		layouts.activePage = id;
+		save();
+		fill();
+		render();
+	});
+	removeButton.addEventListener('click', () => {
+		if (layouts.layouts.length === 1) return;
+		const id = layout().pageId;
+		if (!window.confirm(`Remove the ${pageLabel(layouts, id)} layout?`)) return;
+		layouts.layouts = layouts.layouts.filter(l => l.pageId !== id);
+		layouts.customPageSizes = layouts.customPageSizes.filter(p => p.id !== id);
+		layouts.activePage = layouts.layouts[0].pageId;
+		save();
+		fill();
+		render();
+	});
+	dialog.querySelector('#btn-layout-row')!.addEventListener('click', () => {
+		layout().pieces = {};
+		setPlacements(placements());
+		save();
+		render();
+	});
+	dialog.querySelectorAll<HTMLButtonElement>('[data-rotate]').forEach(b => {
+		b.addEventListener('click', () => rotateSelected(Number(b.dataset.rotate)));
+	});
+
+	let drag: { id: string; x: number; y: number; start: LayoutPlacement; moved: boolean } | null = null;
+	const toMap = (e: PointerEvent) => {
+		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
+		return { x: point.x, y: point.y };
+	};
+	map.addEventListener('pointerdown', e => {
+		const id = (e.target as Element).closest<SVGGElement>('[data-piece]')?.dataset.piece;
+		selected = id ?? null;
+		map.focus();
+		if (id) {
+			drag = { id, ...toMap(e), start: placements()[id], moved: false };
+			map.setPointerCapture(e.pointerId);
+		}
+		render();
+	});
+	map.addEventListener('pointermove', e => {
+		if (!drag) return;
+		const p = toMap(e);
+		const all = placements();
+		all[drag.id] = {
+			...drag.start,
+			x: drag.start.x + (p.x - drag.x) / POINTS_PER_MM,
+			y: drag.start.y + (p.y - drag.y) / POINTS_PER_MM,
+		};
+		layout().pieces = all;
+		drag.moved = true;
+		render();
+	});
+	map.addEventListener('pointerup', () => {
+		if (!drag) return;
+		const moved = drag.moved;
+		drag = null;
+		if (!moved) return;
+		setPlacements(placements());
+		save();
+		render();
+	});
+	map.addEventListener('keydown', e => {
+		const step = (e.shiftKey ? 10 : 1) * (layout().settings.unit === 'in' ? 25.4 / 16 : 1);
+		const moves: Record<string, [number, number]> = {
+			ArrowLeft: [-step, 0],
+			ArrowRight: [step, 0],
+			ArrowUp: [0, -step],
+			ArrowDown: [0, step],
+		};
+		if (moves[e.key]) {
+			e.preventDefault();
+			moveSelected(...moves[e.key]);
+		} else if (e.key === 'r' || e.key === 'R') {
+			e.preventDefault();
+			rotateSelected(e.shiftKey ? -90 : 90);
+		} else if (e.key === 'Tab' && !e.shiftKey && pieces.length && !selected) {
+			selected = pieces[0].id;
+			render();
+		}
+	});
+	dialog.querySelector('#btn-close-layouts')!.addEventListener('click', () => dialog.close());
+	dialog.addEventListener('keydown', e => e.stopPropagation());
+
+	return {
+		open: pageId => {
+			pieces = getPieces();
+			layouts = structuredClone(getLayouts());
+			if (pageId && layouts.layouts.some(l => l.pageId === pageId)) layouts.activePage = pageId;
+			selected = null;
+			fill();
+			render();
+			dialog.showModal();
+		},
+	};
+}

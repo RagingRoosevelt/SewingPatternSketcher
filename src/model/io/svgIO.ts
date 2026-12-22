@@ -1,3 +1,4 @@
+import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
 import { readPieces, type PieceRecord } from '../pieces';
 import { composePieceArtwork } from '../pieceOperations';
 import { readSizeSettings, type SizeSettings } from '../sizes';
@@ -36,6 +37,8 @@ export interface SketchFileMetadata {
 	displaySettings?: DisplaySettings;
 	/** Since version 3. */
 	printSettings?: PrintSettings;
+	/** Since version 4. */
+	printLayouts?: PrintLayouts;
 	/** Since version 4. */
 	sizeSettings?: SizeSettings;
 	/** Since version 4: every piece; the active one's geometry is snapshot. */
@@ -1067,6 +1070,11 @@ export function buildSketchArtwork(
 	return { bounds, images, groups };
 }
 
+/** One sketch's artwork as a bare SVG at scale 1, for the print reader. */
+export function artworkSvg(art: SketchArtwork): string {
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${art.bounds.join(' ')}">${[...art.images, ...art.groups].join('')}</svg>`;
+}
+
 export function exportSketchToSVG(
 	sketch: SketchDocument,
 	viewportState?: { panX: number; panY: number; zoom: number },
@@ -1091,6 +1099,7 @@ export function exportSketchToSVG(
 		viewport: viewportState,
 		displaySettings: { ...sketch.displaySettings },
 		printSettings: sketch.printSettings,
+		printLayouts: sketch.printLayouts,
 		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
 		pieces: sketch.pieces.map(piece => ({
 			...piece,
@@ -1123,6 +1132,7 @@ export function importSketchFromSVG(
 		sketch.restoreSnapshot(withoutImageObjectUrls(data.snapshot));
 		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
 		sketch.printSettings = readPrintSettings(data.printSettings);
+		sketch.printLayouts = readPrintLayouts(data.printLayouts);
 		sketch.setSizeSettings(readSizeSettings(data.sizeSettings));
 		const { pieces, activeId } = readPieces(data.pieces, data.activePiece);
 		sketch.pieces = pieces;

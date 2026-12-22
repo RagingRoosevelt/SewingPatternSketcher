@@ -69,6 +69,11 @@
 			"$ref": "#/$defs/printSettings",
 			"x-since": 3
 		},
+		"printLayouts": {
+			"description": "PRJ-4, PRJ-5. The page sizes the project supports and, for each, how the pieces are arranged on its tiled pages. Absent: Letter only, pieces in a row.",
+			"$ref": "#/$defs/printLayouts",
+			"x-since": 4
+		},
 		"sizeSettings": {
 			"$ref": "#/$defs/sizeSettings",
 			"x-since": 4
@@ -1797,7 +1802,8 @@
 						"legal",
 						"tabloid",
 						"a4",
-						"a3"
+						"a3",
+						"a0"
 					],
 					"default": "letter"
 				},
@@ -2029,6 +2035,165 @@
 				"snapshot": {
 					"description": "Geometry of an inactive piece, in the snapshot format without parameters (they are shared, PCE-6). Absent on the active piece.",
 					"$ref": "#/$defs/snapshot"
+				}
+			}
+		},
+		"printLayouts": {
+			"type": "object",
+			"required": [
+				"customPageSizes",
+				"layouts",
+				"activePage"
+			],
+			"properties": {
+				"customPageSizes": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"id",
+							"label",
+							"width",
+							"height"
+						],
+						"properties": {
+							"id": {
+								"description": "Never a standard paper id.",
+								"type": "string",
+								"minLength": 1
+							},
+							"label": {
+								"type": "string"
+							},
+							"width": {
+								"description": "mm, portrait.",
+								"type": "number",
+								"exclusiveMinimum": 0
+							},
+							"height": {
+								"description": "mm, portrait.",
+								"type": "number",
+								"exclusiveMinimum": 0
+							}
+						}
+					}
+				},
+				"layouts": {
+					"description": "One per supported page size, in the order added.",
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"required": [
+							"pageId",
+							"settings",
+							"pieces"
+						],
+						"properties": {
+							"pageId": {
+								"description": "A printSettings paper value or a customPageSizes id.",
+								"type": "string"
+							},
+							"settings": {
+								"description": "The printSettings fields a layout keeps: orientation, unit, margin, join, overlap, shadeOverlap, cutLines, marks, joinLabels, scaleBar.",
+								"type": "object",
+								"properties": {
+									"orientation": {
+										"description": "auto picks whichever orientation needs fewer pages.",
+										"enum": [
+											"auto",
+											"portrait",
+											"landscape"
+										],
+										"default": "auto"
+									},
+									"unit": {
+										"enum": [
+											"in",
+											"mm"
+										],
+										"default": "in"
+									},
+									"margin": {
+										"description": "Margin on each page edge, mm.",
+										"type": "number",
+										"minimum": 0,
+										"default": 6.35
+									},
+									"join": {
+										"enum": [
+											"overlap",
+											"trim"
+										],
+										"default": "overlap"
+									},
+									"overlap": {
+										"description": "Overlap width, mm. Used when join is overlap.",
+										"type": "number",
+										"minimum": 0,
+										"default": 12.7
+									},
+									"shadeOverlap": {
+										"type": "boolean",
+										"default": true
+									},
+									"cutLines": {
+										"type": "boolean",
+										"default": true
+									},
+									"marks": {
+										"type": "array",
+										"uniqueItems": true,
+										"items": {
+											"enum": [
+												"crosshair",
+												"diamond",
+												"circle"
+											]
+										},
+										"default": [
+											"crosshair"
+										]
+									},
+									"joinLabels": {
+										"type": "boolean",
+										"default": true
+									},
+									"scaleBar": {
+										"type": "boolean",
+										"default": true
+									}
+								}
+							},
+							"pieces": {
+								"description": "Piece id to its place on the tiled pages: frame origin from the grid's corner in mm (y down) and degrees clockwise. Unplaced pieces line up to the right.",
+								"type": "object",
+								"additionalProperties": {
+									"type": "object",
+									"required": [
+										"x",
+										"y",
+										"rotation"
+									],
+									"properties": {
+										"x": {
+											"type": "number"
+										},
+										"y": {
+											"type": "number"
+										},
+										"rotation": {
+											"type": "number"
+										}
+									}
+								}
+							}
+						}
+					}
+				},
+				"activePage": {
+					"description": "Page size the print dialog last used.",
+					"type": "string"
 				}
 			}
 		}

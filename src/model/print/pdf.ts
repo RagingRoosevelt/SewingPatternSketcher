@@ -67,6 +67,8 @@ export interface PrintArtwork {
 	/** The SVG viewBox: x, y, width, height in millimeters. */
 	viewBox: [number, number, number, number];
 	drawables: Drawable[];
+	/** Named parts, such as pieces, and their boxes in viewBox coordinates: minX, minY, maxX, maxY. */
+	labels?: Array<{ text: string; box: [number, number, number, number] }>;
 }
 
 // Region fills are a screen aid, dimensions and reference images are not printed (yet).
@@ -165,16 +167,25 @@ export interface PrintPlan {
 	height: number;
 }
 
-export function planPrint(artwork: PrintArtwork, settings: PrintSettings): PrintPlan | null {
+export function planPrint(
+	artwork: PrintArtwork,
+	settings: PrintSettings,
+	pageSize?: readonly [number, number]
+): PrintPlan | null {
 	const width = artwork.viewBox[2] * POINTS_PER_MM;
 	const height = artwork.viewBox[3] * POINTS_PER_MM;
-	const layout = layoutPages(width, height, settings);
+	const layout = layoutPages(width, height, settings, pageSize);
 	return layout && { layout, width, height };
 }
 
 /** Builds the PDF: true scale, one page or tiled with joins, keys, labels and scale bars. */
-export async function buildPrintPdf(artwork: PrintArtwork, settings: PrintSettings): Promise<Uint8Array> {
-	const plan = planPrint(artwork, settings);
+export async function buildPrintPdf(
+	artwork: PrintArtwork,
+	settings: PrintSettings,
+	pageSize?: readonly [number, number],
+	legend?: string
+): Promise<Uint8Array> {
+	const plan = planPrint(artwork, settings, pageSize);
 	if (!plan) throw new Error('The margins leave no room on the page');
 	const { layout: L } = plan;
 	const out = await PDFDocument.create();
@@ -269,8 +280,16 @@ export async function buildPrintPdf(artwork: PrintArtwork, settings: PrintSettin
 				page.drawText(s, { x, y, size: fs, font, color: black, rotate: degrees(rotate) });
 			const half = (s: string) => font.widthOfTextAtSize(s, fs) / 2;
 			const mid = (m - fs * 0.7) / 2;
+			// The first page names the sizes and their line styles (SIZ-5); its top margin has no join label.
+			if (legend && r === 0 && c === 0) text(legend, m, PH - m + mid);
 			if (poster) {
-				text(`pg ${pageNo(r, c)}`, m, mid);
+				// Each page names the pieces on it (PCE-7).
+				const onPage = (artwork.labels ?? []).filter(({ box }) => {
+					const [x0, y0] = [L.off[0] + (box[0] - vx) * k, L.off[1] + (box[1] - vy) * k];
+					const [x1, y1] = [L.off[0] + (box[2] - vx) * k, L.off[1] + (box[3] - vy) * k];
+					return x1 > gx && x0 < gx + L.cw && y1 > gy && y0 < gy + L.ch;
+				});
+				text([`pg ${pageNo(r, c)}`, ...onPage.map(l => l.text)].join(' · '), m, mid);
 				if (settings.joinLabels) {
 					if (right) {
 						const s = `join to pg ${pageNo(r, c + 1)}`;

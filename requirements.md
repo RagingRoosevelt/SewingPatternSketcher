@@ -156,6 +156,8 @@ are number inputs: they show and take decimals in the display unit, not fraction
 
 File → Print PDF…. Not yet done: the PDF always holds solid geometry and engineering lines;
 dimensions, region fills and reference images are not printed and have no layer choice (PRT-1).
+Since print layouts (PRJ-5), the page map and placement (PRT-4, PRT-5) live in the layout editor,
+and poster mode prints the chosen page size's layout.
 
 Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/apps/poster_tiler.html`).
 
@@ -164,16 +166,16 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   is left out.
 - **PRT-2 Output modes.** Choose between full size (one page sized to the sketch, for plotters and
   print shops) and poster mode (tiled across standard pages).
-- **PRT-3 Page setup.** Poster mode offers Letter, Legal, Tabloid, A4 and A3 paper; orientation
+- **PRT-3 Page setup.** Poster mode offers the project's page sizes (PRJ-4); orientation
   portrait, landscape or "fewest pages" (picks whichever needs fewer pages); and a margin on each
   page edge, in inches or millimeters. The sketch stays inside the margin; labels and marks print
   in it.
 - **PRT-4 Page map.** A page map shows the page grid with numbered pages and the sketch on top, and
   updates live as settings change. A caption gives the page count (across × down), orientation,
   paper and join type.
-- **PRT-5 Placement.** The sketch starts centered on the fewest pages. Drag it on the page map, or
-  focus the map and use the arrow keys (Shift for bigger steps), to move it; Center and Corner
-  buttons reset its place. The grid grows or shrinks to the fewest pages that hold the sketch at
+- **PRT-5 Placement.** Pieces start in a row from the first page's corner. Drag them on the page
+  map, or select one and use the arrow keys (Shift for bigger steps) and R to rotate it; Line up all
+  pieces resets their places. The grid grows or shrinks to the fewest pages that hold the sketch at
   its current place, and a dragged place is kept when the grid is redrawn.
 - **PRT-6 Joins.** Choose overlap (with an overlap width, and optional shading of the strip the
   next page covers) or trim and butt. Optional dashed cut lines.
@@ -216,8 +218,8 @@ link below the app's folder would not find its assets. Add routing and an absolu
 
 ## Project settings
 
-PRJ-1 to PRJ-3 are done; PRJ-4 and PRJ-5 (page sizes and print layouts) are not yet implemented,
-and the dialog's Sizes tab comes with the Sizes section.
+Done. Page sizes and print layouts are edited in Project → Print Layouts…, a full-window editor;
+the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 - **PRJ-1 Project menu.** A Project menu in the header holds the settings that belong to the whole
   file. Its first item, Project Settings…, opens one dialog with a Units section (moved from
@@ -245,8 +247,7 @@ and the dialog's Sizes tab comes with the Sizes section.
 
 ## Pattern pieces
 
-PCE-1 to PCE-6 and PCE-8 are done; PCE-7 waits for print layouts (PRJ-5), and until then the PDF
-prints the whole sheet. Switching pieces starts a new undo history. The overlap warning compares
+Done. Switching pieces starts a new undo history. The overlap warning compares
 bounding boxes.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example

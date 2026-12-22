@@ -2328,16 +2328,6 @@ textarea.pattern-num-input {
 	align-content: start;
 }
 
-.print-map {
-	width: 100%;
-	max-height: 260px;
-	touch-action: none;
-}
-
-.print-map:focus-visible {
-	outline: 2px solid var(--cad-blue);
-}
-
 .print-map-page {
 	fill: var(--bg-surface);
 	stroke: var(--text-secondary);
@@ -2351,15 +2341,6 @@ textarea.pattern-num-input {
 	text-anchor: middle;
 	dominant-baseline: central;
 	pointer-events: none;
-}
-
-.print-map-sketch {
-	fill: var(--cad-blue);
-	fill-opacity: 0.25;
-	stroke: var(--cad-blue);
-	stroke-width: 2;
-	vector-effect: non-scaling-stroke;
-	cursor: move;
 }
 
 .print-place {
@@ -2378,6 +2359,180 @@ textarea.pattern-num-input {
 @media (max-width: 720px) {
 	.print-layout {
 		grid-template-columns: 1fr;
+	}
+}
+
+/* The print dialog's piece list. */
+#print-piece-list {
+	display: grid;
+	gap: 4px;
+}
+
+.print-place {
+	align-items: center;
+	justify-content: space-between;
+}
+
+.print-preview {
+	height: 480px;
+}
+
+/* --- PRINT LAYOUT EDITOR: the page map gets most of the window (PRJ-5) --- */
+.layout-editor {
+	width: calc(100vw - 32px);
+	height: calc(100dvh - 32px);
+	max-width: none;
+	max-height: none;
+	margin: auto;
+	padding: 0;
+	border: 1px solid var(--border-color);
+	border-radius: 12px;
+	background: var(--bg-surface);
+	color: var(--text-primary);
+	box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.22);
+}
+
+.layout-editor::backdrop {
+	background: rgba(15, 23, 42, 0.45);
+}
+
+.layout-editor [hidden] {
+	display: none;
+}
+
+.layout-editor-form {
+	display: grid;
+	grid-template-rows: auto 1fr;
+	height: 100%;
+}
+
+.layout-editor-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 16px;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.layout-editor-header h2 {
+	margin: 0;
+	font-size: 16px;
+}
+
+.layout-tabs {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.layout-tab {
+	padding: 4px 10px;
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.layout-tab[aria-selected="true"] {
+	border-color: var(--cad-blue);
+	background: var(--cad-blue);
+	color: #fff;
+}
+
+.layout-add {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+}
+
+.layout-editor-body {
+	display: grid;
+	grid-template-columns: 240px 1fr;
+	min-height: 0;
+}
+
+.layout-editor-side {
+	display: grid;
+	gap: 10px;
+	align-content: start;
+	padding: 12px;
+	overflow: auto;
+	border-right: 1px solid var(--border-color);
+	font-size: 12px;
+}
+
+.layout-editor-main {
+	display: grid;
+	grid-template-rows: 1fr auto;
+	min-height: 0;
+	padding: 12px;
+}
+
+.layout-map {
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	touch-action: none;
+}
+
+.layout-map:focus-visible {
+	outline: 2px solid var(--cad-blue);
+}
+
+.layout-piece {
+	cursor: move;
+}
+
+.layout-piece-box {
+	fill: var(--cad-blue);
+	fill-opacity: 0.06;
+	stroke: var(--cad-blue);
+	stroke-opacity: 0.4;
+	stroke-dasharray: 4 3;
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.layout-piece.is-selected .layout-piece-box {
+	fill-opacity: 0.18;
+	stroke-opacity: 1;
+	stroke-dasharray: none;
+	stroke-width: 2;
+}
+
+.layout-piece-line {
+	fill: none;
+	stroke: var(--text-primary);
+	stroke-width: 1.2;
+	vector-effect: non-scaling-stroke;
+}
+
+.layout-piece-fill {
+	fill: var(--text-primary);
+}
+
+.layout-piece-name {
+	fill: var(--cad-blue);
+	font-size: 14px;
+	font-weight: 600;
+	text-anchor: middle;
+	pointer-events: none;
+}
+
+.layout-selected {
+	margin: 0 0 6px;
+}
+
+@media (max-width: 720px) {
+	.layout-editor-body {
+		grid-template-columns: 1fr;
+		grid-template-rows: auto 1fr;
 	}
 }
 

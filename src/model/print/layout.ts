@@ -24,6 +24,7 @@ export const PAPERS = {
 	tabloid: { label: 'Tabloid', size: [792, 1224] },
 	a4: { label: 'A4', size: [595.28, 841.89] },
 	a3: { label: 'A3', size: [841.89, 1190.55] },
+	a0: { label: 'A0 (plotter)', size: [2383.94, 3370.39] },
 } as const;
 export type PaperId = keyof typeof PAPERS;
 
@@ -108,14 +109,19 @@ function grid(width: number, height: number, margin: number, overlap: number, pa
  * Lays a sketch of the given size (points) on pages. Full size is one page that fits it; poster mode
  * uses the fewest pages that hold it at its place. Returns null when the margins leave no room.
  */
-export function layoutPages(width: number, height: number, s: PrintSettings): PageLayout | null {
+export function layoutPages(
+	width: number,
+	height: number,
+	s: PrintSettings,
+	pageSize: readonly [number, number] = PAPERS[s.paper].size
+): PageLayout | null {
 	const margin = s.margin * POINTS_PER_MM;
 	if (s.mode === 'full') {
 		const page: [number, number] = [width + 2 * margin, height + 2 * margin];
 		return { page, cw: width, ch: height, ov: 0, step: [width, height], cols: 1, rows: 1, off: [0, 0], margin };
 	}
 	const overlap = s.join === 'overlap' ? s.overlap * POINTS_PER_MM : 0;
-	const [a, b] = PAPERS[s.paper].size;
+	const [a, b] = pageSize;
 	const portrait: [number, number] = [a, b];
 	const landscape: [number, number] = [b, a];
 	let g: ReturnType<typeof grid>;

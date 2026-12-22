@@ -17,8 +17,10 @@ import { DeleteConstraintDialog, type ConfirmConstraintDelete } from './ui/delet
 import { ParametersPopup } from './ui/parameters-popup';
 import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
 import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
+import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } from './ui/printLayoutsDialog';
 import { readExportedSvg } from './model/print/pdf';
 import { readPrintSettings } from './model/print/layout';
+import { defaultPrintLayouts } from './model/print/printLayouts';
 import {
 	bindUnitsSection,
 	loadPreferredDisplaySettings,
@@ -30,8 +32,8 @@ import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
 import { defaultPieces, pieceSnapshot, placePoint, relativePlacement } from './model/pieces';
-import { addPiece, deletePiece, pieceBackdropMarkup, switchPiece } from './model/pieceOperations';
-import { buildSketchArtwork } from './model/io/svgIO';
+import { addPiece, deletePiece, pieceBackdropMarkup, switchPiece, withPieceSketch } from './model/pieceOperations';
+import { artworkSvg, buildSketchArtwork } from './model/io/svgIO';
 import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
@@ -237,6 +239,7 @@ function initApp(options: SketcherOptions): void {
 		</dialog>
 		${projectSettingsMarkup(settingsSections)}
 		${printDialogMarkup()}
+		${printLayoutsDialogMarkup()}
 	`;
 
 	// Elements
@@ -381,6 +384,7 @@ function initApp(options: SketcherOptions): void {
 			sketch.sizeSettings,
 			sketch.displaySettings,
 			sketch.printSettings,
+			sketch.printLayouts,
 			sketch.pieces,
 			sketch.activePieceId,
 		]);
@@ -565,21 +569,57 @@ function initApp(options: SketcherOptions): void {
 	);
 	document.getElementById('btn-project-settings')!.addEventListener('click', () => projectSettings.open());
 
+	// Each piece's print artwork in its own frame (PCE-7).
+	const printPieces = (): LayoutPiece[] =>
+		sketch.pieces.flatMap(piece => {
+			const artwork = withPieceSketch(sketch, piece.id, pieceSketch =>
+				readExportedSvg(
+					artworkSvg(
+						buildSketchArtwork(pieceSketch, undefined, 1, {
+							regions: false,
+							images: false,
+							dimensions: false,
+							strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
+							padding: exportStrokeWidth.valueAsNumber || 0.2,
+						})
+					)
+				)
+			);
+			return artwork ? [{ id: piece.id, name: piece.name, artwork }] : [];
+		});
+	let afterArrange: (() => void) | null = null;
+	const layoutsDialogElement = document.getElementById('print-layouts-dialog') as HTMLDialogElement;
+	const printLayoutsDialog = bindPrintLayoutsDialog(
+		layoutsDialogElement,
+		printPieces,
+		() => sketch.printLayouts,
+		() => sketch.printSettings,
+		layouts => {
+			sketch.printLayouts = layouts;
+		}
+	);
+	layoutsDialogElement.addEventListener('close', () => {
+		afterArrange?.();
+		afterArrange = null;
+	});
+	document.getElementById('btn-print-layouts')!.addEventListener('click', () => printLayoutsDialog.open());
+
 	const printDialog = bindPrintDialog(
 		document.getElementById('print-dialog') as HTMLDialogElement,
-		() =>
-			readExportedSvg(
-				sketch.exportSVG(undefined, 1, {
-					regions: false,
-					images: false,
-					dimensions: false,
-					strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
-					padding: exportStrokeWidth.valueAsNumber || 0.2,
-				})
-			),
-		() => sketch.printSettings,
-		settings => {
-			sketch.printSettings = settings;
+		{
+			getPieces: printPieces,
+			getLayouts: () => sketch.printLayouts,
+			setLayouts: layouts => {
+				sketch.printLayouts = layouts;
+			},
+			getSettings: () => sketch.printSettings,
+			setSettings: settings => {
+				sketch.printSettings = settings;
+			},
+			arrange: (pageId, done) => {
+				afterArrange = done;
+				printLayoutsDialog.open(pageId);
+			},
 		},
 		pdf => {
 			const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
@@ -777,6 +817,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
+		sketch.printLayouts = defaultPrintLayouts();
 		const fresh = defaultPieces();
 		sketch.pieces = fresh.pieces;
 		sketch.activePieceId = fresh.activeId;

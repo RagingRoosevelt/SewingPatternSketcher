@@ -140,6 +140,7 @@ describe('file versions', () => {
 		assert.equal(sketch.activePieceId, data.activePiece);
 		assertClose(sketch.pieces, data.pieces, 'pieces');
 		assert.ok(sketch.getAllParameters().some(p => p.sizeExpressions));
+		assert.deepEqual(sketch.printLayouts, data.printLayouts);
 	});
 
 	it('loads version 2 as version 1', () => {
