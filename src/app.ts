@@ -18,6 +18,7 @@ import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
 import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
 import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } from './ui/printLayoutsDialog';
 import { readExportedSvg, type PrintLayers } from './model/print/pdf';
+import { clearRecovery, loadRecovery, storeRecovery } from './storage/recovery';
 import { readPrintSettings } from './model/print/layout';
 import { defaultPrintLayouts } from './model/print/printLayouts';
 import { loadPreferredSymbolSettings } from './model/symbols';
@@ -408,11 +409,44 @@ function initApp(options: SketcherOptions): void {
 		]);
 	const markSaved = () => {
 		savedSketch = savedState();
+		if (svgAction === 'save') clearRecovery();
 	};
 	const hasUnsavedWork = () => savedState() !== savedSketch;
 	const confirmDiscard = (question: string) =>
 		!hasUnsavedWork() || window.confirm(`${question} Unsaved changes will be lost.`);
-	queueMicrotask(markSaved);
+	// The starting state is saved, but any stored work waits to be offered back first.
+	queueMicrotask(() => {
+		savedSketch = savedState();
+	});
+	// Unsaved work is copied to storage as it changes, and offered back on the next start (PWA-7).
+	let recoveryTimer = 0;
+	let recoveryOff = false;
+	const keepRecovery = () => {
+		if (svgAction !== 'save') return;
+		clearTimeout(recoveryTimer);
+		recoveryTimer = window.setTimeout(() => {
+			if (!hasUnsavedWork()) return clearRecovery();
+			const stored = storeRecovery(
+				sketch.exportSVG({ panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom }),
+				sceneFileName
+			);
+			if (!stored && !recoveryOff) showToast('Recovery is off: browser storage is full or unavailable.');
+			recoveryOff = !stored;
+		}, 1000);
+	};
+	const offerRecovery = () => {
+		const work = svgAction === 'save' ? loadRecovery() : null;
+		if (!work) return;
+		const when = work.savedAt ? new Date(work.savedAt).toLocaleString() : 'an earlier session';
+		const name = work.fileName ? ` of ${work.fileName}` : '';
+		if (!window.confirm(`Restore the unsaved work${name} from ${when}? Cancel discards it.`)) {
+			clearRecovery();
+			return;
+		}
+		// Restored work stays unsaved, and stays stored, until it is saved.
+		if (!openSvgText(work.svg, work.fileName ?? 'Recovered sketch', true)) clearRecovery();
+	};
+	setTimeout(offerRecovery, 0);
 	if (svgAction === 'save') {
 		// Embedded editors leave unsaved work to their host page.
 		window.addEventListener('beforeunload', e => {
@@ -523,6 +557,7 @@ function initApp(options: SketcherOptions): void {
 	};
 
 	sketch.onChange(() => {
+		keepRecovery();
 		updatePieceBackdrop();
 		solverTime.textContent = `${sketch.lastSolveTimeMs.toFixed(2)} ms`;
 		if (interaction.activeTool === 'transform' || interaction.activeTool === 'image') interaction.render();
@@ -959,42 +994,44 @@ function initApp(options: SketcherOptions): void {
 			if (request !== loadRequest) return;
 			const content = e.target?.result;
 			if (typeof content !== 'string') return;
-
-			const result = sketch.importSVG(content);
-			if (result.success) {
-				applyDisplaySettings({ ...sketch.displaySettings });
-				prepareProject();
-				markSaved();
-				setFile(file.name);
-				updateUndoRedoButtons();
-				if (result.exportSettings) {
-					exportStrokeWidth.value = String(result.exportSettings.strokeWidth);
-					saveExportSettings();
-				}
-				imageRequest++;
-				if (interaction.activeTool === 'image') interaction.setTool('select');
-				if (result.viewport) {
-					viewport.panX = result.viewport.panX;
-					viewport.panY = result.viewport.panY;
-					viewport.zoom = result.viewport.zoom;
-					renderer.render(sketch, viewport);
-					zoomLevel.textContent = `${Math.round(viewport.zoom * 100)}%`;
-				} else {
-					fitToView(false);
-				}
-				showToast(
-					sketch.images.size
-						? `Opened: ${file.name}. Use Replace Image to relink local images.`
-						: `Opened: ${file.name}`
-				);
-			} else {
-				alert(`Failed to load SVG: ${result.error || 'Unknown error'}`);
-			}
+			openSvgText(content, file.name);
 		};
 		reader.onerror = () => {
 			showToast('Failed to read file');
 		};
 		reader.readAsText(file);
+	}
+
+	/** Opens a project from SVG text; recovered work (PWA-7) stays unsaved. */
+	function openSvgText(content: string, name: string, recovered = false): boolean {
+		const result = sketch.importSVG(content);
+		if (!result.success) {
+			alert(`Failed to load SVG: ${result.error || 'Unknown error'}`);
+			return false;
+		}
+		applyDisplaySettings({ ...sketch.displaySettings });
+		prepareProject();
+		if (!recovered) markSaved();
+		setFile(name);
+		updateUndoRedoButtons();
+		if (result.exportSettings) {
+			exportStrokeWidth.value = String(result.exportSettings.strokeWidth);
+			saveExportSettings();
+		}
+		imageRequest++;
+		if (interaction.activeTool === 'image') interaction.setTool('select');
+		if (result.viewport) {
+			viewport.panX = result.viewport.panX;
+			viewport.panY = result.viewport.panY;
+			viewport.zoom = result.viewport.zoom;
+			renderer.render(sketch, viewport);
+			zoomLevel.textContent = `${Math.round(viewport.zoom * 100)}%`;
+		} else {
+			fitToView(false);
+		}
+		const opened = recovered ? `Restored unsaved work: ${name}` : `Opened: ${name}`;
+		showToast(sketch.images.size ? `${opened}. Use Replace Image to relink local images.` : opened);
+		return true;
 	}
 
 	btnImport.addEventListener('click', () => {
