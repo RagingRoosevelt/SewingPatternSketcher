@@ -4,18 +4,13 @@ import { getImageBounds, isValidImage } from '../image';
 import { ellipseAxes, ellipseParameterAtPoint } from '../../math/ellipse';
 import type { SketchDocument } from '../sketch';
 import type { SketchSnapshot } from '../history';
-import type { ArcSnapshot, CircleSnapshot, LineSnapshot, SketchPoint } from '../types';
+import type { SketchPoint } from '../types';
 import { bsplineToBezier, fitPointsToBezier, getSplineSvgPath, type BezierSegment } from '../../math/spline';
 import { findSketchRegions } from '../../math/regions';
 import { DIMENSION_FONT_SIZE, DIMENSION_TEXT_ATTRS, DRAWING_LINE_STYLES, SVG_EXPORT_STYLE } from '../../canvas/styles';
 import { getCuttingPlaneMarks } from '../../canvas/cuttingPlane';
-import {
-	DRAWING_LINE_TYPES,
-	isDrawingLineType,
-	isRoundCurveLineType,
-	type LineType,
-	type RoundCurveLineType,
-} from '../lineTypes';
+import { DRAWING_LINE_TYPES, isDrawingLineType, type LineType } from '../lineTypes';
+import { loadSketchFile, SKETCH_FILE_VERSION } from './fileLoader';
 import { getFontSync } from '../../canvas/fonts';
 import { generateTextSvgPathData } from '../../math/textPath';
 import type { GeoCurve } from '../../math/intersection';
@@ -33,38 +28,6 @@ export interface SketchFileMetadata {
 		zoom: number;
 	};
 	snapshot: SketchSnapshot;
-}
-
-type ImportedLineType = { lineType?: LineType; isConstruction?: boolean };
-type ImportedSketchSnapshot = Omit<SketchSnapshot, 'lines' | 'circles' | 'arcs'> & {
-	lines?: Array<Omit<LineSnapshot, 'lineType'> & ImportedLineType & { isSplineHandle?: boolean }>;
-	circles?: Array<Omit<CircleSnapshot, 'lineType'> & ImportedLineType>;
-	arcs?: Array<Omit<ArcSnapshot, 'lineType'> & ImportedLineType>;
-};
-
-function normalizeImportedLineTypes(snapshot: ImportedSketchSnapshot): SketchSnapshot {
-	const getRoundLineType = (lineType?: LineType, isConstruction?: boolean): RoundCurveLineType =>
-		isRoundCurveLineType(lineType) ? lineType : isConstruction === true ? 'construction' : 'solid';
-	return {
-		...snapshot,
-		lines: (snapshot.lines ?? []).map(({ lineType, isConstruction, isSplineHandle, ...line }) => ({
-			...line,
-			lineType:
-				isRoundCurveLineType(lineType) || isDrawingLineType(lineType) || lineType === 'spline_handle'
-					? lineType
-					: isSplineHandle === true
-						? 'spline_handle'
-						: getRoundLineType(undefined, isConstruction),
-		})),
-		circles: (snapshot.circles ?? []).map(({ lineType, isConstruction, ...circle }) => ({
-			...circle,
-			lineType: getRoundLineType(lineType, isConstruction),
-		})),
-		arcs: (snapshot.arcs ?? []).map(({ lineType, isConstruction, ...arc }) => ({
-			...arc,
-			lineType: getRoundLineType(lineType, isConstruction),
-		})),
-	};
 }
 
 type SvgMatrix = [number, number, number, number, number, number];
@@ -721,7 +684,6 @@ function withoutImageObjectUrls(snapshot: SketchSnapshot): SketchSnapshot {
 	};
 }
 
-const SKETCH_FILE_VERSION = 1;
 export type SvgExportLayers = Partial<
 	Record<'regions' | 'solid' | 'engineeringLines' | 'images' | 'dimensions', boolean>
 >;
@@ -1101,13 +1063,11 @@ export function importSketchFromSVG(
 	error?: string;
 } {
 	const restoreMetadata = (rawJson: string) => {
-		const data = JSON.parse(rawJson) as Omit<SketchFileMetadata, 'snapshot'> & { snapshot?: ImportedSketchSnapshot };
-		if (data.format !== 'svg-sketcher' || !data.snapshot) return null;
-		// Both version numbers were used for snapshots with explicit line types.
-		if (data.version !== SKETCH_FILE_VERSION && data.version !== 2) {
-			return { success: false, error: `Unsupported Sketcher SVG version ${data.version}` };
-		}
-		sketch.restoreSnapshot(withoutImageObjectUrls(normalizeImportedLineTypes(data.snapshot)));
+		const loaded = loadSketchFile(JSON.parse(rawJson));
+		if (!loaded) return null;
+		if ('error' in loaded) return { success: false, error: loaded.error };
+		const data = loaded.file;
+		sketch.restoreSnapshot(withoutImageObjectUrls(data.snapshot));
 		sketch.clearHistory();
 		return {
 			success: true,
@@ -1154,9 +1114,13 @@ export function importSketchFromSVG(
 			svgString.match(/<metadata[^>]*>([\s\S]*?)<\/metadata>/i);
 		if (match) {
 			let text = match[1].trim();
-			const cdataMatch = text.match(/<!\[CDATA\[([\s\S]*?)\]\]>/);
-			if (cdataMatch) {
-				text = cdataMatch[1].trim();
+			// Export splits any "]]>" in the JSON across CDATA sections, so join them all.
+			const sections = [...text.matchAll(/<!\[CDATA\[([\s\S]*?)\]\]>/g)];
+			if (sections.length) {
+				text = sections
+					.map(section => section[1])
+					.join('')
+					.trim();
 			}
 			const restored = restoreMetadata(text);
 			if (restored) return restored;

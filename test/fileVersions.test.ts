@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { describe, it } from 'node:test';
+import { SketchDocument } from '../src/model/sketch';
+import { loadSketchFile, SKETCH_FILE_VERSION } from '../src/model/io/fileLoader';
+import type { SketchSnapshot } from '../src/model/history';
+
+// Fixtures of published file versions. They are frozen: never regenerate one, add a new fixture instead.
+const fixture = (name: string) => readFileSync(new URL(`./fixtures/file-versions/${name}`, import.meta.url), 'utf8');
+const metadataOf = (svg: string) =>
+	JSON.parse([...svg.matchAll(/<!\[CDATA\[([\s\S]*?)\]\]>/g)].map(section => section[1]).join(''));
+const schema = JSON.parse(readFileSync(new URL('../file-schema.json', import.meta.url), 'utf8'));
+
+function load(svg: string): SketchDocument {
+	const sketch = new SketchDocument();
+	const result = sketch.importSVG(svg);
+	assert.equal(result.error, undefined);
+	assert.equal(result.success, true);
+	return sketch;
+}
+
+/** Deep equality with a tolerance for solver round-off. */
+function assertClose(actual: unknown, expected: unknown, path = 'snapshot'): void {
+	if (typeof expected === 'number' && typeof actual === 'number') {
+		assert.ok(Math.abs(actual - expected) <= 1e-6 * Math.max(1, Math.abs(expected)), `${path}: ${actual} ≠ ${expected}`);
+	} else if (expected && typeof expected === 'object') {
+		assert.ok(actual && typeof actual === 'object', `${path}: expected an object`);
+		const keys = new Set([...Object.keys(expected), ...Object.keys(actual as object)]);
+		for (const key of keys) {
+			const a = (actual as Record<string, unknown>)[key];
+			const e = (expected as Record<string, unknown>)[key];
+			if (a === undefined && e === undefined) continue;
+			assertClose(a, e, `${path}.${key}`);
+		}
+	} else {
+		assert.equal(actual, expected, path);
+	}
+}
+
+const COLLECTIONS: Record<string, string> = {
+	points: 'point',
+	lines: 'line',
+	circles: 'circle',
+	arcs: 'arc',
+	ellipses: 'ellipse',
+	ellipticalArcs: 'ellipticalArc',
+	splines: 'spline',
+	texts: 'text',
+	images: 'image',
+	externalReferences: 'externalReference',
+	parameters: 'parameter',
+};
+// The app recomputes these on load, so a stored value never takes effect.
+const DERIVED = new Set(['constraint:offset.emptyDimension']);
+
+/** Every field file-schema.json defines that the metadata never uses. */
+function missingSchemaFields(metadata: Record<string, unknown>): string[] {
+	const defs = schema.$defs;
+	const snapshot = metadata.snapshot as Record<string, Array<Record<string, unknown>>>;
+	const missing: string[] = [];
+	const need = (label: string, present: boolean) => {
+		if (!present && !DERIVED.has(label)) missing.push(label);
+	};
+	for (const key of Object.keys(schema.properties)) {
+		if (key !== 'printSettings') need(key, key in metadata); // printSettings is planned (PRT-10).
+	}
+	for (const key of Object.keys(defs.snapshot.properties)) need(`snapshot.${key}`, key in snapshot);
+	for (const [collection, def] of Object.entries(COLLECTIONS)) {
+		for (const key of Object.keys(defs[def].properties)) {
+			need(`${def}.${key}`, (snapshot[collection] ?? []).some(item => key in item));
+		}
+	}
+	const constraints = snapshot.constraints;
+	// Common fields need to appear once; each variant's own fields need to appear on that type.
+	for (const key of Object.keys(defs.constraint.properties)) {
+		need(`constraint.${key}`, constraints.some(c => key in c));
+	}
+	for (const variant of defs.constraint.oneOf) {
+		for (const type of variant.properties.type.enum ?? [variant.properties.type.const]) {
+			const ofType = constraints.filter(c => c.type === type);
+			need(`constraint:${type}`, ofType.length > 0);
+			for (const key of Object.keys(variant.properties)) {
+				need(`constraint:${type}.${key}`, ofType.some(c => key in c));
+			}
+		}
+	}
+	return missing;
+}
+
+describe('file versions', () => {
+	const current = load(fixture('v1.svg')).takeSnapshot();
+
+	for (const name of ['v1.svg', 'v2.svg']) {
+		it(`${name} uses every field in file-schema.json`, () => {
+			assert.deepEqual(missingSchemaFields(metadataOf(fixture(name))), []);
+		});
+	}
+
+	it('loads version 1 unchanged', () => {
+		assertClose(current, metadataOf(fixture('v1.svg')).snapshot);
+	});
+
+	it('loads version 2 as version 1', () => {
+		assertClose(load(fixture('v2.svg')).takeSnapshot(), current);
+	});
+
+	it('maps legacy line flags to line types', () => {
+		const expected = structuredClone(current) as SketchSnapshot;
+		// Flags only distinguish solid, construction and spline handles.
+		for (const key of ['lines', 'circles', 'arcs'] as const) {
+			for (const item of expected[key]) {
+				if (item.lineType !== 'solid' && item.lineType !== 'spline_handle') item.lineType = 'construction';
+			}
+		}
+		assertClose(load(fixture('v1-legacy-flags.svg')).takeSnapshot(), expected);
+	});
+
+	it('keeps the sketch through a save and reopen', () => {
+		const sketch = load(fixture('v1.svg'));
+		const saved = sketch.exportSVG({ panX: 0, panY: 0, zoom: 1 });
+		assert.equal(metadataOf(saved).version, SKETCH_FILE_VERSION);
+		assertClose(load(saved).takeSnapshot(), current);
+	});
+
+	it('rejects versions it cannot upgrade and ignores non-Sketcher metadata', () => {
+		const data = metadataOf(fixture('v1.svg'));
+		assert.deepEqual(loadSketchFile({ ...data, version: 99 }), { error: 'Unsupported Sketcher SVG version 99' });
+		assert.deepEqual(loadSketchFile({ ...data, version: '1' }), { error: 'Unsupported Sketcher SVG version 1' });
+		assert.equal(loadSketchFile({ ...data, format: 'other' }), null);
+		assert.equal(loadSketchFile({ format: 'svg-sketcher', version: 1 }), null);
+		assert.equal(loadSketchFile('text'), null);
+	});
+});

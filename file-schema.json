@@ -14,7 +14,7 @@
 			"const": "svg-sketcher"
 		},
 		"version": {
-			"description": "SKETCH_FILE_VERSION (currently 1). Import also accepts 2, used by some snapshots with explicit line types.",
+			"description": "SKETCH_FILE_VERSION in src/model/io/fileLoader.ts (currently 1). 2 is a legacy number for the version 1 format; the loader upgrades it.",
 			"enum": [
 				1,
 				2

@@ -11,5 +11,7 @@
 - All requirements must be tracked in [requirements.md](requirements.md).
 - File format: base is plain SVG per the SVG spec; our amendment is the JSON payload in
   `<metadata id="sketcher-metadata">` (`src/model/io/svgIO.ts`). Keep
-  [file-schema.json](file-schema.json) (JSON Schema) in step with every change to that payload,
-  and bump `SKETCH_FILE_VERSION` when a change breaks old files.
+  [file-schema.json](file-schema.json) (JSON Schema) in step with every change to that payload.
+  When a change breaks old files, bump `SKETCH_FILE_VERSION` and add an upgrade step in
+  `src/model/io/fileLoader.ts`, plus a fixture of the new version in `test/fixtures/file-versions/`.
+  Fixtures of published versions are frozen: never regenerate or edit one.
