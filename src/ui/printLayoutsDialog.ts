@@ -18,6 +18,7 @@ import {
 	type ScaleBoxSize,
 } from '../model/print/layout';
 import { showSelectMenu, type MenuEntry } from './selectOtherMenu';
+import { getDisplaySettings } from '../model/units';
 import { joinsNeeded, planPrint, PRINT_FONTS, type PrintArtwork, type PrintFont } from '../model/print/pdf';
 import {
 	completePlacements,
@@ -361,11 +362,24 @@ export function bindPrintLayoutsDialog(
 					const [x, y, size] = [c * L.step[0] + b.x * k, r * L.step[1] + b.y * k, mm * k];
 					const g = el('g', { class: 'print-map-scale', 'data-scale-box': scaleBoxKey(r, c) }, map);
 					el('title', {}, g).textContent = `Scale box, ${label}: drag to move, right-click for its size`;
-					// Both sizes of the pair, on one center: the one that prints solid, the other dashed.
-					const other = scaleBoxSide(b.size, s.unit === 'in' ? 'mm' : 'in').mm * k;
-					el('rect', { x, y, width: size, height: size }, g);
-					const inset = (size - other) / 2;
-					el('rect', { x: x + inset, y: y + inset, width: other, height: other, class: 'print-map-scale-alt' }, g);
+					// Both sizes of the pair, on one center: the project's units solid, the other dashed.
+					const imperial = ['in', 'ft', 'yd'].includes(getDisplaySettings().unit);
+					const solid = scaleBoxSide(b.size, imperial ? 'in' : 'mm').mm * k;
+					const dashed = scaleBoxSide(b.size, imperial ? 'mm' : 'in').mm * k;
+					const square = (side: number, cls?: string) =>
+						el(
+							'rect',
+							{
+								x: x + (size - side) / 2,
+								y: y + (size - side) / 2,
+								width: side,
+								height: side,
+								...(cls ? { class: cls } : {}),
+							},
+							g
+						);
+					square(solid);
+					square(dashed, 'print-map-scale-alt');
 					// The pair on two lines, so it fits the smallest box.
 					const [inch, metric] = [SCALE_BOX_SIZES[b.size].in[1], SCALE_BOX_SIZES[b.size].mm[1]];
 					el('text', { x: x + size / 2, y: y + size / 2 - 8 }, g).textContent = inch;
