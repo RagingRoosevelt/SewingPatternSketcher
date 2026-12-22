@@ -2320,9 +2320,9 @@ textarea.pattern-num-input {
 
 /* --- PRINT DIALOG --- */
 .svg-export-dialog.print-dialog {
-	/* 90% of the window, up to 1000 × 800, so the preview has room. */
-	width: min(90vw, 1000px);
-	height: min(90dvh, 800px);
+	/* 90% of the window, up to 1400 × 1100, so the preview has room. */
+	width: min(90vw, 1400px);
+	height: min(90dvh, 1100px);
 }
 
 .print-dialog[open] {
