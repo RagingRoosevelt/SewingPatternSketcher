@@ -214,6 +214,161 @@ link below the app's folder would not find its assets. Add routing and an absolu
   Saving, opening a file or starting a new sketch clears the stored copy. If storage is full or
   unavailable the app keeps working and says that recovery is off.
 
+## Project settings (not yet implemented)
+
+- **PRJ-1 Project menu.** A Project menu in the header holds the settings that belong to the whole
+  file. Its first item, Project Settings…, opens one dialog with a Units section (moved from
+  View → Units…, UNT-3 to UNT-8), seam allowance (PRJ-3), page sizes and their print layouts
+  (PRJ-4, PRJ-5) and sizes (SIZ-1 to SIZ-4, SIZ-7).
+- **PRJ-2 Saved with the file.** Project settings are saved in the file's Sketcher metadata. The
+  user's last units choice still seeds a new sketch (UNT-4).
+- **PRJ-3 Seam allowance.** A project setting gives the default seam allowance, a length in the
+  display unit (default 5/8 in, or 1.5 cm when the display unit is metric). It is available in
+  expressions as the built-in parameter `seam_allowance`, and it is the default distance of the
+  Offset tool. Changing the setting updates every expression that uses it.
+- **PRJ-4 Page sizes.** The project lists the page sizes it supports: any of the standard sizes
+  (Letter, Legal, Tabloid, A4, A3, and A0 for plotters) and custom sizes the user defines by width
+  and height. Each supported page size has its own print layout (PRJ-5).
+- **PRJ-5 Print layout per page size.** For each supported page size the user arranges the pattern
+  pieces on that size's multi-page tiling: a page map like PRT-4 shows the page grid and every
+  piece, and the user drags or rotates pieces to place them relative to each other and to the
+  pages. The grid grows to the fewest pages that hold all placed pieces. Each layout keeps its own
+  orientation, margins and join settings (PRT-3, PRT-6). Layouts are saved with the file, and the
+  print dialog starts from the layout of the chosen page size, so a pattern prints the same way
+  every time. A layout placement is separate from the piece's place on the sheet (PCE-3).
+  The page map gets most of the window (a full-size editor, not a panel squeezed beside the
+  settings), so pieces and pages are big enough to place precisely; the print dialog's current
+  page map is too cramped for this.
+
+## Pattern pieces (not yet implemented)
+
+- **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
+  Front, Back, Sleeve, Facing). A new sketch starts with one piece.
+- **PCE-2 One group per piece.** Each piece is exported as its own SVG `<g>` group, with the piece
+  name as its label, so other tools (Inkscape, a cutter, a marker program) see the pieces apart.
+- **PCE-3 Own coordinates, placed on the sheet.** Each piece is drawn in its own coordinate frame
+  and has a placement (offset and rotation) that puts it on the shared sheet. Moving a piece on the
+  sheet changes only its placement, never its geometry or constraints. Pieces may not overlap on
+  the sheet; the app warns when they do.
+- **PCE-4 Saved view per piece.** Each piece keeps its own saved view (pan and zoom), so switching
+  to a piece shows it as it was last edited. A sheet view shows all pieces at once.
+- **PCE-5 Piece list.** A list in the sidebar shows the pieces; from it the user adds, renames,
+  duplicates, deletes, reorders and switches pieces. Editing works on the active piece; the other
+  pieces are shown dimmed and cannot be selected.
+- **PCE-6 Parameters are shared.** Parameters (CON-6) belong to the project, so one measurement
+  such as `waist` drives every piece. Constraints connect geometry within one piece only.
+- **PCE-7 Printing pieces.** The print dialog prints the pieces as the chosen page size's layout
+  places them (PRJ-5), all of them or chosen ones. Each page names the pieces on it.
+- **PCE-8 File version.** Pieces, sizes and pattern symbols (SYM) change the file payload: they
+  need file version 4 and [file-schema.json](file-schema.json) updates. The upgrade from version 3 puts the whole sketch in
+  one piece named "Piece 1", on all sizes, with no size range defined.
+
+## Sizes (not yet implemented)
+
+- **SIZ-1 Size range.** The project defines an ordered list of sizes, each with a name and a
+  display color. The list is a template or DIY (add, rename, reorder, delete sizes). Templates:
+  - Letter sizes: XS, S, M, L, XL, 2XL, 3XL, 4XL.
+  - US women's (misses): 0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24.
+  - US women's plus: 14W, 16W, 18W, 20W, 22W, 24W, 26W, 28W, 30W, 32W.
+  - European women's: 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56.
+  - US men's pants (waist, in): 28, 29, 30, 31, 32, 33, 34, 36, 38, 40, 42, 44.
+  - European men's: 42, 44, 46, 48, 50, 52, 54, 56, 58, 60.
+  - US children's: 2T, 3T, 4T, 5, 6, 7, 8, 10, 12, 14, 16.
+  A template fills the list; after that the user can edit it like a DIY one.
+- **SIZ-2 Sizes as layers.** Every size is a layer available in every pattern piece. A CAD element
+  is on all sizes by default, or on a chosen set of sizes. The user sets this from the element's
+  inspector and from its right-click menu, for one element or a selection.
+- **SIZ-3 Show and hide.** The user shows or hides each size. Elements on a hidden size are not
+  drawn and cannot be selected; elements on all sizes are always shown. Elements on chosen sizes
+  are drawn in their size's color (or a mix when on several).
+- **SIZ-4 Editing a size range.** Deleting or renaming a size updates every element that uses it.
+  Deleting a size that elements use asks first and says how many elements would be removed.
+- **SIZ-5 Print by size.** The print dialog chooses which sizes to print: one, several or all.
+  Each printed size uses its own line style (dash pattern) as well as its color, so sizes stay
+  apart on a black-and-white printer, and a legend on the first page names them.
+- **SIZ-6 Export by size.** The SVG export puts each size's elements in their own group, nested in
+  the piece's group (PCE-2), so other tools can show or hide sizes.
+- **SIZ-7 Per-size parameters.** A parameter can be marked per size. It then has a value or
+  expression for each size in the range instead of one (for example `waist` is 24 in for size 0
+  and 26 in for size 4). The parameters dialog shows such a parameter as a row of values, one per
+  size, and can fill them from a base size plus a grade step.
+- **SIZ-8 Active size.** The editor has an active size, chosen next to the size layers. Per-size
+  parameters take the active size's values, so the drawing shows that size's geometry. Changing the
+  active size re-solves the sketch.
+- **SIZ-9 Graded output.** Printing or exporting several sizes solves the sketch once per size and
+  draws each size's geometry in its own style (SIZ-5) and group (SIZ-6), so the sizes nest on one
+  page.
+
+## Pattern symbols (not yet implemented)
+
+- **SYM-1 Symbols are sketch elements.** Pattern symbols are elements of a pattern piece. They can
+  be selected, moved, copied and deleted like other elements, can be put on chosen sizes (SIZ-2),
+  and appear in the SVG export (in their own group inside the piece's group) and in the PDF.
+  Symbols that attach to geometry follow it when it moves, and the solver can constrain their
+  anchor points like any point.
+- **SYM-2 Size of a symbol.** Symbol graphics (arrowheads, scissors, button dots, labels) keep a
+  fixed printed size, so they read the same on every pattern; only the parts that span geometry
+  (a grainline's shaft, a fold bracket's length) stretch.
+- **SYM-3 Grainline.** A straight line with an arrowhead at each end, placed and rotated freely or
+  constrained parallel to a line. An optional label prints along it (for example "Grain" or
+  "Bias").
+- **SYM-4 Place on fold.** A bracket along a piece edge with arrows pointing at the edge and the
+  label "Place on fold". It attaches to the edge and stretches along it.
+- **SYM-5 Notches.** Single, double or triple notches on a piece edge, at a point on that edge and
+  square to it. Notch style: triangle (pointing out of or into the piece) or slit line.
+- **SYM-6 Buttons.** A circle of the button's diameter with two dots or an X inside. The style is
+  a project setting; a user setting (stored in `localStorage`) gives the default for new projects.
+- **SYM-7 Buttonholes.** A line of the buttonhole's length with a bar across each end, or across
+  one end for a keyhole buttonhole. It can be placed at a button so the two stay lined up.
+- **SYM-8 Lengthen/shorten line.** Two parallel lines across the piece with the label
+  "Lengthen or shorten here", attached across two edges of the piece.
+- **SYM-9 Dart template.** A dart is a placeable template, not loose lines. It can be placed on
+  its own and attached to a piece edge later, or placed on a line, which splits the line there
+  and adds the dart. Its inputs, each of which can be dimensioned or driven by a parameter
+  (including per-size parameters, SIZ-7): position on the edge, apex (the tip of the dart's
+  triangle, for example a bust point), intake (width at the edge, or angle), and optionally curved
+  legs (contour darts). The template generates the two legs, kept equal in length so the seam
+  matches, and the dashed center (fold) line along the dart's axis, and keeps them updated when
+  the edge or inputs change.
+- **SYM-9a Fold direction.** Each dart stores its intended fold (press) direction: toward one
+  side, toward the other, or split evenly to both sides. The default follows sewing convention:
+  vertical darts toward the piece's center, horizontal darts downward. The direction is shown on
+  the pattern (an arrow on the intake) and saved with the file.
+- **SYM-9b Dart cap.** From the fold direction the template computes the dart cap: the shape of
+  the edge across the dart opening that gives a smooth cut edge when the dart is sewn and pressed.
+  It closes the dart, mirrors the edge on the pressed side across the near leg, and unfolds the
+  result. This works for straight and curved edges, and updates whenever the edge, the dart or its
+  fold direction changes.
+- **SYM-9c Double-pointed darts.** A fisheye dart has its own tool button but the same template
+  underneath, with two apexes (each with its own dart point, SYM-9e) and its width at the middle.
+  Both ends are inside the piece, so it has no cap, but it still stores its fold direction.
+- **SYM-9d Moving a dart (later).** Pivot a dart's intake from one edge to another (for example
+  shoulder to side seam), rotating the piece's outline around the apex, as pattern makers do by
+  hand.
+- **SYM-9e Dart point.** Every dart includes a dart point, where the stitching ends. It starts at
+  the apex and can be dragged along the dart's axis toward the edge (pattern makers usually stop a
+  dart short of the bust point); the legs end at the dart point. Its distance from the apex can be
+  dimensioned or driven by a parameter.
+- **SYM-10 Fold lines.** A dash-dot line between two points with an optional label, for a fold
+  inside the piece (a facing or hem fold).
+- **SYM-11 Stitch lines.** A short-dash line for a sewing line, drawn freely or as an offset of a
+  piece edge (by default the seam allowance, PRJ-3, inside the cut line).
+- **SYM-12 Cut line.** A scissors symbol that attaches to a line or curve, at a point along it and
+  pointing along it, to mark the cutting line.
+- **SYM-13 Custom symbol graphics.** For each symbol type the user can supply their own SVG
+  instead of the built-in graphic. Custom graphics are kept in the user's library (stored locally,
+  in the browser) and in the project file that uses them, so a file opens the same anywhere.
+- **SYM-14 Symbol editor.** An editor shows the supplied SVG and lets the user set the anchors the
+  symbol type needs, then preview it on sample geometry:
+  - Point symbols (buttons, notches, scissors): the anchor point, the direction the symbol points,
+    and, for notches, which side faces out of the piece.
+  - Line symbols (grainline, place on fold, buttonhole, lengthen/shorten, fold line): the two end
+    anchors, and which part between them stretches while the ends keep their size (SYM-2).
+  - Labels: where the label text goes and in which direction it reads.
+- **SYM-15 Safe custom SVG.** Imported symbol SVGs are cleaned before use: scripts, event
+  handlers, external references (links, images, fonts, stylesheets) and anything that would fetch
+  from the network are removed, so a symbol file cannot run code or break the offline rule (PWA-2).
+
 ## File format
 
 - **FMT-1 Versioned file loader.** A file loader module must open a file of any previously
