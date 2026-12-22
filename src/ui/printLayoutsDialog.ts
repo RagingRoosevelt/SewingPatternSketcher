@@ -217,6 +217,35 @@ export function bindPrintLayoutsDialog(
 			}
 		}
 		const all = placements();
+		// The overlap a piece will get where it crosses from one page to the next, shaded on the map.
+		// shortcut: uses each piece's bounding box, so a band can show where only the box crosses.
+		if (L.ov > 0) {
+			const boxes = pieces.map(p => {
+				const b = placedBox(p.artwork.viewBox, all[p.id]);
+				return { minX: b.minX * k, maxX: b.maxX * k, minY: b.minY * k, maxY: b.maxY * k };
+			});
+			const band = (x0: number, x1: number, y0: number, y1: number) => {
+				for (const b of boxes) {
+					const [bx0, bx1, by0, by1] = [
+						Math.max(x0, b.minX),
+						Math.min(x1, b.maxX),
+						Math.max(y0, b.minY),
+						Math.min(y1, b.maxY),
+					];
+					if (bx1 > bx0 && by1 > by0) {
+						el('rect', { x: bx0, y: by0, width: bx1 - bx0, height: by1 - by0, class: 'print-map-overlap' }, map);
+					}
+				}
+			};
+			for (let r = 0; r < L.rows; r++) {
+				for (let c = 0; c < L.cols; c++) {
+					const [x, y] = [c * L.step[0], r * L.step[1]];
+					// Strip shared with the page to the right, and with the page below.
+					if (c + 1 < L.cols) band(x + L.step[0], x + L.cw, y, y + L.ch);
+					if (r + 1 < L.rows) band(x, x + L.cw, y + L.step[1], y + L.ch);
+				}
+			}
+		}
 		for (const p of pieces) {
 			const m = layoutMatrix(all[p.id]);
 			const g = el(

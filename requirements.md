@@ -250,7 +250,9 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   piece, and the user drags or rotates pieces to place them relative to each other and to the
   pages. The grid grows to the fewest pages that hold all placed pieces; while a piece is being dragged
   the pages and the map's scale hold still, and they change only when the drag ends. Each layout keeps its own
-  orientation, margins and join settings (PRT-3, PRT-6). Layouts are saved with the file, and the
+  orientation, margins and join settings (PRT-3, PRT-6); with overlap joins the map shades the
+  overlap strip wherever a piece crosses from one page to the next. Each page size is a chip with a
+  trash button to remove it. Layouts are saved with the file, and the
   print dialog starts from the layout of the chosen page size, so a pattern prints the same way
   every time. A layout placement is separate from the piece's place on the sheet (PCE-3).
   The page map gets most of the window (a full-size editor, not a panel squeezed beside the
