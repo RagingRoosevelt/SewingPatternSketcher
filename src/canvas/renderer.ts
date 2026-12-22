@@ -83,6 +83,9 @@ export class SVGRenderer {
 	private gridGroup: SVGGElement;
 	private gridVisible = true;
 	private imageGroup: SVGGElement;
+	/** Inactive pattern pieces, dimmed and not pickable (PCE-5). */
+	private pieceGroup: SVGGElement;
+	private pieceMarkup = '';
 	private originAxisGroup: SVGGElement;
 	private referenceGeometryGroup: SVGGElement;
 	private geometryGroup: SVGGElement;
@@ -139,6 +142,7 @@ export class SVGRenderer {
 
 		this.gridGroup = this.createGroup('grid-layer', true);
 		this.imageGroup = this.createGroup('image-layer');
+		this.pieceGroup = this.createGroup('piece-backdrop-layer', true);
 		this.originAxisGroup = this.createGroup('origin-axis-layer');
 		this.regionGroup = this.createGroup('region-layer', true);
 		this.referenceGeometryGroup = this.createGroup('reference-layer reference-geometry-layer', true);
@@ -208,6 +212,7 @@ export class SVGRenderer {
 		this.patternCheckboxGroup.innerHTML = '';
 		this.renderGrid(sketch, viewport, options.showGrid ?? this.gridVisible, options);
 		this.renderImages(sketch, viewport, options.imagePreview, options.hiddenEntityIds);
+		this.pieceGroup.setAttribute('transform', `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.zoom})`);
 		this.renderRegions(sketch, viewport, options.regionHoverPoint ?? null);
 		this.renderGeometry(sketch, viewport, options);
 		this.textRotationGizmo = null;
@@ -348,6 +353,13 @@ export class SVGRenderer {
 					this.regionHoverGroup
 				);
 		}
+	}
+
+	/** Sets the inactive pieces' artwork, in millimeters with y down, in the active piece's frame. */
+	setPieceBackdrop(markup: string): void {
+		if (markup === this.pieceMarkup) return;
+		this.pieceMarkup = markup;
+		this.pieceGroup.innerHTML = markup;
 	}
 
 	renderImages(

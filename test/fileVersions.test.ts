@@ -105,7 +105,7 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 describe('file versions', () => {
 	const current = load(fixture('v1.svg')).takeSnapshot();
 
-	for (const name of ['v1.svg', 'v2.svg', 'v3.svg']) {
+	for (const name of ['v1.svg', 'v2.svg', 'v3.svg', 'v4.svg']) {
 		it(`${name} uses every field in file-schema.json`, () => {
 			assert.deepEqual(missingSchemaFields(metadataOf(fixture(name))), []);
 		});
@@ -121,6 +121,25 @@ describe('file versions', () => {
 		assertClose(sketch.takeSnapshot(), data.snapshot);
 		assert.deepEqual(sketch.displaySettings, data.displaySettings);
 		assert.deepEqual(sketch.printSettings, data.printSettings);
+	});
+
+	it('loads version 3 as one piece with no sizes', () => {
+		const sketch = load(fixture('v3.svg'));
+		assert.deepEqual(
+			sketch.pieces.map(p => [p.id, p.name, p.snapshot]),
+			[['piece_1', 'Piece 1', undefined]]
+		);
+		assert.deepEqual(sketch.sizeSettings, { sizes: [], active: null, hidden: [] });
+	});
+
+	it('loads version 4 with its pieces, sizes and per-size parameters', () => {
+		const data = metadataOf(fixture('v4.svg'));
+		const sketch = load(fixture('v4.svg'));
+		assertClose(sketch.takeSnapshot(), data.snapshot);
+		assert.deepEqual(sketch.sizeSettings, data.sizeSettings);
+		assert.equal(sketch.activePieceId, data.activePiece);
+		assertClose(sketch.pieces, data.pieces, 'pieces');
+		assert.ok(sketch.getAllParameters().some(p => p.sizeExpressions));
 	});
 
 	it('loads version 2 as version 1', () => {

@@ -1,3 +1,5 @@
+import { readPieces, type PieceRecord } from '../pieces';
+import { composePieceArtwork } from '../pieceOperations';
 import { readSizeSettings, type SizeSettings } from '../sizes';
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
 import { readPrintSettings, type PrintSettings } from '../print/layout';
@@ -36,6 +38,9 @@ export interface SketchFileMetadata {
 	printSettings?: PrintSettings;
 	/** Since version 4. */
 	sizeSettings?: SizeSettings;
+	/** Since version 4: every piece; the active one's geometry is snapshot. */
+	pieces?: PieceRecord[];
+	activePiece?: string;
 	snapshot: SketchSnapshot;
 }
 
@@ -669,6 +674,7 @@ function withoutImageObjectUrls(snapshot: SketchSnapshot): SketchSnapshot {
 		...snapshot,
 		images: images.map(image => {
 			const { id, fileName, x, y, width, height, angle, opacity, naturalWidth, naturalHeight, pivotX, pivotY } = image;
+			const sizes = (image as { sizes?: unknown }).sizes;
 			const hasPixelSize =
 				naturalWidth &&
 				naturalHeight &&
@@ -688,6 +694,7 @@ function withoutImageObjectUrls(snapshot: SketchSnapshot): SketchSnapshot {
 				...(hasPixelSize ? { naturalWidth, naturalHeight } : {}),
 				...(Number.isFinite(pivotX) ? { pivotX } : {}),
 				...(Number.isFinite(pivotY) ? { pivotY } : {}),
+				...(Array.isArray(sizes) && sizes.length && { sizes: sizes.filter(s => typeof s === 'string') }),
 			};
 		}),
 	};
@@ -722,13 +729,20 @@ export interface SvgExportDimensions {
 	viewportZoom?: number;
 }
 
-export function exportSketchToSVG(
+/** The visible artwork of one sketch: SVG groups in its own coordinates, and their unscaled bounds (y down). */
+export interface SketchArtwork {
+	bounds: [number, number, number, number];
+	images: string[];
+	groups: string[];
+}
+
+export function buildSketchArtwork(
 	sketch: SketchDocument,
 	viewportState?: { panX: number; panY: number; zoom: number },
 	scale = 1,
 	layers: SvgExportOptions = {},
 	dimensions?: SvgExportDimensions
-): string {
+): SketchArtwork {
 	if (!Number.isFinite(scale) || scale <= 0) {
 		throw new RangeError('SVG export scale must be finite and positive');
 	}
@@ -744,21 +758,6 @@ export function exportSketchToSVG(
 	const labelFontSize =
 		DIMENSION_FONT_SIZE / (Number.isFinite(annotationZoom) && annotationZoom > 0 ? annotationZoom : DEFAULT_ZOOM);
 	const labelFontFamily = DIMENSION_TEXT_ATTRS['font-family'].replaceAll('"', '&quot;');
-
-	const metadataPayload: SketchFileMetadata = {
-		format: 'svg-sketcher',
-		version: SKETCH_FILE_VERSION,
-		generator: 'SVG Sketcher',
-		createdAt: new Date().toISOString(),
-		viewport: viewportState,
-		displaySettings: { ...sketch.displaySettings },
-		printSettings: sketch.printSettings,
-		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
-		exportSettings: { strokeWidth },
-		snapshot: withoutImageObjectUrls(sketch.takeSnapshot()),
-	};
-
-	const jsonString = JSON.stringify(metadataPayload, null, 2).replace(/]]>/g, ']]]]><![CDATA[>');
 
 	// Generate clean SVG markup for CAD export (CAD Y-up converted to standard SVG Y-down)
 	const images: string[] = [];
@@ -798,7 +797,7 @@ export function exportSketchToSVG(
 	};
 	const scaleTransform = `scale(${scale})`;
 
-	for (const image of layers.images === false ? [] : (metadataPayload.snapshot.images ?? [])) {
+	for (const image of layers.images === false ? [] : [...sketch.images.values()].filter(isValidImage)) {
 		const imageBounds = getImageBounds(image);
 		bbox.addPoint(imageBounds.min).addPoint(imageBounds.max);
 		const { x, y, width, height, angle, opacity } = image;
@@ -1031,7 +1030,7 @@ export function exportSketchToSVG(
 	if (layers.dimensions && dimensions) {
 		bbox.addPoint(dimensions.bounds.min).addPoint(dimensions.bounds.max);
 	}
-	let bounds = [-100, -100, 200, 200];
+	let bounds: [number, number, number, number] = [-100, -100, 200, 200];
 
 	if ([bbox.min.x, bbox.min.y, bbox.max.x, bbox.max.y].every(Number.isFinite)) {
 		const w = bbox.max.x - bbox.min.x;
@@ -1045,7 +1044,6 @@ export function exportSketchToSVG(
 		];
 	}
 
-	const viewBox = bounds.map(value => (value * scale).toFixed(2)).join(' ');
 	const geometry = { regions, solid };
 	const groups = (['regions', 'solid'] as const)
 		.filter(id => layers[id] !== false)
@@ -1066,7 +1064,46 @@ export function exportSketchToSVG(
 		groups.push(`<g id="dimensions" transform="${scaleTransform}">${dimensions.svg}</g>`);
 	}
 
-	return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">\n  <metadata id="sketcher-metadata">\n    <![CDATA[\n${jsonString}\n    ]]>\n  </metadata>\n  ${[...images, ...groups].join('\n  ')}\n</svg>`;
+	return { bounds, images, groups };
+}
+
+export function exportSketchToSVG(
+	sketch: SketchDocument,
+	viewportState?: { panX: number; panY: number; zoom: number },
+	scale = 1,
+	layers: SvgExportOptions = {},
+	dimensions?: SvgExportDimensions
+): string {
+	const strokeWidth = layers.strokeWidth ?? SVG_EXPORT_STYLE.strokeWidth;
+	const active = buildSketchArtwork(sketch, viewportState, scale, layers, dimensions);
+	const { bounds, body } = composePieceArtwork(
+		sketch,
+		active,
+		(_piece, pieceSketch) => buildSketchArtwork(pieceSketch, viewportState, scale, { ...layers, dimensions: false }),
+		scale
+	);
+	const viewBox = bounds.map(value => (value * scale).toFixed(2)).join(' ');
+	const metadataPayload: SketchFileMetadata = {
+		format: 'svg-sketcher',
+		version: SKETCH_FILE_VERSION,
+		generator: 'SVG Sketcher',
+		createdAt: new Date().toISOString(),
+		viewport: viewportState,
+		displaySettings: { ...sketch.displaySettings },
+		printSettings: sketch.printSettings,
+		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
+		pieces: sketch.pieces.map(piece => ({
+			...piece,
+			...(piece.snapshot && { snapshot: withoutImageObjectUrls(piece.snapshot) }),
+		})),
+		activePiece: sketch.activePieceId,
+		exportSettings: { strokeWidth },
+		snapshot: withoutImageObjectUrls(sketch.takeSnapshot()),
+	};
+
+	const jsonString = JSON.stringify(metadataPayload, null, 2).replace(/]]>/g, ']]]]><![CDATA[>');
+
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">\n  <metadata id="sketcher-metadata">\n    <![CDATA[\n${jsonString}\n    ]]>\n  </metadata>\n  ${body}\n</svg>`;
 }
 
 export function importSketchFromSVG(
@@ -1087,6 +1124,9 @@ export function importSketchFromSVG(
 		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
 		sketch.printSettings = readPrintSettings(data.printSettings);
 		sketch.setSizeSettings(readSizeSettings(data.sizeSettings));
+		const { pieces, activeId } = readPieces(data.pieces, data.activePiece);
+		sketch.pieces = pieces;
+		sketch.activePieceId = activeId;
 		sketch.clearHistory();
 		return {
 			success: true,

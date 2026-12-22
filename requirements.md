@@ -243,7 +243,11 @@ and the dialog's Sizes tab comes with the Sizes section.
   settings), so pieces and pages are big enough to place precisely; the print dialog's current
   page map is too cramped for this.
 
-## Pattern pieces (not yet implemented)
+## Pattern pieces
+
+PCE-1 to PCE-6 and PCE-8 are done; PCE-7 waits for print layouts (PRJ-5), and until then the PDF
+prints the whole sheet. Switching pieces starts a new undo history. The overlap warning compares
+bounding boxes.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
   Front, Back, Sleeve, Facing). A new sketch starts with one piece.

@@ -1,3 +1,4 @@
+import { bindPiecesPanel, renderPiecesPanel, type PieceActions } from './panels/piecesPanel';
 import { bindSizeMembershipCard, renderSizeMembershipCard } from './panels/sizeMembership';
 import { formatLengthWithUnit } from '../model/units';
 import type { SketchImage } from '../model/image';
@@ -53,6 +54,8 @@ const CONSTRAINT_ICON_MAP: Record<string, string> = {
 };
 
 export class Sidebar {
+	/** Set by the app, which owns each piece's saved view. */
+	pieceActions?: PieceActions;
 	private container: HTMLElement;
 	private sketch: SketchDocument;
 	private interaction?: CanvasInteraction;
@@ -98,6 +101,7 @@ export class Sidebar {
 
 		this.container.innerHTML = `
 			<div class="sidebar-content">
+				${this.pieceActions ? renderPiecesPanel(this.sketch) : ''}
 				<!-- Active Tool Panel (delegated to active tool) -->
 				${this.renderActiveToolCard()}
 
@@ -135,6 +139,7 @@ export class Sidebar {
 
 		this.bindEvents();
 		bindSizeMembershipCard(this.container, this.sketch);
+		bindPiecesPanel(this.container, this.sketch, this.pieceActions);
 	}
 
 	private getSplineHandlePointIds(): Set<string> {

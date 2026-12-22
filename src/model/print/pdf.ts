@@ -2,6 +2,7 @@ import {
 	PDFDocument,
 	StandardFonts,
 	clip,
+	concatTransformationMatrix,
 	degrees,
 	endPath,
 	popGraphicsState,
@@ -19,11 +20,48 @@ import {
 	type PrintSettings,
 } from './layout';
 
+/** An SVG transform matrix [a, b, c, d, e, f]. */
+export type Matrix = [number, number, number, number, number, number];
+
 /** A shape of the exported SVG, in its coordinates (millimeters, y down). */
-export type Drawable =
+export type Drawable = (
 	| { kind: 'stroke'; d: string; width: number; dash?: number[] }
 	| { kind: 'fill'; d: string }
-	| { kind: 'text'; text: string; x: number; y: number; size: number };
+	| { kind: 'text'; text: string; x: number; y: number; size: number }
+) & {
+	/** Transform of its enclosing groups, such as a piece's placement; absent for none. */
+	matrix?: Matrix;
+};
+
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+
+/** m1 after m2: the matrix of applying m2, then m1. */
+export function multiply(m1: Matrix, m2: Matrix): Matrix {
+	const [a, b, c, d, e, f] = m1;
+	const [A, B, C, D, E, F] = m2;
+	return [a * A + c * B, b * A + d * B, a * C + c * D, b * C + d * D, a * E + c * F + e, b * E + d * F + f];
+}
+
+/** Reads the matrix(), translate() and scale() transforms that export writes. */
+function parseTransform(text: string | undefined): Matrix {
+	let m = IDENTITY;
+	for (const [, fn, args] of (text ?? '').matchAll(/(matrix|translate|scale)\(([^)]*)\)/g)) {
+		const v = args
+			.split(/[\s,]+/)
+			.filter(Boolean)
+			.map(Number);
+		const next: Matrix =
+			fn === 'matrix' && v.length === 6
+				? (v as Matrix)
+				: fn === 'translate'
+					? [1, 0, 0, 1, v[0] ?? 0, v[1] ?? 0]
+					: [v[0] ?? 1, 0, 0, v[1] ?? v[0] ?? 1, 0, 0];
+		m = multiply(m, next);
+	}
+	return m;
+}
+
+const isIdentity = (m: Matrix) => m.every((v, i) => Math.abs(v - IDENTITY[i]) < 1e-12);
 
 export interface PrintArtwork {
 	/** The SVG viewBox: x, y, width, height in millimeters. */
@@ -32,7 +70,8 @@ export interface PrintArtwork {
 }
 
 // Region fills are a screen aid, dimensions and reference images are not printed (yet).
-const SKIPPED_GROUPS = new Set(['regions', 'dimensions']);
+// In a file with several pieces the group ids take the piece id as a prefix (piece_2-regions).
+const SKIPPED_GROUP = /(^|-)(regions|dimensions)$/;
 
 const attributes = (text: string): Record<string, string> =>
 	Object.fromEntries([...text.matchAll(/([\w:-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -54,7 +93,7 @@ export function readExportedSvg(svg: string): PrintArtwork {
 
 	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '');
 	const drawables: Drawable[] = [];
-	const groups: Array<{ skip: boolean; dash?: string }> = [];
+	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix }> = [];
 	const tag = /<(\/?)(g|path|line|circle|ellipse|text)\b([^>]*?)(\/?)>(?:([^<]*)<\/text>)?/g;
 	for (const [, closing, name, attrText, , textContent] of body.matchAll(tag)) {
 		if (name === 'g') {
@@ -63,18 +102,28 @@ export function readExportedSvg(svg: string): PrintArtwork {
 				const a = attributes(attrText);
 				const parent = groups.at(-1);
 				groups.push({
-					skip: (parent?.skip ?? false) || SKIPPED_GROUPS.has(a.id ?? ''),
+					skip: (parent?.skip ?? false) || SKIPPED_GROUP.test(a.id ?? ''),
 					dash: a['stroke-dasharray'] ?? parent?.dash,
+					matrix: multiply(parent?.matrix ?? IDENTITY, parseTransform(a.transform)),
 				});
 			}
 			continue;
 		}
 		if (closing || groups.at(-1)?.skip) continue;
 		const a = attributes(attrText);
+		const groupMatrix = groups.at(-1)?.matrix ?? IDENTITY;
+		const placed = isIdentity(groupMatrix) ? {} : { matrix: groupMatrix };
 		const n = (key: string) => Number(a[key] ?? 0);
 		if (name === 'text') {
 			if (textContent?.trim()) {
-				drawables.push({ kind: 'text', text: textContent.trim(), x: n('x'), y: n('y'), size: n('font-size') || 3 });
+				drawables.push({
+					kind: 'text',
+					text: textContent.trim(),
+					x: n('x'),
+					y: n('y'),
+					size: n('font-size') || 3,
+					...placed,
+				});
 			}
 			continue;
 		}
@@ -95,13 +144,14 @@ export function readExportedSvg(svg: string): PrintArtwork {
 		}
 		if (!d) continue;
 		const filled = a.fill !== undefined && a.fill !== 'none';
-		if (filled) drawables.push({ kind: 'fill', d });
+		if (filled) drawables.push({ kind: 'fill', d, ...placed });
 		if (a.stroke !== undefined && a.stroke !== 'none' && n('stroke-width') > 0) {
 			drawables.push({
 				kind: 'stroke',
 				d,
 				width: n('stroke-width'),
 				dash: dashOf(a['stroke-dasharray'] ?? groups.at(-1)?.dash),
+				...placed,
 			});
 		}
 	}
@@ -160,7 +210,17 @@ export async function buildPrintPdf(artwork: PrintArtwork, settings: PrintSettin
 			page.pushOperators(pushGraphicsState(), rectangle(m, m, L.cw, L.ch), clip(), endPath());
 			// SVG point (sx, sy) lands at X(off + (sx - vx) k), Y(off + (sy - vy) k).
 			const origin = { x: X(L.off[0] - vx * k), y: PH - Y(L.off[1] - vy * k), scale: k };
+			// SVG to page: A(u, v) = (origin.x + k u, origin.y - k v). A group matrix M is drawn as the
+			// page transform A M A⁻¹ around the shape.
+			const toPage: Matrix = [k, 0, 0, -k, origin.x, origin.y];
+			const fromPage: Matrix = [1 / k, 0, 0, -1 / k, -origin.x / k, origin.y / k];
 			for (const shape of artwork.drawables) {
+				if (shape.matrix) {
+					page.pushOperators(
+						pushGraphicsState(),
+						concatTransformationMatrix(...multiply(multiply(toPage, shape.matrix), fromPage))
+					);
+				}
 				if (shape.kind === 'stroke') {
 					page.drawSvgPath(shape.d, {
 						...origin,
@@ -176,6 +236,7 @@ export async function buildPrintPdf(artwork: PrintArtwork, settings: PrintSettin
 					const y = PH - Y(L.off[1] + (shape.y - vy) * k) - size * 0.35;
 					page.drawText(shape.text, { x, y, size, font, color: ink });
 				}
+				if (shape.matrix) page.pushOperators(popGraphicsState());
 			}
 			if (poster && settings.join === 'overlap' && settings.shadeOverlap) {
 				const shade = { color: black, opacity: 0.12 };

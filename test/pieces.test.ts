@@ -1,0 +1,126 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { SketchDocument } from '../src/model/sketch';
+import { overlappingPieces, placePoint, readPieces, relativePlacement } from '../src/model/pieces';
+import { addPiece, deletePiece, setPiecePlacement, switchPiece } from '../src/model/pieceOperations';
+import { applySketchParameters } from '../src/model/parameterOperations';
+import { readExportedSvg } from '../src/model/print/pdf';
+
+const view = { panX: 0, panY: 0, zoom: 1 };
+
+function square(sketch: SketchDocument, size: number) {
+	const pts = [
+		[0, 0],
+		[size, 0],
+		[size, size],
+		[0, size],
+	].map(([x, y]) => sketch.addPoint({ x, y }));
+	for (let i = 0; i < 4; i++) sketch.addLine(pts[i].id, pts[(i + 1) % 4].id);
+}
+
+describe('placements', () => {
+	it('maps one piece into another frame', () => {
+		const base = { x: 100, y: 0, rotation: 90 };
+		const other = { x: 100, y: 50, rotation: 90 };
+		const rel = relativePlacement(base, other);
+		// Other's origin is 50 up on the sheet: in base's rotated frame that is +x.
+		assert.ok(Math.abs(rel.x - 50) < 1e-9 && Math.abs(rel.y) < 1e-9 && rel.rotation === 0);
+		const p = placePoint({ x: 10, y: 0, rotation: 90 }, 1, 0);
+		assert.ok(Math.abs(p.x - 10) < 1e-9 && Math.abs(p.y - 1) < 1e-9);
+	});
+
+	it('reads untrusted pieces and falls back to one piece', () => {
+		assert.equal(readPieces(undefined, undefined).pieces.length, 1);
+		const read = readPieces(
+			[
+				{ id: 'a', name: 'Front', placement: { x: 'no' } },
+				{ id: 'a', name: 'dup' },
+				{ id: 'b', name: '', snapshot: { points: [] } },
+			],
+			'b'
+		);
+		assert.deepEqual(
+			read.pieces.map(p => [p.id, p.name, p.placement.x]),
+			[
+				['a', 'Front', 0],
+				['b', 'Piece 2', 0],
+			]
+		);
+		assert.equal(read.activeId, 'b');
+		assert.equal(read.pieces[1].snapshot, undefined);
+	});
+});
+
+describe('pattern pieces', () => {
+	it('keeps each piece apart, with shared parameters', () => {
+		const sketch = new SketchDocument();
+		applySketchParameters(sketch, [{ name: 'w', expression: '10' }]);
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back');
+		assert.equal(back.placement.x, 90);
+
+		switchPiece(sketch, back.id, view);
+		assert.equal(sketch.points.size, 0);
+		assert.equal(sketch.parameters.get('w')?.value, 10);
+		square(sketch, 10);
+		applySketchParameters(sketch, [{ name: 'w', expression: '20' }]);
+
+		switchPiece(sketch, 'piece_1', view);
+		assert.equal(sketch.points.size, 4);
+		assert.equal(sketch.parameters.get('w')?.value, 20);
+		assert.equal(sketch.pieces.find(p => p.id === back.id)!.snapshot!.points.length, 4);
+	});
+
+	it('saves every piece and reopens on the active one', () => {
+		const sketch = new SketchDocument();
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back');
+		switchPiece(sketch, back.id, view);
+		square(sketch, 10);
+		setPiecePlacement(sketch, back.id, { x: 100, y: 20, rotation: 90 });
+
+		const svg = sketch.exportSVG();
+		assert.match(svg, /<g id="piece_1" data-piece-name="Piece 1"/);
+		assert.match(svg, /<g id="piece_2" data-piece-name="Back" transform="matrix\(0 -1 1 0 100 -20\)"/);
+		assert.match(svg, /<g id="piece_2-solid"/);
+
+		const reopened = new SketchDocument();
+		assert.equal(reopened.importSVG(svg).success, true);
+		assert.equal(reopened.activePieceId, back.id);
+		assert.equal(reopened.points.size, 4);
+		assert.deepEqual(
+			reopened.pieces.map(p => p.name),
+			['Piece 1', 'Back']
+		);
+		switchPiece(reopened, 'piece_1', view);
+		assert.ok([...reopened.points.values()].some(p => p.x === 40));
+	});
+
+	it('prints pieces at their place on the sheet', () => {
+		const sketch = new SketchDocument();
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back');
+		setPiecePlacement(sketch, back.id, { x: 100, y: 0, rotation: 0 });
+		switchPiece(sketch, back.id, view);
+		square(sketch, 10);
+		const art = readExportedSvg(sketch.exportSVG(undefined, 1, { regions: false, padding: 0 }));
+		const [x, , w] = art.viewBox;
+		assert.ok(Math.abs(x - 0) < 0.5 && Math.abs(w - 110) < 0.5, `${x} ${w}`);
+		assert.ok(art.drawables.some(d => d.matrix && d.matrix[4] === 100));
+	});
+
+	it('warns when pieces overlap and deletes all but the last piece', () => {
+		const sketch = new SketchDocument();
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back', 'piece_1');
+		assert.deepEqual(overlappingPieces(sketch), []);
+		setPiecePlacement(sketch, back.id, { x: 20, y: 20, rotation: 0 });
+		assert.deepEqual(overlappingPieces(sketch), [['piece_1', back.id]]);
+
+		deletePiece(sketch, 'piece_1', view);
+		assert.equal(sketch.activePieceId, back.id);
+		assert.equal(sketch.points.size, 4);
+		assert.equal(deletePiece(sketch, back.id, view), undefined);
+		assert.equal(sketch.pieces.length, 1);
+	});
+});

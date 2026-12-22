@@ -73,6 +73,19 @@
 			"$ref": "#/$defs/sizeSettings",
 			"x-since": 4
 		},
+		"pieces": {
+			"description": "PCE-1. Every pattern piece, in list order. The active piece's geometry is snapshot; each other piece carries its own. Absent: one piece holding snapshot.",
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/piece"
+			},
+			"x-since": 4
+		},
+		"activePiece": {
+			"description": "Id of the piece whose geometry is snapshot.",
+			"type": "string",
+			"x-since": 4
+		},
 		"snapshot": {
 			"$ref": "#/$defs/snapshot"
 		}
@@ -1959,6 +1972,63 @@
 					"items": {
 						"type": "string"
 					}
+				}
+			}
+		},
+		"piece": {
+			"type": "object",
+			"required": [
+				"id",
+				"name",
+				"placement"
+			],
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"name": {
+					"type": "string"
+				},
+				"placement": {
+					"description": "PCE-3. The piece's frame on the shared sheet: origin in mm, rotation in degrees counterclockwise.",
+					"type": "object",
+					"required": [
+						"x",
+						"y",
+						"rotation"
+					],
+					"properties": {
+						"x": {
+							"type": "number"
+						},
+						"y": {
+							"type": "number"
+						},
+						"rotation": {
+							"type": "number"
+						}
+					}
+				},
+				"view": {
+					"description": "PCE-4. Saved view of the piece.",
+					"type": "object",
+					"properties": {
+						"panX": {
+							"type": "number"
+						},
+						"panY": {
+							"type": "number"
+						},
+						"zoom": {
+							"type": "number",
+							"exclusiveMinimum": 0
+						}
+					}
+				},
+				"snapshot": {
+					"description": "Geometry of an inactive piece, in the snapshot format without parameters (they are shared, PCE-6). Absent on the active piece.",
+					"$ref": "#/$defs/snapshot"
 				}
 			}
 		}

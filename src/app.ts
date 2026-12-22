@@ -1,3 +1,4 @@
+import { AABB } from './math/aabb';
 import { Vec2, type XY } from './math/vector';
 import './style.css';
 import { DEFAULT_ZOOM } from './constants';
@@ -28,6 +29,9 @@ import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from
 import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
+import { defaultPieces, pieceSnapshot, placePoint, relativePlacement } from './model/pieces';
+import { addPiece, deletePiece, pieceBackdropMarkup, switchPiece } from './model/pieceOperations';
+import { buildSketchArtwork } from './model/io/svgIO';
 import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
@@ -372,7 +376,14 @@ function initApp(options: SketcherOptions): void {
 	let savedSketch = '';
 	// Settings saved with the file count too, not only the drawing.
 	const savedState = () =>
-		JSON.stringify([sketch.takeSnapshot(), sketch.sizeSettings, sketch.displaySettings, sketch.printSettings]);
+		JSON.stringify([
+			sketch.takeSnapshot(),
+			sketch.sizeSettings,
+			sketch.displaySettings,
+			sketch.printSettings,
+			sketch.pieces,
+			sketch.activePieceId,
+		]);
 	const markSaved = () => {
 		savedSketch = savedState();
 	};
@@ -429,7 +440,77 @@ function initApp(options: SketcherOptions): void {
 	});
 	updateDofStatus();
 
+	// Inactive pieces drawn dimmed in the active piece's frame (PCE-5); rebuilt only when they change.
+	const snapshotIds = new WeakMap<object, number>();
+	let nextSnapshotId = 0;
+	let backdropKey = '';
+	const updatePieceBackdrop = () => {
+		const key = JSON.stringify([
+			sketch.activePieceId,
+			sketch.pieces.map(p => [
+				p.id,
+				p.placement,
+				p.snapshot && (snapshotIds.get(p.snapshot) ?? snapshotIds.set(p.snapshot, ++nextSnapshotId).get(p.snapshot)),
+			]),
+			sketch.getAllParameters().map(p => p.value),
+		]);
+		if (key === backdropKey) return;
+		backdropKey = key;
+		renderer.setPieceBackdrop(
+			pieceBackdropMarkup(sketch, pieceSketch =>
+				buildSketchArtwork(pieceSketch, undefined, 1, { regions: false, dimensions: false, images: false })
+			)
+		);
+	};
+	const currentView = () => ({ panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom });
+	const showView = (view: { panX: number; panY: number; zoom: number } | undefined) => {
+		if (view) {
+			viewport.panX = view.panX;
+			viewport.panY = view.panY;
+			viewport.zoom = view.zoom;
+			interaction.render();
+		} else {
+			interaction.fitToView(false);
+		}
+	};
+	sidebar.pieceActions = {
+		switchTo: id => {
+			interaction.setTool('select');
+			showView(switchPiece(sketch, id, currentView()));
+			updateUndoRedoButtons();
+		},
+		add: copyOf => {
+			const source = copyOf && sketch.pieces.find(p => p.id === copyOf);
+			const piece = addPiece(sketch, source ? `${source.name} copy` : `Piece ${sketch.pieces.length + 1}`, copyOf);
+			interaction.setTool('select');
+			showView(switchPiece(sketch, piece.id, currentView()));
+			updateUndoRedoButtons();
+		},
+		remove: id => {
+			const piece = sketch.pieces.find(p => p.id === id);
+			if (!piece || !window.confirm(`Delete the piece ${piece.name}? This cannot be undone.`)) return;
+			const wasActive = id === sketch.activePieceId;
+			const view = deletePiece(sketch, id, currentView());
+			if (wasActive) showView(view);
+			updateUndoRedoButtons();
+		},
+		showAll: () => {
+			const base = sketch.pieces.find(p => p.id === sketch.activePieceId)!.placement;
+			const bounds = new AABB();
+			for (const piece of sketch.pieces) {
+				const relative = relativePlacement(base, piece.placement);
+				for (const point of pieceSnapshot(sketch, piece.id)?.points ?? []) {
+					bounds.addPoint(placePoint(relative, point.x, point.y));
+				}
+			}
+			if (!Number.isFinite(bounds.min.x)) return;
+			const target = viewport.getTargetFit(bounds);
+			interaction.animateViewportTo(target.panX, target.panY, target.zoom);
+		},
+	};
+
 	sketch.onChange(() => {
+		updatePieceBackdrop();
 		solverTime.textContent = `${sketch.lastSolveTimeMs.toFixed(2)} ms`;
 		if (interaction.activeTool === 'transform' || interaction.activeTool === 'image') interaction.render();
 		else renderer.render(sketch, viewport);
@@ -696,6 +777,9 @@ function initApp(options: SketcherOptions): void {
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
+		const fresh = defaultPieces();
+		sketch.pieces = fresh.pieces;
+		sketch.activePieceId = fresh.activeId;
 		sketch.setSizeSettings(EMPTY_SIZE_SETTINGS);
 		prepareProject();
 		markSaved();
