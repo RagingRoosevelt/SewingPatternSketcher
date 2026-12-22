@@ -2206,6 +2206,15 @@ textarea.pattern-num-input {
 	flex-shrink: 0;
 }
 
+/* An error is read in full: it wraps instead of being cut off. */
+.dim-eval-preview.error {
+	height: auto;
+	min-height: 26px;
+	padding: 3px 6px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
 .dim-eval-preview.hidden {
 	display: none !important;
 }

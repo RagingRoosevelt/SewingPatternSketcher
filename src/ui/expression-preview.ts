@@ -59,10 +59,18 @@ export function updateExpressionPreview(
 			return { isValid: false, error: 'Non-finite result' };
 		}
 	} else {
-		previewEl.textContent = `! ${res.error ?? 'Invalid expression'}`;
+		previewEl.textContent = `! ${readableError(res.error)}`;
 		previewEl.classList.remove('hidden');
 		previewEl.classList.add('error');
 		wrapperEl?.classList.add('error');
 		return { isValid: false, error: res.error };
 	}
+}
+
+/** The error for a person typing: no character positions, and a pointer to Tab completion. */
+export function readableError(error: string | undefined): string {
+	if (!error) return 'Invalid expression';
+	const unknown = error.match(/^Unknown parameter '([^']+)'/);
+	if (unknown) return `No parameter named '${unknown[1]}' (Tab completes names)`;
+	return error.replace(/ at (index|position) \d+$/, '');
 }

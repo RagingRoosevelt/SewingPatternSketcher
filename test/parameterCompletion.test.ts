@@ -34,3 +34,12 @@ describe('parameter name completion', () => {
 		assert.equal(completeParameter('wid', 1, names), null);
 	});
 });
+
+describe('expression error text', () => {
+	it('names an unknown parameter without a character position and points to Tab', async () => {
+		const { readableError } = await import('../src/ui/expression-preview');
+		assert.equal(readableError("Unknown parameter 'sea' at index 3"), "No parameter named 'sea' (Tab completes names)");
+		assert.equal(readableError('Unexpected token at position 4'), 'Unexpected token');
+		assert.equal(readableError(undefined), 'Invalid expression');
+	});
+});
