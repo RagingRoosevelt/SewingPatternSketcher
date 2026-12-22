@@ -207,7 +207,7 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
 - **PRT-7 Alignment marks.** Optional alignment keys at a quarter and three quarters along each
   join (crosshairs, diamonds whose halves meet across a trimmed join, or circles), join labels
   naming the neighboring page numbers, and a scale box on each page to check the print scale: a
-  white square labeled with its size (1, 2 or 4 in; 2, 5 or 10 cm). In the layout editor each
+  white square labeled with its size (1, 1 1/2, 2 or 4 in; 2, 5 or 10 cm). In the layout editor each
   page's box can be dragged anywhere on the page's printable area, and right-clicking it chooses
   its size; unmoved, it sits at the bottom left, clear of the overlap, 2 in or 5 cm by the layout's
   unit. A full-size print keeps a scale bar (1 in or 20 mm) in its margin.

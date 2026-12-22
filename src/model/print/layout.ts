@@ -27,6 +27,7 @@ export interface PrintSettings {
 /** The scale box sizes: a square this many millimeters wide, to measure after printing (PRT-7). */
 export const SCALE_BOX_SIZES = {
 	'1in': { mm: 25.4, label: '1 in' },
+	'1.5in': { mm: 38.1, label: '1 1/2 in' },
 	'2in': { mm: 50.8, label: '2 in' },
 	'4in': { mm: 101.6, label: '4 in' },
 	'2cm': { mm: 20, label: '2 cm' },
