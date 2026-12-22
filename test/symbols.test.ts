@@ -76,6 +76,8 @@ describe('pattern symbols', () => {
 		const dart = addDart(sketch, { x: 90, y: 0 }, { x: 100, y: -80 }, 20, edge.id)!;
 		assert.ok(dart);
 		assert.equal(sketch.lines.has(edge.id), false);
+		// The split edge keeps both of its corners, even one no other line uses.
+		assert.ok(sketch.points.has(edge.p1Id) && sketch.points.has(edge.p2Id));
 		const pt = (id: string) => sketch.points.get(id)!;
 		const { e1, e2, point, apex } = dart.points;
 		close(pt(e1).x, 90);

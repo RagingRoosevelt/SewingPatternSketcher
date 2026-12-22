@@ -585,7 +585,8 @@ export function addDart(
 	if (edge && edgeP1 && edgeP2) {
 		const lineType = edge.lineType;
 		// shortcut: constraints on the split line are dropped with it; re-add them to the parts if needed.
-		sketch.removeEntity(edge.id);
+		// Keep the edge's corners: they may belong to no other line.
+		sketch.removeEntity(edge.id, new Set([edgeP1.id, edgeP2.id]));
 		const a = sketch.addLine(edgeP1.id, e1.id, lineType);
 		const b = sketch.addLine(e2.id, edgeP2.id, lineType);
 		sketch.addCollinearConstraint(a.id, b.id);
@@ -659,6 +660,14 @@ export function addDoubleDart(sketch: SketchDocument, apex1At: XY, apex2At: XY, 
 	sketch.commitTransaction();
 	sketch.notify();
 	return dart;
+}
+
+/** The points and lines a dart is built from (not the piece edges it splits). */
+export function dartParts(sketch: SketchDocument, dart: DartSymbol): { pointIds: string[]; lineIds: string[] } {
+	const pointIds = Object.values(dart.points).filter((id): id is string => !!id && sketch.points.has(id));
+	const own = new Set(pointIds);
+	const lineIds = [...sketch.lines.values()].filter(l => own.has(l.p1Id) && own.has(l.p2Id)).map(l => l.id);
+	return { pointIds, lineIds };
 }
 
 /** Changes a symbol's options as an undoable edit. */
