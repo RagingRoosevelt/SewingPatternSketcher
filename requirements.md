@@ -206,8 +206,10 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   next page covers) or trim and butt. Optional dashed cut lines. In a tiled layout only joins a
   piece crosses (its box covers both pages) get shading, cut lines, alignment keys and join
   labels; pages that need not be joined there show none.
-- **PRT-7 Alignment marks.** Optional alignment keys at a quarter and three quarters along each
-  join (crosshairs, diamonds whose halves meet across a trimmed join, or circles), join labels
+- **PRT-7 Alignment marks.** Optional alignment keys, by default at a quarter and three quarters
+  along each join; in the layout editor each key can be dragged along its join, right-clicking it
+  removes it, and right-clicking a page adds one on the page's nearest join (saved per layout).
+  Keys are crosshairs, diamonds whose halves meet across a trimmed join, or circles; plus join labels
   naming the neighboring page numbers, and a scale box on each page to check the print scale: a
   white square labeled with its size. Sizes come in pairs, 1 in / 2.5 cm, 1 1/2 in / 4 cm,
   2 in / 5 cm and 4 in / 10 cm; the PDF prints the one for the layout's unit, and the layout
@@ -275,7 +277,8 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   orientation, margins and join settings (PRT-3, PRT-6); with overlap joins the map shades the
   overlap strip wherever a piece crosses from one page to the next. A Show margins toggle draws
   each whole sheet behind its printable area, so the margins show; it is a view choice and is not
-  saved. Each piece's name prints on the piece, upright (18 pt Helvetica by default); on the map it shows at its print
+  saved. The map zooms with the scroll wheel about the pointer and pans with the middle button;
+  Fit shows the whole grid again. Each piece's name prints on the piece, upright (18 pt Helvetica by default); on the map it shows at its print
   size and can be dragged anywhere inside the piece's box, and right-clicking it picks its font
   (Helvetica, Times or Courier) and size (12 to 72 pt); spot, font and size are saved per layout.
   Each page size is a chip with a

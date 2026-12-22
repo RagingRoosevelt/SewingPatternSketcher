@@ -17,6 +17,8 @@ import {
 	keyPath,
 	keyPoints,
 	layoutPages,
+	type JoinSide,
+	KEY_RADIUS,
 	scaleBoxAt,
 	scaleBoxSide,
 	type PageLayout,
@@ -239,6 +241,27 @@ export const PRINT_FONTS = {
 } as const;
 export type PrintFont = keyof typeof PRINT_FONTS;
 
+/**
+ * Pieces' boxes in grid points, and which joins need joining: a join gets shading, keys, cut lines
+ * and labels only where a piece covers both of its pages; with no pieces named, every join does.
+ */
+export function joinsNeeded(artwork: PrintArtwork, L: PageLayout) {
+	const [vx, vy] = artwork.viewBox;
+	const k = POINTS_PER_MM;
+	// shortcut: uses each piece's bounding box, so a piece's empty corner can still call for a join.
+	const boxes = (artwork.labels ?? []).map(({ box }) => [
+		L.off[0] + (box[0] - vx) * k,
+		L.off[1] + (box[1] - vy) * k,
+		L.off[0] + (box[2] - vx) * k,
+		L.off[1] + (box[3] - vy) * k,
+	]);
+	const onPage = (b: number[], r: number, c: number) =>
+		b[2] > c * L.step[0] && b[0] < c * L.step[0] + L.cw && b[3] > r * L.step[1] && b[1] < r * L.step[1] + L.ch;
+	const joined = (r: number, c: number, side: JoinSide) =>
+		!boxes.length || boxes.some(b => onPage(b, r, c) && (side === 'right' ? onPage(b, r, c + 1) : onPage(b, r + 1, c)));
+	return { boxes, onPage, joined };
+}
+
 /** Builds the PDF: true scale, one page or tiled with joins, keys, labels and scale bars. */
 export async function buildPrintPdf(
 	artwork: PrintArtwork,
@@ -266,21 +289,9 @@ export async function buildPrintPdf(
 	const poster = settings.mode === 'poster';
 	const [vx, vy] = artwork.viewBox;
 	const k = POINTS_PER_MM;
-	// Pieces' boxes in grid points. A join gets shading, keys, cut lines and labels only where a piece
-	// covers both of its pages; with no pieces named, every join does.
-	// shortcut: uses each piece's bounding box, so a piece's empty corner can still call for a join.
-	const boxes = (artwork.labels ?? []).map(({ box }) => [
-		L.off[0] + (box[0] - vx) * k,
-		L.off[1] + (box[1] - vy) * k,
-		L.off[0] + (box[2] - vx) * k,
-		L.off[1] + (box[3] - vy) * k,
-	]);
-	const onPage = (b: number[], r: number, c: number) =>
-		b[2] > c * L.step[0] && b[0] < c * L.step[0] + L.cw && b[3] > r * L.step[1] && b[1] < r * L.step[1] + L.ch;
-	const joined = (r: number, c: number, side: 'right' | 'down') =>
-		!boxes.length || boxes.some(b => onPage(b, r, c) && (side === 'right' ? onPage(b, r, c + 1) : onPage(b, r + 1, c)));
-	const keys = poster ? keyPoints(L, joined) : [];
-	const keyR = 13;
+	const { boxes, onPage, joined } = joinsNeeded(artwork, L);
+	const keys = poster ? keyPoints(L, joined, settings.keys) : [];
+	const keyR = KEY_RADIUS;
 	const fs = clamp(m * 0.45, 5, 9);
 	const roomy = m >= fs * 1.6;
 	const pageNo = (r: number, c: number) => r * L.cols + c + 1;

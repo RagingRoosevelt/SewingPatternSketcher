@@ -3746,3 +3746,19 @@ input.parameter-name-fixed {
 	stroke-dasharray: 4 3;
 	vector-effect: non-scaling-stroke;
 }
+
+/* An alignment key on the layout map, dragged along its join (PRT-7). */
+.print-map-key {
+	cursor: grab;
+}
+
+.print-map-key path {
+	fill: none;
+	stroke: var(--cad-blue);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+.print-map-key-hit {
+	fill: transparent;
+}

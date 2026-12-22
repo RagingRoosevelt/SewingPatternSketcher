@@ -3,6 +3,7 @@ import {
 	PAPERS,
 	POINTS_PER_MM,
 	readPrintSettings,
+	readJoinMarks,
 	readScaleBoxes,
 	type PaperId,
 	type ScaleBox,
@@ -49,6 +50,8 @@ export interface PrintLayout {
 	pieces: Record<string, LayoutPlacement>;
 	/** Scale boxes moved, resized or removed (null) from their default, keyed "row,column" (PRT-7). */
 	scaleBoxes?: Record<string, ScaleBox | null>;
+	/** Alignment keys moved, added or removed, keyed "row,column,right|down" of the join: mm along it (PRT-7). */
+	keys?: Record<string, number[]>;
 }
 
 export interface PrintLayouts {
@@ -121,7 +124,7 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 	const known = (id: string) => id in PAPERS || customPageSizes.some(p => p.id === id);
 	const layouts: PrintLayout[] = [];
 	for (const l of Array.isArray(r.layouts) ? r.layouts : []) {
-		const { pageId, settings, pieces, scaleBoxes } = (l ?? {}) as Record<string, unknown>;
+		const { pageId, settings, pieces, scaleBoxes, keys } = (l ?? {}) as Record<string, unknown>;
 		if (typeof pageId !== 'string' || !known(pageId) || layouts.some(x => x.pageId === pageId)) continue;
 		const s = readPrintSettings(settings);
 		const placements: Record<string, LayoutPlacement> = {};
@@ -159,6 +162,7 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 			},
 			pieces: placements,
 			...(scaleBoxes ? { scaleBoxes: readScaleBoxes(scaleBoxes) } : {}),
+			...(keys ? { keys: readJoinMarks(keys) } : {}),
 		});
 	}
 	const activePage = layouts.some(l => l.pageId === r.activePage)
@@ -307,5 +311,12 @@ export function nameStyle(p: LayoutPlacement): { font: PrintFont; size: number }
 
 /** Print settings for printing a layout: poster mode, its page size, the pieces at the grid's corner. */
 export function layoutPrintSettings(layout: PrintLayout, base: PrintSettings): PrintSettings {
-	return { ...base, ...layout.settings, mode: 'poster', placement: { x: 0, y: 0 }, scaleBoxes: layout.scaleBoxes };
+	return {
+		...base,
+		...layout.settings,
+		mode: 'poster',
+		placement: { x: 0, y: 0 },
+		scaleBoxes: layout.scaleBoxes,
+		keys: layout.keys,
+	};
 }

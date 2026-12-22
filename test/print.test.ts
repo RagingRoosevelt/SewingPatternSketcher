@@ -6,7 +6,9 @@ import { SketchDocument } from '../src/model/sketch';
 import {
 	DEFAULT_PRINT_SETTINGS,
 	POINTS_PER_MM,
+	joinMarks,
 	keyPoints,
+	readJoinMarks,
 	layoutPages,
 	readPrintSettings,
 	type PrintSettings,
@@ -63,6 +65,23 @@ describe('layoutPages', () => {
 		assert.equal(keyPoints(L).length, 8);
 		// Only joins a piece crosses get keys: here just the one right of the first page.
 		assert.equal(keyPoints(L, (r, c, side) => r === 0 && c === 0 && side === 'right').length, 2);
+	});
+
+	it('puts keys where the layout saved them, kept on their join', () => {
+		const L = layoutPages(14 * inch, 18 * inch, settings({ orientation: 'portrait' }))!;
+		const marks = joinMarks(L, undefined, { '0,0,right': [10, 9999], '0,0,down': [] });
+		const right = marks.filter(m => m.join === '0,0,right');
+		assert.deepEqual(
+			right.map(m => [m.x, m.y]),
+			[
+				[L.step[0] + L.ov / 2, 10 * POINTS_PER_MM],
+				[L.step[0] + L.ov / 2, L.ch],
+			]
+		);
+		// A join whose keys were all removed has none; the others keep their two.
+		assert.equal(marks.filter(m => m.join === '0,0,down').length, 0);
+		assert.equal(marks.length, 2 + 0 + 2 + 2);
+		assert.deepEqual(readJoinMarks({ '0,0,right': [1, 'x', 2], bad: [1], '1,0,down': 3 }), { '0,0,right': [1, 2] });
 	});
 });
 

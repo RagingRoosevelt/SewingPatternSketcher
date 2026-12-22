@@ -1,5 +1,9 @@
 import { ICONS } from './icons';
 import {
+	joinKey,
+	joinMarks,
+	KEY_RADIUS,
+	keyPath,
 	PAPERS,
 	POINTS_PER_MM,
 	readPrintSettings,
@@ -7,13 +11,14 @@ import {
 	scaleBoxAt,
 	scaleBoxKey,
 	scaleBoxSide,
+	type JoinSide,
 	type PageLayout,
 	type PrintSettings,
 	type ScaleBox,
 	type ScaleBoxSize,
 } from '../model/print/layout';
-import { showSelectMenu } from './selectOtherMenu';
-import { planPrint, PRINT_FONTS, type PrintArtwork, type PrintFont } from '../model/print/pdf';
+import { showSelectMenu, type MenuEntry } from './selectOtherMenu';
+import { joinsNeeded, planPrint, PRINT_FONTS, type PrintArtwork, type PrintFont } from '../model/print/pdf';
 import {
 	completePlacements,
 	composeLayoutArtwork,
@@ -95,7 +100,10 @@ export function printLayoutsDialogMarkup(): string {
 					</aside>
 					<div class="layout-editor-main">
 						<svg class="layout-map" id="layout-map" tabindex="0" role="application" aria-label="Page map: drag pieces or use the arrow keys to move the selected piece"></svg>
-						<p class="print-caption" id="layout-caption" aria-live="polite"></p>
+						<div class="print-place">
+							<p class="print-caption" id="layout-caption" aria-live="polite"></p>
+							<button type="button" class="btn-header" id="btn-layout-fit" title="Scroll to zoom, middle-drag to pan">Fit</button>
+						</div>
 					</div>
 				</div>
 			</form>
@@ -212,6 +220,8 @@ export function bindPrintLayoutsDialog(
 	};
 
 	let drag: { id: string; x: number; y: number; start: LayoutPlacement; moved: boolean } | null = null;
+	// The map's zoomed or panned viewBox; null shows the whole grid.
+	let view: { x: number; y: number; w: number; h: number } | null = null;
 	const render = () => {
 		const l = current();
 		if (!l) return;
@@ -242,6 +252,7 @@ export function bindPrintLayoutsDialog(
 				L: P,
 				width: Math.max((P.cols - 1) * P.step[0] + P.cw, plan.width),
 				height: Math.max((P.rows - 1) * P.step[1] + P.ch, plan.height),
+				joined: joinsNeeded(art, P).joined,
 			};
 			frozenGrid = grid;
 		}
@@ -249,7 +260,9 @@ export function bindPrintLayoutsDialog(
 		const k = POINTS_PER_MM;
 		// With margins shown, each whole sheet is drawn behind its printable area.
 		const pad = 8 + (showMargins.checked ? L.margin : 0);
-		map.setAttribute('viewBox', `${-pad} ${-pad} ${width + 2 * pad} ${height + 2 * pad}`);
+		// The whole grid, unless zoomed or panned.
+		const box = view ?? { x: -pad, y: -pad, w: width + 2 * pad, h: height + 2 * pad };
+		map.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
 		if (showMargins.checked) {
 			for (let r = 0; r < L.rows; r++) {
 				for (let c = 0; c < L.cols; c++) {
@@ -296,6 +309,7 @@ export function bindPrintLayoutsDialog(
 				}
 			}
 		}
+		const names: Element[] = [];
 		for (const p of pieces) {
 			const m = layoutMatrix(all[p.id]);
 			const g = el(
@@ -331,7 +345,10 @@ export function bindPrintLayoutsDialog(
 				map
 			);
 			name.textContent = p.name;
+			names.push(name);
 		}
+		// Names above every piece, so another piece's box never hides one from the pointer.
+		map.append(...names);
 		// Each page's scale box, on top so it can be dragged off the artwork (PRT-7).
 		if (s.scaleBar) {
 			for (let r = 0; r < L.rows; r++) {
@@ -350,6 +367,16 @@ export function bindPrintLayoutsDialog(
 					el('text', { x: x + size / 2, y: y + size / 2 - 8 }, g).textContent = inch;
 					el('text', { x: x + size / 2, y: y + size / 2 + 8 }, g).textContent = metric;
 				}
+			}
+		}
+		// Alignment keys where pages join: drag one along its join (PRT-7).
+		if (s.marks.length) {
+			const kind = s.marks[0];
+			for (const m of joinMarks(L, grid.joined, l.keys)) {
+				const g = el('g', { class: 'print-map-key', 'data-key': `${m.join}|${m.index}` }, map);
+				el('title', {}, g).textContent = 'Alignment mark: drag along the join, right-click to remove';
+				el('circle', { cx: m.x, cy: m.y, r: KEY_RADIUS, class: 'print-map-key-hit' }, g);
+				el('path', { d: keyPath(kind, m.x, m.y, KEY_RADIUS) }, g);
 			}
 		}
 		const count = L.cols * L.rows;
@@ -437,6 +464,7 @@ export function bindPrintLayoutsDialog(
 		const page = target.closest<HTMLElement>('[data-page]')?.getAttribute('data-page');
 		if (!page) return;
 		layouts.activePage = page;
+		view = null;
 		save();
 		fill();
 		render();
@@ -485,7 +513,12 @@ export function bindPrintLayoutsDialog(
 		b.addEventListener('click', () => rotateSelected(Number(b.dataset.rotate)));
 	});
 
-	let frozenGrid: { L: PageLayout; width: number; height: number } | null = null;
+	let frozenGrid: {
+		L: PageLayout;
+		width: number;
+		height: number;
+		joined: (r: number, c: number, side: JoinSide) => boolean;
+	} | null = null;
 	const toMap = (e: PointerEvent) => {
 		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
 		return { x: point.x, y: point.y };
@@ -493,6 +526,24 @@ export function bindPrintLayoutsDialog(
 	const pairLabel = (size: ScaleBoxSize) => `${SCALE_BOX_SIZES[size].in[1]} / ${SCALE_BOX_SIZES[size].mm[1]}`;
 	let boxDrag: { key: string; x: number; y: number; start: ScaleBox } | null = null;
 	let nameDrag: string | null = null;
+	let markDrag: { join: string; index: number } | null = null;
+	let pan: { x: number; y: number; start: { x: number; y: number; w: number; h: number }; scale: number } | null = null;
+	/** A join's saved key positions (mm along it), its defaults until first changed. */
+	const joinPositions = (join: string) => {
+		const L = frozenGrid!.L;
+		const length = (join.endsWith('right') ? L.ch : L.cw) / POINTS_PER_MM;
+		return [...(layout().keys?.[join] ?? [length * 0.25, length * 0.75])];
+	};
+	const setJoinPositions = (join: string, positions: number[]) => {
+		layout().keys = { ...layout().keys, [join]: positions };
+	};
+	/** mm along a join for a map point, kept on the join. */
+	const alongJoin = (join: string, p: { x: number; y: number }) => {
+		const L = frozenGrid!.L;
+		const [r, c, side] = join.split(',');
+		const t = side === 'right' ? p.y - Number(r) * L.step[1] : p.x - Number(c) * L.step[0];
+		return Math.min(side === 'right' ? L.ch : L.cw, Math.max(0, t)) / POINTS_PER_MM;
+	};
 	const scaleBoxOf = (target: EventTarget | null) => {
 		const key = (target as Element | null)?.closest?.('[data-scale-box]')?.getAttribute('data-scale-box');
 		if (!key || !frozenGrid) return null;
@@ -508,7 +559,29 @@ export function bindPrintLayoutsDialog(
 	map.addEventListener(
 		'pointerdown',
 		e => {
+			if (e.button === 1) {
+				// Middle button pans the map.
+				e.preventDefault();
+				e.stopImmediatePropagation();
+				const vb = map.viewBox.baseVal;
+				pan = {
+					x: e.clientX,
+					y: e.clientY,
+					start: { x: vb.x, y: vb.y, w: vb.width, h: vb.height },
+					scale: map.getScreenCTM()!.a,
+				};
+				map.setPointerCapture(e.pointerId);
+				return;
+			}
 			if (e.button !== 0) return;
+			const mark = (e.target as Element).closest?.('[data-key]')?.getAttribute('data-key');
+			if (mark) {
+				const [join, index] = mark.split('|');
+				markDrag = { join, index: Number(index) };
+				e.stopImmediatePropagation();
+				map.setPointerCapture(e.pointerId);
+				return;
+			}
 			const nameOf = (e.target as Element).closest?.('[data-piece-label]')?.getAttribute('data-piece-label');
 			const hit = scaleBoxOf(e.target);
 			if (nameOf) nameDrag = nameOf;
@@ -560,6 +633,33 @@ export function bindPrintLayoutsDialog(
 			);
 			return;
 		}
+		const mark = (e.target as Element).closest?.('[data-key]')?.getAttribute('data-key');
+		if (mark) {
+			const [join, index] = mark.split('|');
+			showSelectMenu(
+				[
+					{
+						title: 'Alignment mark',
+						entries: [
+							{
+								label: 'Remove',
+								run: () => {
+									setJoinPositions(
+										join,
+										joinPositions(join).filter((_, i) => i !== Number(index))
+									);
+									changed();
+								},
+							},
+						],
+					},
+				],
+				e.clientX,
+				e.clientY,
+				dialog
+			);
+			return;
+		}
 		const hit = scaleBoxOf(e.target);
 		if (hit?.box) {
 			const box = hit.box;
@@ -595,14 +695,15 @@ export function bindPrintLayoutsDialog(
 			);
 			return;
 		}
-		// Space on a page without a scale box: add one there.
-		if (!frozenGrid || !layout().settings.scaleBar) return;
-		const { L } = frozenGrid;
+		// Space on a page: add a scale box if it has none, or an alignment mark on its nearest join.
+		if (!frozenGrid) return;
+		const { L, joined } = frozenGrid;
 		const p = toMap(e);
 		const [c, r] = [Math.floor(p.x / L.step[0]), Math.floor(p.y / L.step[1])];
 		if (c < 0 || r < 0 || c >= L.cols || r >= L.rows) return;
+		const entries: MenuEntry[] = [];
+		const s = layout().settings;
 		const key = scaleBoxKey(r, c);
-		if (scaleBoxAt(layout().scaleBoxes, r, c, L, layout().settings.unit)) return;
 		const size = '2in';
 		const side = scaleBoxSide(size, layout().settings.unit).mm;
 		// Centered on the click, in the page's own millimeters.
@@ -610,25 +711,44 @@ export function bindPrintLayoutsDialog(
 			x: (p.x - c * L.step[0]) / POINTS_PER_MM - side / 2,
 			y: (p.y - r * L.step[1]) / POINTS_PER_MM - side / 2,
 		};
-		showSelectMenu(
-			[
-				{
-					title: `Page ${r * L.cols + c + 1}`,
-					entries: [
-						{
-							label: 'Add scale box here',
-							run: () => {
-								setScaleBox(key, { ...at, size });
-								changed();
-							},
-						},
-					],
+		if (s.scaleBar && !scaleBoxAt(layout().scaleBoxes, r, c, L, s.unit)) {
+			entries.push({
+				label: 'Add scale box here',
+				run: () => {
+					setScaleBox(key, { ...at, size });
+					changed();
 				},
-			],
-			e.clientX,
-			e.clientY,
-			dialog
-		);
+			});
+		}
+		// The page's joins that need joining: right, left, below and above, nearest first.
+		const near = (
+			[
+				[r, c, 'right', Math.abs(p.x - (c + 1) * L.step[0])],
+				[r, c - 1, 'right', Math.abs(p.x - c * L.step[0])],
+				[r, c, 'down', Math.abs(p.y - (r + 1) * L.step[1])],
+				[r - 1, c, 'down', Math.abs(p.y - r * L.step[1])],
+			] as const
+		)
+			.filter(
+				([jr, jc, side]) =>
+					jr >= 0 && jc >= 0 && (side === 'right' ? jc + 1 < L.cols : jr + 1 < L.rows) && joined(jr, jc, side)
+			)
+			.sort((a, b) => a[3] - b[3])[0];
+		if (s.marks.length && near) {
+			const join = joinKey(near[0], near[1], near[2]);
+			entries.push({
+				label: 'Add alignment mark here',
+				run: () => {
+					setJoinPositions(
+						join,
+						[...joinPositions(join), alongJoin(join, p)].sort((a, b) => a - b)
+					);
+					changed();
+				},
+			});
+		}
+		if (!entries.length) return;
+		showSelectMenu([{ title: `Page ${r * L.cols + c + 1}`, entries }], e.clientX, e.clientY, dialog);
 	});
 	map.addEventListener('pointerdown', e => {
 		const id = (e.target as Element).closest<SVGGElement>('[data-piece]')?.dataset.piece;
@@ -641,6 +761,22 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointermove', e => {
+		if (pan) {
+			view = {
+				...pan.start,
+				x: pan.start.x - (e.clientX - pan.x) / pan.scale,
+				y: pan.start.y - (e.clientY - pan.y) / pan.scale,
+			};
+			map.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+			return;
+		}
+		if (markDrag) {
+			const positions = joinPositions(markDrag.join);
+			positions[markDrag.index] = alongJoin(markDrag.join, toMap(e));
+			setJoinPositions(markDrag.join, positions);
+			render();
+			return;
+		}
 		if (nameDrag) {
 			const piece = pieces.find(q => q.id === nameDrag);
 			if (!piece) return;
@@ -678,9 +814,14 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointerup', () => {
-		if (boxDrag || nameDrag) {
+		if (pan) {
+			pan = null;
+			return;
+		}
+		if (boxDrag || nameDrag || markDrag) {
 			boxDrag = null;
 			nameDrag = null;
+			markDrag = null;
 			save();
 			return;
 		}
@@ -711,6 +852,23 @@ export function bindPrintLayoutsDialog(
 			render();
 		}
 	});
+	// Scroll zooms about the pointer; Fit shows the whole grid again.
+	map.addEventListener(
+		'wheel',
+		e => {
+			e.preventDefault();
+			const vb = map.viewBox.baseVal;
+			const p = toMap(e as unknown as PointerEvent);
+			const f = Math.exp(Math.sign(e.deltaY) * 0.15);
+			view = { x: p.x - (p.x - vb.x) * f, y: p.y - (p.y - vb.y) * f, w: vb.width * f, h: vb.height * f };
+			map.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+		},
+		{ passive: false }
+	);
+	dialog.querySelector('#btn-layout-fit')!.addEventListener('click', () => {
+		view = null;
+		render();
+	});
 	dialog.querySelector('#btn-close-layouts')!.addEventListener('click', () => dialog.close());
 	dialog.addEventListener('keydown', e => e.stopPropagation());
 
@@ -720,6 +878,7 @@ export function bindPrintLayoutsDialog(
 			layouts = structuredClone(getLayouts());
 			if (pageId && layouts.layouts.some(l => l.pageId === pageId)) layouts.activePage = pageId;
 			selected = null;
+			view = null;
 			fill();
 			render();
 			dialog.showModal();

@@ -16,6 +16,8 @@ export interface PrintSettings {
 	scaleBar: boolean;
 	/** Each page's scale box, keyed "row,column", null where removed; only for the print, never saved in printSettings. */
 	scaleBoxes?: Record<string, ScaleBox | null>;
+	/** Alignment keys moved, added or removed, by join; only for the print, like scaleBoxes. */
+	keys?: Record<string, number[]>;
 	/** Also print the closed-region fills, the dimensions and angles, and construction lines (PRT-1). */
 	regions: boolean;
 	dimensions: boolean;
@@ -227,22 +229,69 @@ export function layoutPages(
 }
 
 /** Alignment keys in grid points: a quarter and three quarters along each join, mid-overlap. */
-export function keyPoints(
+/** Radius of a printed alignment key, points. */
+export const KEY_RADIUS = 13;
+
+/** A join between two pages: right of, or below, page (row, col). */
+export type JoinSide = 'right' | 'down';
+export const joinKey = (row: number, col: number, side: JoinSide) => `${row},${col},${side}`;
+
+/** An alignment key: its join, its place in that join's list, and its grid point. */
+export interface JoinMark {
+	join: string;
+	index: number;
+	x: number;
+	y: number;
+}
+
+/**
+ * Alignment keys on the joins `joined` keeps, in grid points (PRT-7). Each join has its saved keys
+ * (mm along it from its top or left end, kept on it), else two at a quarter and three quarters.
+ */
+export function joinMarks(
 	L: PageLayout,
-	joined: (row: number, col: number, side: 'right' | 'down') => boolean = () => true
-): Array<[number, number]> {
-	const pts: Array<[number, number]> = [];
+	joined: (row: number, col: number, side: JoinSide) => boolean = () => true,
+	saved?: Record<string, number[]>
+): JoinMark[] {
+	const marks: JoinMark[] = [];
 	for (let r = 0; r < L.rows; r++) {
 		for (let c = 0; c < L.cols; c++) {
-			if (c + 1 < L.cols && joined(r, c, 'right')) {
-				for (const f of [0.25, 0.75]) pts.push([(c + 1) * L.step[0] + L.ov / 2, r * L.step[1] + L.ch * f]);
-			}
-			if (r + 1 < L.rows && joined(r, c, 'down')) {
-				for (const f of [0.25, 0.75]) pts.push([c * L.step[0] + L.cw * f, (r + 1) * L.step[1] + L.ov / 2]);
+			for (const side of ['right', 'down'] as const) {
+				if (side === 'right' ? c + 1 >= L.cols : r + 1 >= L.rows) continue;
+				if (!joined(r, c, side)) continue;
+				const join = joinKey(r, c, side);
+				const length = side === 'right' ? L.ch : L.cw;
+				const along = saved?.[join]?.map(mm => clamp(mm * POINTS_PER_MM, 0, length)) ?? [length * 0.25, length * 0.75];
+				along.forEach((t, index) =>
+					marks.push(
+						side === 'right'
+							? { join, index, x: (c + 1) * L.step[0] + L.ov / 2, y: r * L.step[1] + t }
+							: { join, index, x: c * L.step[0] + t, y: (r + 1) * L.step[1] + L.ov / 2 }
+					)
+				);
 			}
 		}
 	}
-	return pts;
+	return marks;
+}
+
+/** The alignment keys' grid points (see joinMarks). */
+export function keyPoints(
+	L: PageLayout,
+	joined?: (row: number, col: number, side: JoinSide) => boolean,
+	saved?: Record<string, number[]>
+): Array<[number, number]> {
+	return joinMarks(L, joined, saved).map(m => [m.x, m.y]);
+}
+
+/** Validates untrusted key positions (a file): lists of finite mm per join key. */
+export function readJoinMarks(raw: unknown): Record<string, number[]> {
+	const out: Record<string, number[]> = {};
+	for (const [key, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+		if (!/^\d+,\d+,(right|down)$/.test(key) || !Array.isArray(value)) continue;
+		out[key] = value.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+	}
+	return out;
 }
 
 /** SVG path (y down) of an alignment key of radius r at (x, y). */

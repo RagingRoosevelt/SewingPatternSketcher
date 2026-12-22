@@ -2361,6 +2361,20 @@
 									]
 								},
 								"x-since": 4
+							},
+							"keys": {
+								"description": "PRT-7. Alignment keys moved, added or removed, keyed \"row,column,right\" or \"row,column,down\" of the join (the join right of or below that page, counted from 0): mm along the join from its top or left end. Absent: two keys, at a quarter and three quarters. An empty list: none.",
+								"type": "object",
+								"propertyNames": {
+									"pattern": "^\\d+,\\d+,(right|down)$"
+								},
+								"additionalProperties": {
+									"type": "array",
+									"items": {
+										"type": "number"
+									}
+								},
+								"x-since": 4
 							}
 						}
 					}
