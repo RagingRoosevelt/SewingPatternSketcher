@@ -183,7 +183,7 @@ function initApp(options: SketcherOptions): void {
 					${ICONS.parameters}
 				</button>
 				<div class="header-divider"></div>
-				<a class="btn-header btn-icon" href="https://github.com/damir3/SVGSketcher" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+				<a class="btn-header btn-icon" href="https://github.com/RagingRoosevelt/SewingPatternSketcher" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
 					${ICONS.github}
 				</a>
 			</div>
