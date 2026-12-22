@@ -20,10 +20,12 @@ const FONT_STYLES = [
 	[true, true],
 ] as const;
 
+// The bundled files are Liberation (SIL OFL 1.1, public/fonts/OFL.txt), drawn to the same metrics as
+// Arial, Times New Roman and Courier New, so text keeps its size and files keep those names.
 function getFontFileName(family: string, bold: boolean, italic: boolean): string {
 	const fam = family.toLowerCase();
-	const base = fam.includes('times') ? 'TimesNewRoman' : fam.includes('courier') ? 'CourierNew' : 'Arial';
-	const suffix = bold && italic ? '-BoldItalic' : bold ? '-Bold' : italic ? '-Italic' : '';
+	const base = fam.includes('times') ? 'LiberationSerif' : fam.includes('courier') ? 'LiberationMono' : 'LiberationSans';
+	const suffix = bold && italic ? '-BoldItalic' : bold ? '-Bold' : italic ? '-Italic' : '-Regular';
 	return `${base}${suffix}.ttf`;
 }
 

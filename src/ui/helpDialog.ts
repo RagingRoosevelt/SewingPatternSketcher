@@ -21,6 +21,8 @@ Released under the Apache License 2.0.
 - Logo: "Pattern" from [SVG Repo](https://www.svgrepo.com/svg/153702/pattern).
 - PDFs are made with [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT).
 - Text outlines come from [opentype.js](https://github.com/opentypejs/opentype.js) (MIT).
+- Text is drawn in the [Liberation fonts](https://github.com/liberationfonts/liberation-fonts) by
+  Red Hat (SIL Open Font License 1.1), in place of Arial, Times New Roman and Courier New.
 - Offline support uses [Workbox](https://github.com/GoogleChrome/workbox) (MIT).
 - The geometry kernel uses [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen) (MIT or Apache 2.0).
 `;

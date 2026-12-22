@@ -14,7 +14,7 @@ const snapshot = JSON.parse(svg.match(/<!\[CDATA\[([\s\S]*?)\]\]>/)![1]).snapsho
 
 test('the imported wave spline renders the complete right-aligned bilingual text', async () => {
 	const previousDocument = globalThis.document;
-	const fontBytes = readFileSync(new URL('../public/fonts/Arial.ttf', import.meta.url));
+	const fontBytes = readFileSync(new URL('../public/fonts/LiberationSans-Regular.ttf', import.meta.url));
 	await loadFontFromFile(new Blob([fontBytes]));
 	const font = getFontSync('Arial')!;
 	assert.ok(font);

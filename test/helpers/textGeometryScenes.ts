@@ -36,9 +36,9 @@ export function textFonts(): Record<string, opentype.Font> {
 	});
 	const fonts: Record<string, opentype.Font> = { synthetic };
 	for (const [key, file] of [
-		['arial', 'Arial.ttf'],
-		['times', 'TimesNewRoman.ttf'],
-		['courier', 'CourierNew.ttf'],
+		['arial', 'LiberationSans-Regular.ttf'],
+		['times', 'LiberationSerif-Regular.ttf'],
+		['courier', 'LiberationMono-Regular.ttf'],
 	]) {
 		const data = readFileSync(new URL(`../../public/fonts/${file}`, import.meta.url));
 		fonts[key] = ot.parse(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
