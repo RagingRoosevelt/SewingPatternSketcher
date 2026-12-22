@@ -219,6 +219,27 @@ export async function querySystemFonts(): Promise<FontInfo[]> {
 	return added;
 }
 
+type SystemFontFace = { family: string; style?: string };
+
+/** The family's face nearest to the style. The browser lists every font on the computer, whichever it is asked for. */
+export function pickFontFace<T extends SystemFontFace>(
+	faces: readonly T[],
+	family: string,
+	bold = false,
+	italic = false
+): T | undefined {
+	const wanted = family.toLowerCase();
+	const misses = ({ style = '' }: T) => {
+		const isBold = /\bbold\b/i.test(style);
+		const isItalic = /italic|oblique/i.test(style);
+		const isPlain = /^(regular|normal|roman|book|(bold )?(italic|oblique)|bold)$/i.test(style.trim());
+		return (isBold !== bold ? 4 : 0) + (isItalic !== italic ? 2 : 0) + (isPlain ? 0 : 1);
+	};
+	return faces
+		.filter(face => face.family?.toLowerCase() === wanted)
+		.reduce<T | undefined>((best, face) => (best && misses(best) <= misses(face) ? best : face), undefined);
+}
+
 /**
  * Loads the binary font data for a system font discovered via queryLocalFonts.
  */
@@ -228,24 +249,8 @@ export async function loadSystemFontBlob(family: string, bold = false, italic = 
 	if (fontCache.has(key)) return fontCache.get(key)!;
 
 	try {
-		const fonts: any[] = await (window as any).queryLocalFonts({ families: [family] });
-		if (!fonts || fonts.length === 0) return null;
-		let chosen = fonts[0];
-		for (const f of fonts) {
-			const style = (f.style || '').toLowerCase();
-			if (bold && italic && (style.includes('bold italic') || style.includes('italic bold'))) {
-				chosen = f;
-				break;
-			}
-			if (bold && !italic && style.includes('bold') && !style.includes('italic')) {
-				chosen = f;
-				break;
-			}
-			if (italic && !bold && style.includes('italic') && !style.includes('bold')) {
-				chosen = f;
-				break;
-			}
-		}
+		const chosen = pickFontFace<any>(await (window as any).queryLocalFonts(), family, bold, italic);
+		if (!chosen) return null;
 
 		const blob = await chosen.blob();
 		const buffer = await blob.arrayBuffer();
