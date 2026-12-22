@@ -289,26 +289,26 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   Each page size is a chip with a
   trash button to remove it. Layouts are saved with the file, and the
   print dialog starts from the layout of the chosen page size, so a pattern prints the same way
-  every time. A layout placement is separate from the piece's place on the sheet (PCE-3).
+  every time.
   The page map gets most of the window (a full-size editor, not a panel squeezed beside the
   settings), so pieces and pages are big enough to place precisely; the print dialog's current
   page map is too cramped for this.
 
 ## Pattern pieces
 
-Done. Switching pieces starts a new undo history. The overlap warning compares
-bounding boxes.
+Done. Switching pieces starts a new undo history.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
   Front, Back, Sleeve, Facing). A new sketch starts with one piece.
 - **PCE-2 One group per piece.** Each piece is exported as its own SVG `<g>` group, with the piece
   name as its label, so other tools (Inkscape, a cutter, a marker program) see the pieces apart.
-- **PCE-3 Own coordinates, placed on the sheet.** Each piece is drawn in its own coordinate frame
-  and has a placement (offset and rotation) that puts it on the shared sheet. Moving a piece on the
-  sheet changes only its placement, never its geometry or constraints. Pieces may not overlap on
-  the sheet; the app warns when they do.
+- **PCE-3 Own coordinates, lined up on export.** Each piece is drawn in its own coordinate frame.
+  The SVG export lines the pieces up left to right in list order, tops level, 20 mm apart, worked
+  out afresh on every export, so pieces never overlap however they grow and there is nothing to
+  place by hand (placing pieces on pages is the print layouts' job, PRJ-5). Files keep a
+  `placement` per piece for compatibility; it is no longer used.
 - **PCE-4 Saved view per piece.** Each piece keeps its own saved view (pan and zoom), so switching
-  to a piece shows it as it was last edited. A sheet view shows all pieces at once.
+  to a piece shows it as it was last edited.
 - **PCE-5 Piece list.** A list in the sidebar shows the pieces; from it the user adds, renames,
   duplicates, deletes, reorders and switches pieces. Editing works on the active piece; the other
   pieces are not shown (to see one alongside, add a ghost, PCE-10).
@@ -323,7 +323,7 @@ bounding boxes.
 - **PCE-9 Import pieces from another file.** File → Import Pieces… reads another project file and
   lists every piece in it (a file from before pieces, version 3 or earlier, counts as one piece);
   the user picks which to bring in. Each chosen piece is added as a new piece with its geometry,
-  symbols and saved view, placed on the sheet clear of the existing pieces, its name numbered if
+  symbols and saved view, its name numbered if
   taken. Like the other piece actions it is not undoable (pieces keep their own undo histories).
   Differences are resolved by fixed rules for now: parameters the project lacks are added, and a
   parameter both files define keeps the project's definition; sizes are matched by name, and

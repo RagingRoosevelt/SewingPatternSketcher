@@ -1,5 +1,5 @@
 import type { SketchDocument } from '../../model/sketch';
-import { layoutGroups, overlappingPieces, type PieceRecord } from '../../model/pieces';
+import { layoutGroups, type PieceRecord } from '../../model/pieces';
 import {
 	addGhost,
 	moveSizeToGroup,
@@ -7,7 +7,6 @@ import {
 	removeGhost,
 	renamePiece,
 	setGhostPlacement,
-	setPiecePlacement,
 	setSizeGrouping,
 } from '../../model/pieceOperations';
 import { formatLength, lengthSuffix } from '../../model/units';
@@ -71,9 +70,8 @@ function sizeLayoutMarkup(sketch: SketchDocument, piece: PieceRecord): string {
 	</div>`;
 }
 
-/** Sidebar list of pattern pieces (PCE-5) with the active piece's place on the sheet (PCE-3). */
+/** Sidebar list of pattern pieces (PCE-5), the active piece's ghosts and size grouping. */
 export function renderPiecesPanel(sketch: SketchDocument): string {
-	const overlaps = overlappingPieces(sketch);
 	const name = (id: string) => sketch.pieces.find(p => p.id === id)?.name ?? id;
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string, ghost = '') =>
@@ -103,15 +101,6 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 			</ol>
 			${
 				active && sketch.pieces.length > 1
-					? `<div class="piece-place" aria-label="Place on the sheet">
-				${field('x', 'X', active.placement.x, lengthSuffix())}
-				${field('y', 'Y', active.placement.y, lengthSuffix())}
-				${field('rotation', 'Rotation', active.placement.rotation, '°')}
-			</div>`
-					: ''
-			}
-			${
-				active && sketch.pieces.length > 1
 					? `<div class="piece-ghosts">
 				<label class="piece-ghost-add">Ghost of
 					<select data-ghost-add aria-label="Show a ghost of another piece">
@@ -139,7 +128,6 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 					: ''
 			}
 			${active ? sizeLayoutMarkup(sketch, active) : ''}
-			${overlaps.map(([a, b]) => `<p class="piece-warning" role="alert">${escapeHtml(name(a))} and ${escapeHtml(name(b))} overlap on the sheet.</p>`).join('')}
 		</div>`;
 }
 
@@ -201,7 +189,6 @@ export function bindPiecesPanel(
 		const ghostId = input.dataset.ghost;
 		const ghost = ghostId && active.ghosts?.find(g => g.id === ghostId);
 		if (ghost) setGhostPlacement(sketch, ghost.id, { ...ghost.placement, [key]: value });
-		else setPiecePlacement(sketch, active.id, { ...active.placement, [key]: value });
 	});
 	panel.addEventListener('keydown', e => {
 		if ((e.target as HTMLElement).matches('input')) e.stopPropagation();

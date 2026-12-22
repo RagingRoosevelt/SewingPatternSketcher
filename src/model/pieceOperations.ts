@@ -11,7 +11,6 @@ import { entitySizes } from './sizes';
 import {
 	layoutGroups,
 	newPieceId,
-	pieceSheetBounds,
 	pieceSnapshot,
 	placementMatrix,
 	type PieceGhost,
@@ -45,9 +44,13 @@ export function withPieceSketch<T>(
 const escapeAttr = (text: string) =>
 	text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Space between pieces in the SVG export, mm. */
+const PIECE_GAP = 20;
+
 /**
- * The visible SVG of every piece, each in its own group placed on the sheet (PCE-2), and the sheet's
- * bounds. A file with one piece keeps the single-sketch layout.
+ * The visible SVG of every piece, each in its own group (PCE-2), lined up left to right in list
+ * order with their tops level (PCE-3), and the sheet's bounds. Placed afresh on every export, so
+ * pieces never overlap however they grow. A file with one piece keeps the single-sketch layout.
  */
 export function composePieceArtwork(
 	sketch: SketchDocument,
@@ -58,37 +61,23 @@ export function composePieceArtwork(
 	if (sketch.pieces.length <= 1) {
 		return { bounds: active.bounds, body: [...active.images, ...active.groups].join('\n  ') };
 	}
-	let minX = Infinity;
-	let minY = Infinity;
-	let maxX = -Infinity;
-	let maxY = -Infinity;
+	const n = (v: number) => Number(v.toFixed(6));
+	let x = 0;
+	let height = 0;
 	const parts: string[] = [];
 	for (const piece of sketch.pieces) {
 		const art = piece.id === sketch.activePieceId ? active : withPieceSketch(sketch, piece.id, s => build(piece, s));
 		if (!art) continue;
 		const [bx, by, bw, bh] = art.bounds;
-		const r = (piece.placement.rotation * Math.PI) / 180;
-		for (const [x, yd] of [
-			[bx, by],
-			[bx + bw, by],
-			[bx, by + bh],
-			[bx + bw, by + bh],
-		]) {
-			// The placement in y-down coordinates, as placementMatrix writes it.
-			const px = Math.cos(r) * x + Math.sin(r) * yd + piece.placement.x;
-			const py = -Math.sin(r) * x + Math.cos(r) * yd - piece.placement.y;
-			minX = Math.min(minX, px);
-			minY = Math.min(minY, py);
-			maxX = Math.max(maxX, px);
-			maxY = Math.max(maxY, py);
-		}
 		// Group ids repeat in every piece, so they take the piece id as a prefix.
 		const inner = [...art.images, ...art.groups].map(g => g.replace(/<g id="/g, `<g id="${piece.id}-`)).join('\n    ');
 		parts.push(
-			`<g id="${piece.id}" data-piece-name="${escapeAttr(piece.name)}" transform="${placementMatrix(piece.placement, scale)}">\n    ${inner}\n  </g>`
+			`<g id="${piece.id}" data-piece-name="${escapeAttr(piece.name)}" transform="translate(${n((x - bx) * scale)} ${n(-by * scale)})">\n    ${inner}\n  </g>`
 		);
+		x += bw + PIECE_GAP;
+		height = Math.max(height, bh);
 	}
-	return { bounds: [minX, minY, maxX - minX, maxY - minY], body: parts.join('\n  ') };
+	return { bounds: [0, 0, Math.max(0, x - PIECE_GAP), height], body: parts.join('\n  ') };
 }
 
 /** Print dash patterns in mm, one per size in turn, so sizes stay apart in black and white (SIZ-5). */
@@ -252,17 +241,14 @@ function emptySnapshot(sketch: SketchDocument) {
 	return { ...scratch.takeSnapshot(), parameters: undefined };
 }
 
-/** Adds an empty piece next to the others on the sheet, or a copy of one (PCE-5). */
+/** Adds an empty piece, or a copy of one (PCE-5). */
 export function addPiece(sketch: SketchDocument, name: string, copyOf?: string): PieceRecord {
 	const source = copyOf ? pieceSnapshot(sketch, copyOf) : undefined;
 	const id = newPieceId(sketch.pieces);
-	// Next to the rightmost piece, so pieces start apart on the sheet (PCE-3).
-	const bounds = sketch.pieces.map(p => pieceSheetBounds(sketch, p.id)).filter(b => b !== null);
-	const right = bounds.length ? Math.max(...bounds.map(b => b.maxX)) + 50 : 0;
 	const piece: PieceRecord = {
 		id,
 		name,
-		placement: { x: right, y: 0, rotation: 0 },
+		placement: { x: 0, y: 0, rotation: 0 },
 		snapshot: source ? { ...structuredClone(source), parameters: undefined } : emptySnapshot(sketch),
 	};
 	sketch.pieces.push(piece);
@@ -389,13 +375,6 @@ export function movePieceInList(sketch: SketchDocument, id: string, by: number):
 	const j = i + by;
 	if (i < 0 || j < 0 || j >= sketch.pieces.length) return;
 	[sketch.pieces[i], sketch.pieces[j]] = [sketch.pieces[j], sketch.pieces[i]];
-	sketch.notify();
-}
-
-export function setPiecePlacement(sketch: SketchDocument, id: string, placement: Placement): void {
-	const piece = sketch.pieces.find(p => p.id === id);
-	if (!piece) return;
-	piece.placement = { ...placement };
 	sketch.notify();
 }
 

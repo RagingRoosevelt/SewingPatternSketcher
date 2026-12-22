@@ -3454,12 +3454,6 @@ textarea.pattern-num-input {
 	font: inherit;
 }
 
-.piece-warning {
-	margin: 0 8px 8px;
-	color: var(--conflict-color, #dc2626);
-	font-size: 11px;
-}
-
 /* --- PATTERN SYMBOLS (SYM-1) --- */
 .symbol-layer {
 	color: var(--text-primary);

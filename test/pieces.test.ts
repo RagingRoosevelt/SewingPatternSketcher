@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SketchDocument } from '../src/model/sketch';
-import { overlappingPieces, placePoint, readPieces, relativePlacement } from '../src/model/pieces';
+import { placePoint, readPieces, relativePlacement } from '../src/model/pieces';
 import {
 	addGhost,
 	addPiece,
@@ -9,7 +9,6 @@ import {
 	importPieces,
 	pieceGhostMarkup,
 	setGhostPlacement,
-	setPiecePlacement,
 	switchPiece,
 } from '../src/model/pieceOperations';
 import { buildSketchArtwork } from '../src/model/io/svgIO';
@@ -67,7 +66,6 @@ describe('pattern pieces', () => {
 		applySketchParameters(sketch, [{ name: 'w', expression: '10' }]);
 		square(sketch, 40);
 		const back = addPiece(sketch, 'Back');
-		assert.equal(back.placement.x, 90);
 
 		switchPiece(sketch, back.id, view);
 		assert.equal(sketch.points.size, 0);
@@ -158,11 +156,10 @@ describe('pattern pieces', () => {
 		const back = addPiece(sketch, 'Back');
 		switchPiece(sketch, back.id, view);
 		square(sketch, 10);
-		setPiecePlacement(sketch, back.id, { x: 100, y: 20, rotation: 90 });
 
 		const svg = sketch.exportSVG();
 		assert.match(svg, /<g id="piece_1" data-piece-name="Piece 1"/);
-		assert.match(svg, /<g id="piece_2" data-piece-name="Back" transform="matrix\(0 -1 1 0 100 -20\)"/);
+		assert.match(svg, /<g id="piece_2" data-piece-name="Back" transform="translate\(/);
 		assert.match(svg, /<g id="piece_2-solid"/);
 
 		const reopened = new SketchDocument();
@@ -177,17 +174,18 @@ describe('pattern pieces', () => {
 		assert.ok([...reopened.points.values()].some(p => p.x === 40));
 	});
 
-	it('prints pieces at their place on the sheet', () => {
+	it('lines pieces up left to right on export, clear of each other however they grow', () => {
 		const sketch = new SketchDocument();
 		square(sketch, 40);
 		const back = addPiece(sketch, 'Back');
-		setPiecePlacement(sketch, back.id, { x: 100, y: 0, rotation: 0 });
 		switchPiece(sketch, back.id, view);
 		square(sketch, 10);
-		const art = readExportedSvg(sketch.exportSVG(undefined, 1, { regions: false, padding: 0 }));
-		const [x, , w] = art.viewBox;
-		assert.ok(Math.abs(x - 0) < 0.5 && Math.abs(w - 110) < 0.5, `${x} ${w}`);
-		assert.ok(art.drawables.some(d => d.matrix && d.matrix[4] === 100));
+		const width = () => readExportedSvg(sketch.exportSVG(undefined, 1, { regions: false, padding: 0 })).viewBox[2];
+		// 40 + 20 gap + 10.
+		assert.ok(Math.abs(width() - 70) < 0.5, String(width()));
+		switchPiece(sketch, 'piece_1', view);
+		square(sketch, 100);
+		assert.ok(Math.abs(width() - 130) < 0.5, String(width()));
 	});
 
 	it('shows ghosts only in the editor, saves them, drops them with their piece', () => {
@@ -216,13 +214,10 @@ describe('pattern pieces', () => {
 		assert.equal(reopened.pieces[0].ghosts, undefined);
 	});
 
-	it('warns when pieces overlap and deletes all but the last piece', () => {
+	it('deletes all but the last piece', () => {
 		const sketch = new SketchDocument();
 		square(sketch, 40);
 		const back = addPiece(sketch, 'Back', 'piece_1');
-		assert.deepEqual(overlappingPieces(sketch), []);
-		setPiecePlacement(sketch, back.id, { x: 20, y: 20, rotation: 0 });
-		assert.deepEqual(overlappingPieces(sketch), [['piece_1', back.id]]);
 
 		deletePiece(sketch, 'piece_1', view);
 		assert.equal(sketch.activePieceId, back.id);
