@@ -38,11 +38,9 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 			[item('print', 'Print PDF…', ICONS.export)],
 			[item('add-image', 'Add Image…', ICONS.image)],
 		]),
-		menu('Edit', [
-			[item('undo', 'Undo', ICONS.undo, 'Z'), item('redo', 'Redo', ICONS.redo, 'Z', 'shift')],
-			[item('edit-parameters', 'Parameters…', ICONS.parameters, 'P')],
-		]),
+		menu('Edit', [[item('undo', 'Undo', ICONS.undo, 'Z'), item('redo', 'Redo', ICONS.redo, 'Z', 'shift')]]),
 		menu('Project', [
+			[item('edit-parameters', 'Parameters…', ICONS.parameters, 'P')],
 			[
 				item('project-settings', 'Project Settings…', ICONS.parameters),
 				item('print-layouts', 'Print Layouts…', ICONS.export),

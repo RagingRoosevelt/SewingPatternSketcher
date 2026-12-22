@@ -70,11 +70,12 @@ marked "not yet implemented".
   span, cycled with Tab / Shift+Tab.
 - **CON-4 Reference and soft dimensions.** Dimensions can be driven or reference-only.
 - **CON-5 Expressions.** Dimensions accept expressions (e.g. `width / 2`).
-- **CON-6 Parameters.** Named parameters with expressions and comments (Ctrl/Cmd+P); editing one
-  updates every dimension that uses it.
-  Expression fields complete parameter names with Tab: to the one match, or to the prefix several
-  share, then each further Tab steps through the matches. A word right after a number (a unit, as in
-  `5mm`) is not completed.
+- **CON-6 Parameters.** Named parameters with expressions and comments (Project → Parameters…,
+  Ctrl/Cmd+P); editing one updates every dimension that uses it.
+  While a parameter name is typed in an expression field, the rest of the best match shows faintly
+  after the caret and every matching name is listed under the field. Tab or a click takes the
+  highlighted name, the up and down arrows move through the list, and Escape closes it. A word
+  right after a number (a unit, as in `5mm`) is not completed.
 - **CON-7 Live solving.** The solver updates the sketch while dragging geometry or changing a
   dimension.
 - **CON-8 Degrees of freedom.** The footer shows remaining DoF; clicking it toggles motion arrows
