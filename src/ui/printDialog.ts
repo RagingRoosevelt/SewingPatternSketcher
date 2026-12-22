@@ -12,7 +12,11 @@ import type { LayoutPiece } from './printLayoutsDialog';
 
 /** What the print dialog prints from; layouts are edited in the layout editor (PRJ-5). */
 export interface PrintSource {
-	getPieces(): LayoutPiece[];
+	/** Each piece's artwork with the given sizes nested (SIZ-9). */
+	getPieces(sizeIds: readonly string[]): LayoutPiece[];
+	getSizes(): Array<{ id: string; name: string }>;
+	/** The first page's legend naming the sizes' line styles (SIZ-5). */
+	legend(sizeIds: readonly string[]): string;
 	getLayouts(): PrintLayouts;
 	setLayouts(layouts: PrintLayouts): void;
 	getSettings(): PrintSettings;
@@ -75,6 +79,10 @@ export function printDialogMarkup(): string {
 							${check('joinLabels', 'Join labels')}
 						</fieldset>
 						${check('scaleBar', 'Scale bar on each page')}
+						<fieldset id="print-sizes">
+							<legend>Sizes</legend>
+							<div id="print-size-list"></div>
+						</fieldset>
 						<fieldset id="print-pieces">
 							<legend>Pieces</legend>
 							<div id="print-piece-list"></div>
@@ -109,11 +117,15 @@ export function bindPrintDialog(
 	const preview = dialog.querySelector<HTMLIFrameElement>('#print-preview')!;
 	const help = dialog.querySelector<HTMLElement>('#print-help')!;
 	const pieceList = dialog.querySelector<HTMLElement>('#print-piece-list')!;
+	const sizeList = dialog.querySelector<HTMLElement>('#print-size-list')!;
 	const downloadButton = dialog.querySelector<HTMLButtonElement>('#btn-print-download')!;
 	const pageSelect = form.elements.namedItem('page') as HTMLSelectElement;
 	const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 	let pieces: LayoutPiece[] = [];
 	let chosen = new Set<string>();
+	let sizes: Array<{ id: string; name: string }> = [];
+	let chosenSizes = new Set<string>();
+	const sizeIds = () => sizes.filter(size => chosenSizes.has(size.id)).map(size => size.id);
 	let layouts: PrintLayouts = source.getLayouts();
 	let base = readPrintSettings(DEFAULT_PRINT_SETTINGS);
 	let previewUrl: string | null = null;
@@ -171,18 +183,20 @@ export function bindPrintDialog(
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
 		});
-		pieceList.replaceChildren(
-			...pieces.map(p => {
+		const checks = (items: Array<{ id: string; name: string }>, on: Set<string>, key: 'piece' | 'size') =>
+			items.map(item => {
 				const label = document.createElement('label');
 				const box = document.createElement('input');
 				box.type = 'checkbox';
-				box.dataset.piece = p.id;
-				box.checked = chosen.has(p.id);
-				label.append(box, ` ${p.name}`);
+				box.dataset[key] = item.id;
+				box.checked = on.has(item.id);
+				label.append(box, ` ${item.name}`);
 				return label;
-			})
-		);
+			});
+		pieceList.replaceChildren(...checks(pieces, chosen, 'piece'));
+		sizeList.replaceChildren(...checks(sizes, chosenSizes, 'size'));
 		dialog.querySelector<HTMLElement>('#print-pieces')!.hidden = pieces.length < 2;
+		dialog.querySelector<HTMLElement>('#print-sizes')!.hidden = sizes.length === 0;
 	};
 
 	const render = () => {
@@ -215,7 +229,7 @@ export function bindPrintDialog(
 		buildTimer = window.setTimeout(async () => {
 			if (!plan()) return;
 			try {
-				const pdf = await buildPrintPdf(artwork(), settings(), size());
+				const pdf = await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds()));
 				if (token !== buildToken) return;
 				if (previewUrl) URL.revokeObjectURL(previewUrl);
 				previewUrl = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
@@ -234,6 +248,15 @@ export function bindPrintDialog(
 
 	form.addEventListener('change', e => {
 		const target = e.target as HTMLInputElement | HTMLSelectElement;
+		if (target.dataset.size && target instanceof HTMLInputElement) {
+			if (target.checked) chosenSizes.add(target.dataset.size);
+			else chosenSizes.delete(target.dataset.size);
+			// shortcut: re-solves every piece per size on each change; cache per size if this gets slow.
+			pieces = source.getPieces(sizeIds());
+			render();
+			rebuildPreview();
+			return;
+		}
 		if (target.dataset.piece && target instanceof HTMLInputElement) {
 			if (target.checked) chosen.add(target.dataset.piece);
 			else chosen.delete(target.dataset.piece);
@@ -278,7 +301,7 @@ export function bindPrintDialog(
 	dialog.querySelector('#btn-print-arrange')!.addEventListener('click', () => {
 		source.arrange(activeLayout(layouts).pageId, () => {
 			layouts = source.getLayouts();
-			pieces = source.getPieces();
+			pieces = source.getPieces(sizeIds());
 			refresh();
 		});
 	});
@@ -294,7 +317,7 @@ export function bindPrintDialog(
 		e.preventDefault();
 		if (!plan()) return;
 		try {
-			download(await buildPrintPdf(artwork(), settings(), size()));
+			download(await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds())));
 		} catch (error) {
 			showError(error instanceof Error ? error.message : 'Could not build the PDF');
 		}
@@ -302,7 +325,9 @@ export function bindPrintDialog(
 
 	return {
 		open: () => {
-			pieces = source.getPieces();
+			sizes = source.getSizes();
+			chosenSizes = new Set(sizes.map(size => size.id));
+			pieces = source.getPieces(sizeIds());
 			chosen = new Set(pieces.map(p => p.id));
 			layouts = source.getLayouts();
 			base = readPrintSettings(source.getSettings());

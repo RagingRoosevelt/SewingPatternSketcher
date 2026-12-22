@@ -1,6 +1,7 @@
 import type { SketchArtwork } from './io/svgIO';
 import { SketchDocument } from './sketch';
-import { recomputeParametersAndConstraints } from './parameterOperations';
+import { recomputeParametersAndConstraints, setActiveSize } from './parameterOperations';
+import { entitySizes } from './sizes';
 import {
 	newPieceId,
 	pieceSheetBounds,
@@ -74,12 +75,94 @@ export function composePieceArtwork(
 			maxY = Math.max(maxY, py);
 		}
 		// Group ids repeat in every piece, so they take the piece id as a prefix.
-		const inner = [...art.images, ...art.groups].map(g => g.replace(/^<g id="/, `<g id="${piece.id}-`)).join('\n    ');
+		const inner = [...art.images, ...art.groups].map(g => g.replace(/<g id="/g, `<g id="${piece.id}-`)).join('\n    ');
 		parts.push(
 			`<g id="${piece.id}" data-piece-name="${escapeAttr(piece.name)}" transform="${placementMatrix(piece.placement, scale)}">\n    ${inner}\n  </g>`
 		);
 	}
 	return { bounds: [minX, minY, maxX - minX, maxY - minY], body: parts.join('\n  ') };
+}
+
+/** Print dash patterns in mm, one per size in turn, so sizes stay apart in black and white (SIZ-5). */
+export const SIZE_PRINT_DASHES: ReadonlyArray<readonly number[]> = [
+	[],
+	[3, 1],
+	[0.8, 0.8],
+	[4, 1, 0.8, 1],
+	[2, 2],
+	[5, 1.5],
+	[0.5, 1.5],
+	[3, 1, 0.8, 1, 0.8, 1],
+];
+
+/**
+ * A piece's artwork graded across sizes (SIZ-6, SIZ-9): the sketch is solved once per size with that
+ * size's parameter values, and each size's elements go in their own group. With no sizes, or none
+ * chosen, it is the plain artwork.
+ */
+export function gradedArtwork(
+	pieceSketch: SketchDocument,
+	sizeIds: readonly string[],
+	/** primary: the active size, or the first when the active one is not drawn; it carries the dimensions. */
+	build: (sizeSketch: SketchDocument, hiddenIds: ReadonlySet<string>, primary: boolean) => SketchArtwork
+): SketchArtwork {
+	const settings = pieceSketch.sizeSettings;
+	const sizes = settings.sizes.filter(size => sizeIds.includes(size.id));
+	if (!sizes.length) return build(pieceSketch, new Set(), true);
+	const snapshot = pieceSketch.takeSnapshot();
+	const primaryId = sizes.some(size => size.id === settings.active) ? settings.active : sizes[0].id;
+	let minX = Infinity;
+	let minY = Infinity;
+	let maxX = -Infinity;
+	let maxY = -Infinity;
+	let images: string[] = [];
+	const groups: string[] = [];
+	sizes.forEach((size, i) => {
+		const scratch = new SketchDocument();
+		scratch.setDisplaySettings(pieceSketch.displaySettings);
+		scratch.setSizeSettings(settings);
+		scratch.restoreSnapshot(snapshot);
+		setActiveSize(scratch, size.id);
+		const hidden = new Set<string>();
+		for (const map of [
+			scratch.points,
+			scratch.lines,
+			scratch.circles,
+			scratch.arcs,
+			scratch.ellipses,
+			scratch.ellipticalArcs,
+			scratch.splines,
+			scratch.texts,
+			scratch.images,
+		] as Array<Map<string, { id: string; sizes?: string[] }>>) {
+			for (const entity of map.values()) {
+				const on = entitySizes(entity, settings);
+				if (on && !on.includes(size.id)) hidden.add(entity.id);
+			}
+		}
+		const art = build(scratch, hidden, size.id === primaryId);
+		// shortcut: reference images come from the primary size only; draw each size's if images get sizes in print.
+		if (size.id === primaryId) images = art.images;
+		const [x, y, w, h] = art.bounds;
+		minX = Math.min(minX, x);
+		minY = Math.min(minY, y);
+		maxX = Math.max(maxX, x + w);
+		maxY = Math.max(maxY, y + h);
+		const dash = SIZE_PRINT_DASHES[i % SIZE_PRINT_DASHES.length];
+		const inner = art.groups.map(g => g.replace(/<g id="/g, `<g id="${size.id}-`)).join('\n    ');
+		groups.push(
+			`<g id="size-${size.id}" data-size-name="${escapeAttr(size.name)}" data-print-color="${size.color}"${dash.length ? ` data-print-dash="${dash.join(' ')}"` : ''}>\n    ${inner}\n  </g>`
+		);
+	});
+	return { bounds: [minX, minY, maxX - minX, maxY - minY], images, groups };
+}
+
+/** The legend naming each printed size and its line style (SIZ-5). */
+export function sizeLegend(pieceSketch: SketchDocument, sizeIds: readonly string[]): string {
+	const sizes = pieceSketch.sizeSettings.sizes.filter(size => sizeIds.includes(size.id));
+	const style = (i: number) =>
+		['solid', 'dashed', 'dotted', 'dash-dot', 'even dashes', 'long dashes', 'fine dots', 'dash-dot-dot'][i % 8];
+	return sizes.length > 1 ? `Sizes: ${sizes.map((size, i) => `${size.name} ${style(i)}`).join(', ')}` : '';
 }
 
 /**

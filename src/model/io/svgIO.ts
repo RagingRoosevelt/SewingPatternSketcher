@@ -1,6 +1,6 @@
 import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
 import { readPieces, type PieceRecord } from '../pieces';
-import { composePieceArtwork } from '../pieceOperations';
+import { composePieceArtwork, gradedArtwork } from '../pieceOperations';
 import { readSizeSettings, type SizeSettings } from '../sizes';
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
 import { readPrintSettings, type PrintSettings } from '../print/layout';
@@ -716,6 +716,8 @@ export type SvgExportOptions = SvgExportLayers &
 	Partial<SvgExportSettings> & {
 		/** Space around the drawing in sketch units. Defaults to 5% of its size, at least 10. */
 		padding?: number;
+		/** Entities left out, such as those not on the size being drawn (SIZ-9). */
+		hiddenIds?: ReadonlySet<string>;
 	};
 
 function readExportSettings(settings?: SvgExportSettings): SvgExportSettings | undefined {
@@ -750,6 +752,7 @@ export function buildSketchArtwork(
 		throw new RangeError('SVG export scale must be finite and positive');
 	}
 	const strokeWidth = layers.strokeWidth ?? SVG_EXPORT_STYLE.strokeWidth;
+	const hidden = layers.hiddenIds ?? new Set<string>();
 	if (!Number.isFinite(strokeWidth) || strokeWidth <= 0) {
 		throw new RangeError('SVG export line width must be finite and positive');
 	}
@@ -800,7 +803,9 @@ export function buildSketchArtwork(
 	};
 	const scaleTransform = `scale(${scale})`;
 
-	for (const image of layers.images === false ? [] : [...sketch.images.values()].filter(isValidImage)) {
+	for (const image of layers.images === false
+		? []
+		: [...sketch.images.values()].filter(image => isValidImage(image) && !hidden.has(image.id))) {
 		const imageBounds = getImageBounds(image);
 		bbox.addPoint(imageBounds.min).addPoint(imageBounds.max);
 		const { x, y, width, height, angle, opacity } = image;
@@ -816,6 +821,7 @@ export function buildSketchArtwork(
 	const textRectLineIds = new Set<string>();
 	const textRectPointIds = new Set<string>();
 	for (const text of sketch.texts.values()) {
+		if (hidden.has(text.id)) continue;
 		if (text.rectangleLineIds) {
 			for (const id of text.rectangleLineIds) {
 				textRectLineIds.add(id);
@@ -838,6 +844,7 @@ export function buildSketchArtwork(
 		type === 'solid' ? includeSolid : includeEngineeringLines && isDrawingLineType(type);
 
 	for (const line of sketch.lines.values()) {
+		if (hidden.has(line.id)) continue;
 		const pts = useSvgPoints(!textRectLineIds.has(line.id) && includeLineBounds(line.lineType), line.p1Id, line.p2Id);
 		if (pts) {
 			const [p1, p2] = pts;
@@ -863,6 +870,7 @@ export function buildSketchArtwork(
 	}
 
 	for (const circ of sketch.circles.values()) {
+		if (hidden.has(circ.id)) continue;
 		const pts = useSvgPoints(includeLineBounds(circ.lineType), circ.centerId);
 		if (pts) {
 			const [center] = pts;
@@ -876,6 +884,7 @@ export function buildSketchArtwork(
 	}
 
 	for (const arc of sketch.arcs.values()) {
+		if (hidden.has(arc.id)) continue;
 		const pts = useSvgPoints(includeLineBounds(arc.lineType), arc.centerId, arc.startPointId, arc.endPointId);
 		if (pts) {
 			const [sc, ss, se] = pts;
@@ -890,6 +899,7 @@ export function buildSketchArtwork(
 	}
 
 	for (const el of sketch.ellipses.values()) {
+		if (hidden.has(el.id)) continue;
 		const pts = useSvgPoints(includeSolid && !el.isConstruction, el.centerId, el.majorAxisPointId, el.minorAxisPointId);
 		if (pts) {
 			const [sc, smaj, smin] = pts;
@@ -903,6 +913,7 @@ export function buildSketchArtwork(
 	}
 
 	for (const elarc of sketch.ellipticalArcs.values()) {
+		if (hidden.has(elarc.id)) continue;
 		const pts = useSvgPoints(
 			includeSolid && !elarc.isConstruction,
 			elarc.centerId,
@@ -930,6 +941,7 @@ export function buildSketchArtwork(
 	}
 
 	for (const spline of sketch.splines.values()) {
+		if (hidden.has(spline.id)) continue;
 		const visible = includeSolid && !spline.isConstruction;
 		for (const pid of spline.pointIds) usedPoints.add(pid);
 		if (spline.tangentLineIds) {
@@ -974,6 +986,7 @@ export function buildSketchArtwork(
 
 	// Export text objects as vector paths
 	for (const text of includeSolid ? sketch.texts.values() : []) {
+		if (hidden.has(text.id)) continue;
 		const font = getFontSync(text.fontFamily, text.bold, text.italic);
 		if (!font) continue;
 
@@ -1023,6 +1036,7 @@ export function buildSketchArtwork(
 
 	// Export isolated points
 	for (const pt of includeSolid ? sketch.points.values() : []) {
+		if (hidden.has(pt.id)) continue;
 		if (!usedPoints.has(pt.id) && !textRectPointIds.has(pt.id)) {
 			bbox.addPoint(pt);
 			const fill = SVG_EXPORT_STYLE.isolatedPointFill;
@@ -1083,11 +1097,25 @@ export function exportSketchToSVG(
 	dimensions?: SvgExportDimensions
 ): string {
 	const strokeWidth = layers.strokeWidth ?? SVG_EXPORT_STYLE.strokeWidth;
-	const active = buildSketchArtwork(sketch, viewportState, scale, layers, dimensions);
+	// Every shown size, nested (SIZ-6, SIZ-9); only the active piece's primary size has dimensions.
+	const shownSizes = sketch.sizeSettings.sizes
+		.filter(size => !sketch.sizeSettings.hidden.includes(size.id))
+		.map(size => size.id);
+	const graded = (pieceSketch: SketchDocument, withDimensions: boolean) =>
+		gradedArtwork(pieceSketch, shownSizes, (sizeSketch, hiddenIds, primary) =>
+			buildSketchArtwork(
+				sizeSketch,
+				viewportState,
+				scale,
+				{ ...layers, hiddenIds, dimensions: withDimensions && primary && layers.dimensions },
+				withDimensions && primary ? dimensions : undefined
+			)
+		);
+	const active = graded(sketch, true);
 	const { bounds, body } = composePieceArtwork(
 		sketch,
 		active,
-		(_piece, pieceSketch) => buildSketchArtwork(pieceSketch, viewportState, scale, { ...layers, dimensions: false }),
+		(_piece, pieceSketch) => graded(pieceSketch, false),
 		scale
 	);
 	const viewBox = bounds.map(value => (value * scale).toFixed(2)).join(' ');

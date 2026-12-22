@@ -31,7 +31,12 @@ export type Drawable = (
 ) & {
 	/** Transform of its enclosing groups, such as a piece's placement; absent for none. */
 	matrix?: Matrix;
+	/** Ink as #rrggbb, such as a size's color (SIZ-5); absent for the default ink. */
+	color?: string;
 };
+
+const hexColor = (hex: string) =>
+	rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
@@ -95,7 +100,7 @@ export function readExportedSvg(svg: string): PrintArtwork {
 
 	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '');
 	const drawables: Drawable[] = [];
-	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix }> = [];
+	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix; color?: string }> = [];
 	const tag = /<(\/?)(g|path|line|circle|ellipse|text)\b([^>]*?)(\/?)>(?:([^<]*)<\/text>)?/g;
 	for (const [, closing, name, attrText, , textContent] of body.matchAll(tag)) {
 		if (name === 'g') {
@@ -105,7 +110,9 @@ export function readExportedSvg(svg: string): PrintArtwork {
 				const parent = groups.at(-1);
 				groups.push({
 					skip: (parent?.skip ?? false) || SKIPPED_GROUP.test(a.id ?? ''),
-					dash: a['stroke-dasharray'] ?? parent?.dash,
+					// A size group's print dash (SIZ-5) applies to the lines without their own pattern.
+					dash: a['stroke-dasharray'] ?? parent?.dash ?? a['data-print-dash'],
+					color: /^#[0-9a-f]{6}$/i.test(a['data-print-color'] ?? '') ? a['data-print-color'] : parent?.color,
 					matrix: multiply(parent?.matrix ?? IDENTITY, parseTransform(a.transform)),
 				});
 			}
@@ -114,7 +121,11 @@ export function readExportedSvg(svg: string): PrintArtwork {
 		if (closing || groups.at(-1)?.skip) continue;
 		const a = attributes(attrText);
 		const groupMatrix = groups.at(-1)?.matrix ?? IDENTITY;
-		const placed = isIdentity(groupMatrix) ? {} : { matrix: groupMatrix };
+		const groupColor = groups.at(-1)?.color;
+		const placed = {
+			...(isIdentity(groupMatrix) ? {} : { matrix: groupMatrix }),
+			...(groupColor ? { color: groupColor } : {}),
+		};
 		const n = (key: string) => Number(a[key] ?? 0);
 		if (name === 'text') {
 			if (textContent?.trim()) {
@@ -232,20 +243,21 @@ export async function buildPrintPdf(
 						concatTransformationMatrix(...multiply(multiply(toPage, shape.matrix), fromPage))
 					);
 				}
+				const color = shape.color ? hexColor(shape.color) : ink;
 				if (shape.kind === 'stroke') {
 					page.drawSvgPath(shape.d, {
 						...origin,
-						borderColor: ink,
+						borderColor: color,
 						borderWidth: shape.width,
 						borderDashArray: shape.dash,
 					});
 				} else if (shape.kind === 'fill') {
-					page.drawSvgPath(shape.d, { ...origin, color: ink });
+					page.drawSvgPath(shape.d, { ...origin, color });
 				} else {
 					const size = shape.size * k;
 					const x = X(L.off[0] + (shape.x - vx) * k) - font.widthOfTextAtSize(shape.text, size) / 2;
 					const y = PH - Y(L.off[1] + (shape.y - vy) * k) - size * 0.35;
-					page.drawText(shape.text, { x, y, size, font, color: ink });
+					page.drawText(shape.text, { x, y, size, font, color });
 				}
 				if (shape.matrix) page.pushOperators(popGraphicsState());
 			}

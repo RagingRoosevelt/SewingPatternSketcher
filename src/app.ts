@@ -32,7 +32,15 @@ import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
 import { defaultPieces, pieceSnapshot, placePoint, relativePlacement } from './model/pieces';
-import { addPiece, deletePiece, pieceBackdropMarkup, switchPiece, withPieceSketch } from './model/pieceOperations';
+import {
+	addPiece,
+	deletePiece,
+	gradedArtwork,
+	pieceBackdropMarkup,
+	sizeLegend,
+	switchPiece,
+	withPieceSketch,
+} from './model/pieceOperations';
 import { artworkSvg, buildSketchArtwork } from './model/io/svgIO';
 import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
@@ -570,18 +578,21 @@ function initApp(options: SketcherOptions): void {
 	document.getElementById('btn-project-settings')!.addEventListener('click', () => projectSettings.open());
 
 	// Each piece's print artwork in its own frame (PCE-7).
-	const printPieces = (): LayoutPiece[] =>
+	const printPieces = (sizeIds: readonly string[] = []): LayoutPiece[] =>
 		sketch.pieces.flatMap(piece => {
 			const artwork = withPieceSketch(sketch, piece.id, pieceSketch =>
 				readExportedSvg(
 					artworkSvg(
-						buildSketchArtwork(pieceSketch, undefined, 1, {
-							regions: false,
-							images: false,
-							dimensions: false,
-							strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
-							padding: exportStrokeWidth.valueAsNumber || 0.2,
-						})
+						gradedArtwork(pieceSketch, sizeIds, (sizeSketch, hiddenIds) =>
+							buildSketchArtwork(sizeSketch, undefined, 1, {
+								regions: false,
+								images: false,
+								dimensions: false,
+								hiddenIds,
+								strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
+								padding: exportStrokeWidth.valueAsNumber || 0.2,
+							})
+						)
 					)
 				)
 			);
@@ -591,7 +602,7 @@ function initApp(options: SketcherOptions): void {
 	const layoutsDialogElement = document.getElementById('print-layouts-dialog') as HTMLDialogElement;
 	const printLayoutsDialog = bindPrintLayoutsDialog(
 		layoutsDialogElement,
-		printPieces,
+		() => printPieces(sketch.sizeSettings.sizes.map(size => size.id)),
 		() => sketch.printLayouts,
 		() => sketch.printSettings,
 		layouts => {
@@ -608,6 +619,8 @@ function initApp(options: SketcherOptions): void {
 		document.getElementById('print-dialog') as HTMLDialogElement,
 		{
 			getPieces: printPieces,
+			getSizes: () => sketch.sizeSettings.sizes.map(({ id, name }) => ({ id, name })),
+			legend: sizeIds => sizeLegend(sketch, sizeIds),
 			getLayouts: () => sketch.printLayouts,
 			setLayouts: layouts => {
 				sketch.printLayouts = layouts;
