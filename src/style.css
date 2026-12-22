@@ -2362,13 +2362,6 @@ textarea.pattern-num-input {
 	vector-effect: non-scaling-stroke;
 }
 
-/* A page no piece touches: not printed. */
-.print-map-page.is-unused {
-	fill: none;
-	stroke-dasharray: 6 4;
-	opacity: 0.5;
-}
-
 .print-map-number {
 	fill: var(--text-secondary);
 	font-size: 48px;
@@ -3215,6 +3208,24 @@ textarea.pattern-num-input {
 
 .help-body a {
 	color: var(--cad-blue);
+}
+
+.help-version {
+	margin: 8px 0;
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+	padding: 0 12px;
+}
+
+.help-version > summary {
+	padding: 8px 0;
+	font-size: 15px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.help-version[open] > summary {
+	border-bottom: 1px solid var(--border-color);
 }
 
 /* --- PROJECT SETTINGS --- */

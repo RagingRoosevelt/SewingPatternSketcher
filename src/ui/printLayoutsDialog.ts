@@ -55,10 +55,10 @@ export function printLayoutsDialogMarkup(): string {
 			<form method="dialog" class="layout-editor-form">
 				<header class="layout-editor-header">
 					<h2 id="print-layouts-title">Print layouts</h2>
-					<div class="layout-tabs" id="layout-tabs" role="tablist" aria-label="Page sizes"></div>
 					<label class="layout-add">Add page size
 						<select id="layout-add-page"></select>
 					</label>
+					<div class="layout-tabs" id="layout-tabs" role="tablist" aria-label="Page sizes"></div>
 					<button type="button" class="btn-header" id="btn-close-layouts">Close</button>
 				</header>
 				<div class="layout-editor-body">
@@ -267,6 +267,8 @@ export function bindPrintLayoutsDialog(
 		if (showMargins.checked) {
 			for (let r = 0; r < L.rows; r++) {
 				for (let c = 0; c < L.cols; c++) {
+					// A page that is not printed is not drawn at all.
+					if (!grid.pageNo(r, c)) continue;
 					const [x, y] = [c * L.step[0] - L.margin, r * L.step[1] - L.margin];
 					el('rect', { x, y, width: L.page[0], height: L.page[1], class: 'print-map-sheet' }, map);
 				}
@@ -276,9 +278,10 @@ export function bindPrintLayoutsDialog(
 			for (let c = 0; c < L.cols; c++) {
 				const [x, y] = [c * L.step[0], r * L.step[1]];
 				const n = grid.pageNo(r, c);
-				el('rect', { x, y, width: L.cw, height: L.ch, class: `print-map-page${n ? '' : ' is-unused'}` }, map);
+				if (!n) continue;
+				el('rect', { x, y, width: L.cw, height: L.ch, class: 'print-map-page' }, map);
 				const label = el('text', { x: x + L.cw / 2, y: y + L.ch / 2, class: 'print-map-number' }, map);
-				label.textContent = n ? String(n) : 'not printed';
+				label.textContent = String(n);
 			}
 		}
 		const all = placements();

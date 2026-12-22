@@ -202,7 +202,7 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   page edge, in inches or millimeters. The sketch stays inside the margin; labels and marks print
   in it.
   A page of the grid that no piece touches is not printed; the printed pages are numbered in
-  reading order, and the page map shows the empty ones dashed as "not printed".
+  reading order, and the page map leaves the empty ones out (nothing is drawn for them).
 - **PRT-4 Page map.** A page map shows the page grid with numbered pages and the sketch on top, and
   updates live as settings change. A caption gives the page count (across × down), orientation,
   paper and join type.
