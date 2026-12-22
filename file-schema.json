@@ -1918,6 +1918,18 @@
 						}
 					],
 					"default": null
+				},
+				"regions": {
+					"description": "PRT-1. Also print closed-region fills.",
+					"type": "boolean",
+					"default": false,
+					"x-since": 4
+				},
+				"dimensions": {
+					"description": "PRT-1. Also print dimensions and angles.",
+					"type": "boolean",
+					"default": false,
+					"x-since": 4
 				}
 			}
 		},

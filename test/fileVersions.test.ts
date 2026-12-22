@@ -122,7 +122,8 @@ describe('file versions', () => {
 		const sketch = load(fixture('v3.svg'));
 		assertClose(sketch.takeSnapshot(), data.snapshot);
 		assert.deepEqual(sketch.displaySettings, data.displaySettings);
-		assert.deepEqual(sketch.printSettings, data.printSettings);
+		// Settings added later take their defaults.
+		assert.deepEqual(sketch.printSettings, { ...data.printSettings, regions: false, dimensions: false });
 	});
 
 	it('loads version 3 as one piece with no sizes', () => {

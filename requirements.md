@@ -167,8 +167,10 @@ are number inputs: they show and take decimals in the display unit, not fraction
 
 ## Print
 
-File → Print PDF…. Not yet done: the PDF always holds solid geometry and engineering lines;
-dimensions, region fills and reference images are not printed and have no layer choice (PRT-1).
+File → Print PDF…. The PDF always holds solid geometry and engineering lines; region fills and
+dimensions (with their arrowheads) are optional, chosen under Draw (PRT-1). Not yet done: reference
+images are not printed (the SVG export links them by file name, so the PDF would have to embed the
+image data itself).
 Since print layouts (PRJ-5), the page map and placement (PRT-4, PRT-5) live in the layout editor,
 and poster mode prints the chosen page size's layout.
 

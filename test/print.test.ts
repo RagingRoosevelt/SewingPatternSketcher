@@ -128,3 +128,31 @@ describe('saved print settings', () => {
 		assert.deepEqual(sketch.printSettings, settings());
 	});
 });
+
+describe('optional print layers (PRT-1)', () => {
+	const svg = `<svg viewBox="0 0 100 100"><defs><marker id="arrow"><path d="M 0 1.5 L 16 5 L 0 8.5 z" fill="#111111" /></marker></defs>
+		<g id="regions"><path d="M0 0 L10 0 L10 10 Z" fill="#bae6fd" fill-opacity="0.5" /></g>
+		<g id="solid"><line x1="0" y1="0" x2="10" y2="0" stroke="#000000" stroke-width="0.2" /></g>
+		<g id="dimensions"><line x1="0" y1="20" x2="40" y2="20" stroke="#000000" stroke-width="0.1" marker-start="url(#arrow)" marker-end="url(#arrow)" /><text x="20" y="18" font-size="3">40</text></g>
+	</svg>`;
+
+	it('leaves regions and dimensions out unless asked', () => {
+		const art = readExportedSvg(svg);
+		assert.deepEqual(
+			art.drawables.map(d => d.kind),
+			['stroke']
+		);
+	});
+
+	it('prints region fills in their color and dimensions with arrowheads, never marker templates', () => {
+		const art = readExportedSvg(svg, { regions: true, dimensions: true });
+		const fills = art.drawables.filter(d => d.kind === 'fill');
+		const region = fills.find(d => d.color === '#bae6fd');
+		assert.ok(region && region.kind === 'fill' && region.opacity === 0.5);
+		// Two arrowheads, tips on the dimension line's ends; the marker's own path is not drawn.
+		const heads = fills.filter(d => d !== region);
+		assert.equal(heads.length, 2);
+		assert.ok(heads.some(d => d.d.startsWith('M 40 20')) && heads.some(d => d.d.startsWith('M 0 20')));
+		assert.ok(art.drawables.some(d => d.kind === 'text' && d.text === '40'));
+	});
+});

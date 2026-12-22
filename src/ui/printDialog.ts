@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT_SETTINGS, assemblyHelp, readPrintSettings, type PrintSettings } from '../model/print/layout';
-import { buildPrintPdf, planPrint } from '../model/print/pdf';
+import { buildPrintPdf, planPrint, type PrintLayers } from '../model/print/pdf';
 import {
 	activeLayout,
 	composeLayoutArtwork,
@@ -13,8 +13,8 @@ import type { LayoutPiece } from './printLayoutsDialog';
 
 /** What the print dialog prints from; layouts are edited in the layout editor (PRJ-5). */
 export interface PrintSource {
-	/** Each piece's artwork with the given sizes nested (SIZ-9). */
-	getPieces(sizeIds: readonly string[]): LayoutPiece[];
+	/** Each piece's artwork with the given sizes nested (SIZ-9), and the optional layers (PRT-1). */
+	getPieces(sizeIds: readonly string[], layers?: PrintLayers): LayoutPiece[];
 	getSizes(): Array<{ id: string; name: string }>;
 	/** The first page's legend naming the sizes' line styles (SIZ-5). */
 	legend(sizeIds: readonly string[]): string;
@@ -43,6 +43,11 @@ export function printDialogMarkup(): string {
 						</label>
 						<p class="print-help" id="print-no-layouts" hidden>Only full size so far: add page sizes for tiled
 							printing in Project → Print Layouts… (or below), where their orientation, margins and joins are set.</p>
+						<fieldset>
+							<legend>Draw</legend>
+							${check('regions', 'Region fills')}
+							${check('dimensions', 'Dimensions and angles')}
+						</fieldset>
 						<fieldset data-poster>
 							<legend>On the pages</legend>
 							<span data-overlap>${check('shadeOverlap', 'Shade overlap')}</span>
@@ -142,7 +147,9 @@ export function bindPrintDialog(
 		pageSelect.value = tiled()?.pageId ?? FULL;
 		noLayouts.hidden = layouts.layouts.length > 0;
 		arrangeButton.textContent = layouts.layouts.length ? 'Arrange pieces…' : 'Add page sizes…';
-		for (const name of ['shadeOverlap', 'cutLines', 'joinLabels', 'scaleBar'] as const) input(name).checked = s[name];
+		for (const name of ['shadeOverlap', 'cutLines', 'joinLabels', 'scaleBar', 'regions', 'dimensions'] as const) {
+			input(name).checked = s[name];
+		}
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
 		});
@@ -215,7 +222,7 @@ export function bindPrintDialog(
 			if (target.checked) chosenSizes.add(target.dataset.size);
 			else chosenSizes.delete(target.dataset.size);
 			// shortcut: re-solves every piece per size on each change; cache per size if this gets slow.
-			pieces = source.getPieces(sizeIds());
+			pieces = source.getPieces(sizeIds(), base);
 			render();
 			rebuildPreview();
 			return;
@@ -238,6 +245,14 @@ export function bindPrintDialog(
 			refresh();
 			return;
 		}
+		if (target.name === 'regions' || target.name === 'dimensions') {
+			// What is drawn is the project's choice, the same for every page size.
+			base = { ...base, [target.name]: (target as HTMLInputElement).checked };
+			source.setSettings(base);
+			pieces = source.getPieces(sizeIds(), base);
+			refresh();
+			return;
+		}
 		const marks = readMarks();
 		const l = tiled();
 		if (l) {
@@ -254,7 +269,7 @@ export function bindPrintDialog(
 	dialog.querySelector('#btn-print-arrange')!.addEventListener('click', () => {
 		source.arrange(activeLayout(layouts)?.pageId ?? '', () => {
 			layouts = source.getLayouts();
-			pieces = source.getPieces(sizeIds());
+			pieces = source.getPieces(sizeIds(), base);
 			refresh();
 		});
 	});
@@ -280,10 +295,10 @@ export function bindPrintDialog(
 		open: () => {
 			sizes = source.getSizes();
 			chosenSizes = new Set(sizes.map(size => size.id));
-			pieces = source.getPieces(sizeIds());
+			base = readPrintSettings(source.getSettings());
+			pieces = source.getPieces(sizeIds(), base);
 			chosen = new Set(pieces.map(p => p.id));
 			layouts = source.getLayouts();
-			base = readPrintSettings(source.getSettings());
 			refresh();
 			dialog.showModal();
 		},

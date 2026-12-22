@@ -13,6 +13,9 @@ export interface PrintSettings {
 	marks: Array<'crosshair' | 'diamond' | 'circle'>;
 	joinLabels: boolean;
 	scaleBar: boolean;
+	/** Also print the closed-region fills, and the dimensions and angles (PRT-1). */
+	regions: boolean;
+	dimensions: boolean;
 	/** The sketch's top-left corner from the first page's printable corner; null to center it. */
 	placement: { x: number; y: number } | null;
 }
@@ -44,6 +47,8 @@ export const DEFAULT_PRINT_SETTINGS: Readonly<PrintSettings> = Object.freeze<Pri
 	marks: ['crosshair'],
 	joinLabels: true,
 	scaleBar: true,
+	regions: false,
+	dimensions: false,
 	placement: null,
 });
 
@@ -70,6 +75,8 @@ export function readPrintSettings(raw: unknown): PrintSettings {
 		marks: Array.isArray(r.marks) ? MARKS.filter(mark => (r.marks as unknown[]).includes(mark)) : [...d.marks],
 		joinLabels: flag(r.joinLabels, d.joinLabels),
 		scaleBar: flag(r.scaleBar, d.scaleBar),
+		regions: flag(r.regions, d.regions),
+		dimensions: flag(r.dimensions, d.dimensions),
 		placement:
 			p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 				? { x: p.x as number, y: p.y as number }

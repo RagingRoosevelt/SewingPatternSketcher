@@ -17,7 +17,7 @@ import { ParametersPopup } from './ui/parameters-popup';
 import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
 import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
 import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } from './ui/printLayoutsDialog';
-import { readExportedSvg } from './model/print/pdf';
+import { readExportedSvg, type PrintLayers } from './model/print/pdf';
 import { readPrintSettings } from './model/print/layout';
 import { defaultPrintLayouts } from './model/print/printLayouts';
 import { loadPreferredSymbolSettings } from './model/symbols';
@@ -579,22 +579,31 @@ function initApp(options: SketcherOptions): void {
 	document.getElementById('btn-project-settings')!.addEventListener('click', () => projectSettings.open());
 
 	// Each piece's print artwork in its own frame (PCE-7).
-	const printPieces = (sizeIds: readonly string[] = []): LayoutPiece[] =>
+	const printPieces = (sizeIds: readonly string[] = [], layers: PrintLayers = {}): LayoutPiece[] =>
 		sketch.pieces.flatMap(piece => {
+			const strokeWidth = exportStrokeWidth.valueAsNumber || undefined;
 			const artwork = withPieceSketch(sketch, piece.id, pieceSketch =>
 				readExportedSvg(
 					artworkSvg(
 						gradedArtwork(pieceSketch, sizeIds, (sizeSketch, hiddenIds) =>
-							buildSketchArtwork(sizeSketch, undefined, 1, {
-								regions: false,
-								images: false,
-								dimensions: false,
-								hiddenIds,
-								strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
-								padding: exportStrokeWidth.valueAsNumber || 0.2,
-							})
+							buildSketchArtwork(
+								sizeSketch,
+								undefined,
+								1,
+								{
+									regions: !!layers.regions,
+									images: false,
+									dimensions: !!layers.dimensions,
+									hiddenIds,
+									strokeWidth,
+									padding: exportStrokeWidth.valueAsNumber || 0.2,
+								},
+								// Dimensions are drawn as on the canvas, then read back like the rest.
+								layers.dimensions ? renderer.exportDimensions(sizeSketch, viewport, strokeWidth) : undefined
+							)
 						)
-					)
+					),
+					layers
 				)
 			);
 			return artwork ? [{ id: piece.id, name: piece.name, artwork }] : [];

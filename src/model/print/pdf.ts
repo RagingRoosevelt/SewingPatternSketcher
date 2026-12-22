@@ -26,7 +26,7 @@ export type Matrix = [number, number, number, number, number, number];
 /** A shape of the exported SVG, in its coordinates (millimeters, y down). */
 export type Drawable = (
 	| { kind: 'stroke'; d: string; width: number; dash?: number[] }
-	| { kind: 'fill'; d: string }
+	| { kind: 'fill'; d: string; opacity?: number }
 	| { kind: 'text'; text: string; x: number; y: number; size: number }
 ) & {
 	/** Transform of its enclosing groups, such as a piece's placement; absent for none. */
@@ -78,7 +78,21 @@ export interface PrintArtwork {
 
 // Region fills are a screen aid, dimensions and reference images are not printed (yet).
 // In a file with several pieces the group ids take the piece id as a prefix (piece_2-regions).
-const SKIPPED_GROUP = /(^|-)(regions|dimensions)$/;
+/** Optional layers of the exported SVG the print can include (PRT-1); both are left out by default. */
+export interface PrintLayers {
+	regions?: boolean;
+	dimensions?: boolean;
+}
+
+/** A dimension arrowhead (the canvas's arrow marker): tip at the line's end, in its units. */
+function arrowhead(x1: number, y1: number, x2: number, y2: number): string | null {
+	const len = Math.hypot(x2 - x1, y2 - y1);
+	if (len < 1e-9) return null;
+	const [ux, uy] = [(x2 - x1) / len, (y2 - y1) / len];
+	const [bx, by] = [x2 - ux * 12, y2 - uy * 12];
+	const [px, py] = [-uy * 2.8, ux * 2.8];
+	return `M ${x2} ${y2} L ${bx + px} ${by + py} L ${bx - px} ${by - py} Z`;
+}
 
 const attributes = (text: string): Record<string, string> =>
 	Object.fromEntries([...text.matchAll(/([\w:-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
@@ -93,12 +107,16 @@ const dashOf = (value: string | undefined): number[] | undefined => {
  * Reads the artwork of an SVG written by exportSketchToSVG at scale 1. It is not a general SVG
  * reader: it knows the shapes and attributes that export writes.
  */
-export function readExportedSvg(svg: string): PrintArtwork {
+export function readExportedSvg(svg: string, layers: PrintLayers = {}): PrintArtwork {
+	const skipped = new RegExp(
+		`(^|-)(${['regions', 'dimensions'].filter(l => !layers[l as keyof PrintLayers]).join('|') || '$^'})$`
+	);
 	const viewBoxText = svg.match(/<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1];
 	const viewBox = (viewBoxText?.split(/[\s,]+/).map(Number) ?? []) as PrintArtwork['viewBox'];
 	if (viewBox.length !== 4 || !viewBox.every(Number.isFinite)) throw new Error('SVG has no viewBox');
 
-	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '');
+	// Marker and other definitions are templates, not shapes.
+	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '').replace(/<defs[\s\S]*?<\/defs>/g, '');
 	const drawables: Drawable[] = [];
 	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix; color?: string }> = [];
 	const tag = /<(\/?)(g|path|line|circle|ellipse|text)\b([^>]*?)(\/?)>(?:([^<]*)<\/text>)?/g;
@@ -109,7 +127,7 @@ export function readExportedSvg(svg: string): PrintArtwork {
 				const a = attributes(attrText);
 				const parent = groups.at(-1);
 				groups.push({
-					skip: (parent?.skip ?? false) || SKIPPED_GROUP.test(a.id ?? ''),
+					skip: (parent?.skip ?? false) || skipped.test(a.id ?? '') || a.visibility === 'hidden',
 					// A size group's print dash (SIZ-5) applies to the lines without their own pattern.
 					dash: a['stroke-dasharray'] ?? parent?.dash ?? a['data-print-dash'],
 					color: /^#[0-9a-f]{6}$/i.test(a['data-print-color'] ?? '') ? a['data-print-color'] : parent?.color,
@@ -157,7 +175,27 @@ export function readExportedSvg(svg: string): PrintArtwork {
 		}
 		if (!d) continue;
 		const filled = a.fill !== undefined && a.fill !== 'none';
-		if (filled) drawables.push({ kind: 'fill', d, ...placed });
+		if (filled) {
+			const opacity = a['fill-opacity'] === undefined ? undefined : Number(a['fill-opacity']);
+			// A region keeps its own fill color; other fills print in the group's ink.
+			const fillColor = /^#[0-9a-f]{6}$/i.test(a.fill) && !groupColor ? { color: a.fill } : {};
+			drawables.push({
+				kind: 'fill',
+				d,
+				...placed,
+				...fillColor,
+				...(opacity !== undefined && Number.isFinite(opacity) && opacity < 1 && { opacity }),
+			});
+		}
+		if (name === 'line' && (a['marker-start'] || a['marker-end'])) {
+			const [x1, y1, x2, y2] = [n('x1'), n('y1'), n('x2'), n('y2')];
+			for (const head of [
+				a['marker-end'] && arrowhead(x1, y1, x2, y2),
+				a['marker-start'] && arrowhead(x2, y2, x1, y1),
+			]) {
+				if (head) drawables.push({ kind: 'fill', d: head, ...placed });
+			}
+		}
 		if (a.stroke !== undefined && a.stroke !== 'none' && n('stroke-width') > 0) {
 			drawables.push({
 				kind: 'stroke',
@@ -252,7 +290,7 @@ export async function buildPrintPdf(
 						borderDashArray: shape.dash,
 					});
 				} else if (shape.kind === 'fill') {
-					page.drawSvgPath(shape.d, { ...origin, color });
+					page.drawSvgPath(shape.d, { ...origin, color, opacity: shape.opacity });
 				} else {
 					const size = shape.size * k;
 					const x = X(L.off[0] + (shape.x - vx) * k) - font.widthOfTextAtSize(shape.text, size) / 2;
