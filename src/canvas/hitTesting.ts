@@ -261,6 +261,57 @@ export function findSelectableEntityNear(
 	return null;
 }
 
+export type PickableType =
+	| 'point'
+	| 'line'
+	| 'circle'
+	| 'arc'
+	| 'ellipse'
+	| 'elliptical_arc'
+	| 'spline'
+	| 'text'
+	| 'constraint';
+
+/** Every selectable element under the pointer, points first, nearest first: for "Select other". */
+export function findAllSelectableNear(
+	sketch: SketchDocument,
+	viewport: Viewport,
+	screen: Vec2
+): Array<{ id: string; type: PickableType }> {
+	const hidden = sketch.getHiddenBySizeIds();
+	const hits: Array<{ id: string; type: PickableType; d: number; rank: number }> = [];
+	const collect = (
+		type: PickableType,
+		items: Iterable<{
+			id: string;
+			distanceTo?(screen: Vec2, sketch: SketchDocument, viewport: Viewport, thresholdPx?: number): number | null;
+		}>,
+		threshold: number,
+		rank: number
+	) => {
+		for (const item of items) {
+			if (hidden.has(item.id) || !item.distanceTo) continue;
+			const d = item.distanceTo(screen, sketch, viewport, threshold);
+			if (d !== null && d < threshold) hits.push({ id: item.id, type, d, rank });
+		}
+	};
+	collect('point', sketch.points.values(), POINT_DISTANCE_PX, 0);
+	collect(
+		'constraint',
+		[...sketch.constraints.values()].filter(c => !c.isInternalConstraint?.(sketch)),
+		LINE_DISTANCE_PX,
+		1
+	);
+	collect('line', sketch.lines.values(), LINE_DISTANCE_PX, 2);
+	collect('circle', sketch.circles.values(), LINE_DISTANCE_PX, 2);
+	collect('arc', sketch.arcs.values(), LINE_DISTANCE_PX, 2);
+	collect('ellipse', sketch.ellipses.values(), LINE_DISTANCE_PX, 2);
+	collect('elliptical_arc', sketch.ellipticalArcs.values(), LINE_DISTANCE_PX, 2);
+	collect('spline', sketch.splines.values(), LINE_DISTANCE_PX, 2);
+	collect('text', sketch.texts.values(), LINE_DISTANCE_PX, 2);
+	return hits.sort((a, b) => a.rank - b.rank || a.d - b.d).map(({ id, type }) => ({ id, type }));
+}
+
 export function findTrimTargetNear(
 	sketch: SketchDocument,
 	viewport: Viewport,

@@ -54,6 +54,10 @@ marked "not yet implemented".
   symmetric per axis) patterns, with suppression of individual copies.
 - **EDT-11 Transform / copy.** Move, rotate, scale or copy a selection.
 - **EDT-12 Undo / redo.** Undo (Ctrl/Cmd+Z) and redo (Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y).
+- **EDT-13 Select other.** With the Select tool, a right click that does not drag (dragging still
+  pans) opens a Select menu listing every element under the pointer, points first and nearest
+  first: for picking one of several stacked elements, such as a dart point on its tip. Entries
+  name the element's part in a symbol where it has one (dart point, dart tip, dart leg end).
 
 ## Constraints and dimensions
 

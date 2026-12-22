@@ -1,3 +1,4 @@
+import { closeSelectMenu, elementLabel, showSelectMenu } from '../ui/selectOtherMenu';
 import type { SketchDocument } from '../model/sketch';
 import type { SketchSnapshot } from '../model/history';
 import { DEFAULT_ZOOM } from '../constants';
@@ -28,6 +29,7 @@ import {
 import {
 	findArcNear,
 	findCircleNear,
+	findAllSelectableNear,
 	findConstraintNear,
 	findEllipseNear,
 	findEllipticalArcNear,
@@ -152,6 +154,8 @@ export class CanvasInteraction implements SelectInteractionHost {
 
 	// Viewport panning state
 	private isPanning = false;
+	/** Where a right press started: released in place, it opens the Select menu instead of panning. */
+	private rightPressAt: Vec2 | null = null;
 	private isSpacePressed = false;
 	private readonly isMac =
 		typeof navigator !== 'undefined' &&
@@ -814,6 +818,8 @@ export class CanvasInteraction implements SelectInteractionHost {
 		this.lastMouseScreen = screen;
 
 		// Pan with Middle Click (1), Right Click (2), Pan Tool, or Space/Alt Key
+		closeSelectMenu();
+		this.rightPressAt = e.button === 2 ? clientPos : null;
 		if (e.button === 1 || e.button === 2 || this.activeTool === 'pan' || this.isSpacePressed || e.altKey) {
 			this.isPanning = true;
 			this.svg.style.cursor = 'grabbing';
@@ -923,6 +929,11 @@ export class CanvasInteraction implements SelectInteractionHost {
 	}
 
 	private handleMouseUp(e?: MouseEvent): void {
+		const rightPress = this.rightPressAt;
+		this.rightPressAt = null;
+		if (e?.button === 2 && rightPress && rightPress.distanceTo(new Vec2(e.clientX, e.clientY)) < 4) {
+			this.openSelectMenu(e);
+		}
 		if (e) {
 			this.isSnapModifierPressed = this.isSnapModifier(e);
 			if (this.activeTool !== 'select' && this.activeToolInstance?.onMouseUp) {
@@ -942,6 +953,22 @@ export class CanvasInteraction implements SelectInteractionHost {
 		}
 		SelectTool.handleMouseUp(this, e);
 		this.highlightManager?.update(this.activeToolInstance, this.lastMouseScreen);
+	}
+
+	/** Right click in place: lists everything under the pointer to pick one (stacked points, a dart). */
+	private openSelectMenu(e: MouseEvent): void {
+		if (this.activeTool !== 'select') return;
+		const hits = findAllSelectableNear(this.sketch, this.viewport, this.getScreenPos(e));
+		if (!hits.length) return;
+		showSelectMenu(
+			hits.map(h => ({ ...h, label: elementLabel(this.sketch, h.id, h.type) })),
+			e.clientX,
+			e.clientY,
+			({ id, type }) => {
+				this.sketch.selectEntity(id, type, false);
+				this.render();
+			}
+		);
 	}
 
 	private handleWheel(e: WheelEvent): void {
