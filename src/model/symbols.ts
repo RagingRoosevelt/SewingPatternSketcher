@@ -595,8 +595,10 @@ export function addDart(
 	const opening = sketch.addLine(e1.id, e2.id, 'construction');
 	sketch.addMidpointConstraint(mid.id, opening.id);
 	sketch.addDistanceConstraint(e1.id, e2.id, intake);
-	const axisLine = sketch.addLine(mid.id, apex.id, 'centerline');
+	// The axis to the tip guides the dart point; the dart itself is drawn from the point to the exit.
+	const axisLine = sketch.addLine(mid.id, apex.id, 'construction');
 	sketch.addPointOnLineConstraint(point.id, axisLine.id);
+	sketch.addLine(mid.id, point.id, 'centerline');
 	const leg1 = sketch.addLine(e1.id, point.id);
 	const leg2 = sketch.addLine(e2.id, point.id);
 	sketch.addEqualLengthConstraint(leg1.id, leg2.id);
@@ -633,10 +635,11 @@ export function addDoubleDart(sketch: SketchDocument, apex1At: XY, apex2At: XY, 
 	const middle = sketch.addLine(w1.id, w2.id, 'construction');
 	sketch.addMidpointConstraint(mid.id, middle.id);
 	sketch.addDistanceConstraint(w1.id, w2.id, width);
-	const axisLine = sketch.addLine(apex.id, apex2.id, 'centerline');
+	const axisLine = sketch.addLine(apex.id, apex2.id, 'construction');
 	sketch.addMidpointConstraint(mid.id, axisLine.id);
 	sketch.addPointOnLineConstraint(point.id, axisLine.id);
 	sketch.addPointOnLineConstraint(point2.id, axisLine.id);
+	sketch.addLine(point.id, point2.id, 'centerline');
 	const legs = [
 		sketch.addLine(point.id, w1.id),
 		sketch.addLine(point.id, w2.id),

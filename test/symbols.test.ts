@@ -84,6 +84,13 @@ describe('pattern symbols', () => {
 		// The dart point starts at the apex.
 		close(pt(point).x, pt(apex).x);
 		close(pt(point).y, pt(apex).y);
+		// Drawn from the dart point to the exit; the axis on to the apex is only a guide.
+		const { mid } = dart.points;
+		const lineOf = (a: string, b: string) =>
+			[...sketch.lines.values()].find(l => (l.p1Id === a && l.p2Id === b) || (l.p1Id === b && l.p2Id === a));
+		assert.equal(lineOf(mid, point)?.lineType, 'centerline');
+		assert.equal(lineOf(mid, apex)?.lineType, 'construction');
+		assert.ok(lineOf(e1, point) && lineOf(e2, point));
 		// The intake is a dimension: widening it keeps the legs equal and the opening on the edge.
 		const intake = [...sketch.constraints.values()].find(
 			c => 'targetDistance' in c && (c as { p1Id?: string }).p1Id === e1

@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T12:58:12.340Z",
+  "createdAt": "2026-12-22T13:00:46.906Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -1148,74 +1148,88 @@
         "id": "Line-122",
         "p1Id": "Point-175",
         "p2Id": "Point-176",
-        "lineType": "centerline"
+        "lineType": "construction"
       },
       {
         "type": "line",
         "id": "Line-123",
+        "p1Id": "Point-175",
+        "p2Id": "Point-177",
+        "lineType": "centerline"
+      },
+      {
+        "type": "line",
+        "id": "Line-124",
         "p1Id": "Point-173",
         "p2Id": "Point-177",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-124",
+        "id": "Line-125",
         "p1Id": "Point-174",
         "p2Id": "Point-177",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-125",
+        "id": "Line-126",
         "p1Id": "Point-178",
         "p2Id": "Point-179",
         "lineType": "construction"
       },
       {
         "type": "line",
-        "id": "Line-126",
+        "id": "Line-127",
         "p1Id": "Point-181",
         "p2Id": "Point-182",
+        "lineType": "construction"
+      },
+      {
+        "type": "line",
+        "id": "Line-128",
+        "p1Id": "Point-183",
+        "p2Id": "Point-184",
         "lineType": "centerline"
       },
       {
         "type": "line",
-        "id": "Line-127",
+        "id": "Line-129",
         "p1Id": "Point-183",
         "p2Id": "Point-178",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-128",
+        "id": "Line-130",
         "p1Id": "Point-183",
         "p2Id": "Point-179",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-129",
+        "id": "Line-131",
         "p1Id": "Point-178",
         "p2Id": "Point-184",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-130",
+        "id": "Line-132",
         "p1Id": "Point-179",
         "p2Id": "Point-184",
         "lineType": "solid"
       },
       {
         "type": "line",
-        "id": "Line-131",
+        "id": "Line-133",
         "p1Id": "Point-185",
         "p2Id": "Point-186",
         "lineType": "fold"
       },
       {
         "type": "line",
-        "id": "Line-132",
+        "id": "Line-134",
         "p1Id": "Point-187",
         "p2Id": "Point-188",
         "lineType": "stitch"
@@ -2424,7 +2438,7 @@
         "value": 20
       }
     ],
-    "idCounter": 273
+    "idCounter": 275
   }
 }
     ]]>

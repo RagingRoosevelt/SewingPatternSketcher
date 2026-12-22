@@ -384,7 +384,9 @@ geometry, fill and stroke only (no colors, line widths or text).
   hand.
 - **SYM-9e Dart point.** Every dart includes a dart point, where the stitching ends. It starts at
   the apex and can be dragged along the dart's axis toward the edge (pattern makers usually stop a
-  dart short of the bust point); the legs end at the dart point. Its distance from the apex can be
+  dart short of the bust point). The dart is drawn from the dart point to the exit (the opening at
+  the edge): the legs and the center line end at the dart point, and the axis on to the apex is a
+  construction line, kept as a guide but not printed. Its distance from the apex can be
   dimensioned or driven by a parameter.
 - **SYM-10 Fold lines.** A dash-dot line between two points with an optional label, for a fold
   inside the piece (a facing or hem fold).
