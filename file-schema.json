@@ -1682,7 +1682,7 @@
 			]
 		},
 		"printSettings": {
-			"description": "PRT-10, planned: not yet written by the app. Print/PDF settings saved with the sketch. Missing fields take defaults. Lengths are millimeters regardless of unit, which only sets how values are shown and entered.",
+			"description": "PRT-10. Print/PDF settings saved with the sketch. Missing fields take defaults. Lengths are millimeters regardless of unit, which only sets how values are shown and entered.",
 			"type": "object",
 			"properties": {
 				"mode": {

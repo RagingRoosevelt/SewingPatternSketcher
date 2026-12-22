@@ -103,7 +103,7 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 describe('file versions', () => {
 	const current = load(fixture('v1.svg')).takeSnapshot();
 
-	for (const name of ['v1.svg', 'v2.svg']) {
+	for (const name of ['v1.svg', 'v2.svg', 'v3.svg']) {
 		it(`${name} uses every field in file-schema.json`, () => {
 			assert.deepEqual(missingSchemaFields(metadataOf(fixture(name))), []);
 		});
@@ -111,6 +111,14 @@ describe('file versions', () => {
 
 	it('loads version 1 unchanged', () => {
 		assertClose(current, metadataOf(fixture('v1.svg')).snapshot);
+	});
+
+	it('loads version 3 with its display and print settings', () => {
+		const data = metadataOf(fixture('v3.svg'));
+		const sketch = load(fixture('v3.svg'));
+		assertClose(sketch.takeSnapshot(), data.snapshot);
+		assert.deepEqual(sketch.displaySettings, data.displaySettings);
+		assert.deepEqual(sketch.printSettings, data.printSettings);
 	});
 
 	it('loads version 2 as version 1', () => {

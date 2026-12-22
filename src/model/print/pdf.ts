@@ -1,0 +1,254 @@
+import {
+	PDFDocument,
+	StandardFonts,
+	clip,
+	degrees,
+	endPath,
+	popGraphicsState,
+	pushGraphicsState,
+	rectangle,
+	rgb,
+} from 'pdf-lib';
+import {
+	POINTS_PER_MM,
+	assemblyHelp,
+	keyPath,
+	keyPoints,
+	layoutPages,
+	type PageLayout,
+	type PrintSettings,
+} from './layout';
+
+/** A shape of the exported SVG, in its coordinates (millimeters, y down). */
+export type Drawable =
+	| { kind: 'stroke'; d: string; width: number; dash?: number[] }
+	| { kind: 'fill'; d: string }
+	| { kind: 'text'; text: string; x: number; y: number; size: number };
+
+export interface PrintArtwork {
+	/** The SVG viewBox: x, y, width, height in millimeters. */
+	viewBox: [number, number, number, number];
+	drawables: Drawable[];
+}
+
+// Region fills are a screen aid, dimensions and reference images are not printed (yet).
+const SKIPPED_GROUPS = new Set(['regions', 'dimensions']);
+
+const attributes = (text: string): Record<string, string> =>
+	Object.fromEntries([...text.matchAll(/([\w:-]+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+
+const dashOf = (value: string | undefined): number[] | undefined => {
+	if (!value || value === 'none') return undefined;
+	const dash = value.split(/[\s,]+/).map(Number);
+	return dash.every(Number.isFinite) && dash.some(v => v > 0) ? dash : undefined;
+};
+
+/**
+ * Reads the artwork of an SVG written by exportSketchToSVG at scale 1. It is not a general SVG
+ * reader: it knows the shapes and attributes that export writes.
+ */
+export function readExportedSvg(svg: string): PrintArtwork {
+	const viewBoxText = svg.match(/<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1];
+	const viewBox = (viewBoxText?.split(/[\s,]+/).map(Number) ?? []) as PrintArtwork['viewBox'];
+	if (viewBox.length !== 4 || !viewBox.every(Number.isFinite)) throw new Error('SVG has no viewBox');
+
+	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '');
+	const drawables: Drawable[] = [];
+	const groups: Array<{ skip: boolean; dash?: string }> = [];
+	const tag = /<(\/?)(g|path|line|circle|ellipse|text)\b([^>]*?)(\/?)>(?:([^<]*)<\/text>)?/g;
+	for (const [, closing, name, attrText, , textContent] of body.matchAll(tag)) {
+		if (name === 'g') {
+			if (closing) groups.pop();
+			else {
+				const a = attributes(attrText);
+				const parent = groups.at(-1);
+				groups.push({
+					skip: (parent?.skip ?? false) || SKIPPED_GROUPS.has(a.id ?? ''),
+					dash: a['stroke-dasharray'] ?? parent?.dash,
+				});
+			}
+			continue;
+		}
+		if (closing || groups.at(-1)?.skip) continue;
+		const a = attributes(attrText);
+		const n = (key: string) => Number(a[key] ?? 0);
+		if (name === 'text') {
+			if (textContent?.trim()) {
+				drawables.push({ kind: 'text', text: textContent.trim(), x: n('x'), y: n('y'), size: n('font-size') || 3 });
+			}
+			continue;
+		}
+		let d: string;
+		if (name === 'line') {
+			d = `M ${n('x1')} ${n('y1')} L ${n('x2')} ${n('y2')}`;
+		} else if (name === 'circle') {
+			const [cx, cy, r] = [n('cx'), n('cy'), n('r')];
+			d = `M ${cx + r} ${cy} A ${r} ${r} 0 1 0 ${cx - r} ${cy} A ${r} ${r} 0 1 0 ${cx + r} ${cy} Z`;
+		} else if (name === 'ellipse') {
+			const [cx, cy, rx, ry] = [n('cx'), n('cy'), n('rx'), n('ry')];
+			const angle = Number(a.transform?.match(/rotate\(\s*([-\d.e]+)/)?.[1] ?? 0);
+			const [c, s] = [Math.cos((angle * Math.PI) / 180), Math.sin((angle * Math.PI) / 180)];
+			const [x1, y1, x2, y2] = [cx + rx * c, cy + rx * s, cx - rx * c, cy - rx * s];
+			d = `M ${x1} ${y1} A ${rx} ${ry} ${angle} 1 0 ${x2} ${y2} A ${rx} ${ry} ${angle} 1 0 ${x1} ${y1} Z`;
+		} else {
+			d = a.d ?? '';
+		}
+		if (!d) continue;
+		const filled = a.fill !== undefined && a.fill !== 'none';
+		if (filled) drawables.push({ kind: 'fill', d });
+		if (a.stroke !== undefined && a.stroke !== 'none' && n('stroke-width') > 0) {
+			drawables.push({
+				kind: 'stroke',
+				d,
+				width: n('stroke-width'),
+				dash: dashOf(a['stroke-dasharray'] ?? groups.at(-1)?.dash),
+			});
+		}
+	}
+	return { viewBox, drawables };
+}
+
+export interface PrintPlan {
+	layout: PageLayout;
+	/** The sketch's size in points. */
+	width: number;
+	height: number;
+}
+
+export function planPrint(artwork: PrintArtwork, settings: PrintSettings): PrintPlan | null {
+	const width = artwork.viewBox[2] * POINTS_PER_MM;
+	const height = artwork.viewBox[3] * POINTS_PER_MM;
+	const layout = layoutPages(width, height, settings);
+	return layout && { layout, width, height };
+}
+
+/** Builds the PDF: true scale, one page or tiled with joins, keys, labels and scale bars. */
+export async function buildPrintPdf(artwork: PrintArtwork, settings: PrintSettings): Promise<Uint8Array> {
+	const plan = planPrint(artwork, settings);
+	if (!plan) throw new Error('The margins leave no room on the page');
+	const { layout: L } = plan;
+	const out = await PDFDocument.create();
+	out.setCreator('SVG Sketcher');
+	const font = await out.embedFont(StandardFonts.Helvetica);
+	const [PW, PH] = L.page;
+	const m = L.margin;
+	const black = rgb(0, 0, 0);
+	const white = rgb(1, 1, 1);
+	const ink = rgb(15 / 255, 23 / 255, 42 / 255);
+	const poster = settings.mode === 'poster';
+	const keys = poster ? keyPoints(L) : [];
+	const keyR = 13;
+	const fs = clamp(m * 0.45, 5, 9);
+	const roomy = m >= fs * 1.6;
+	const pageNo = (r: number, c: number) => r * L.cols + c + 1;
+	const [vx, vy] = artwork.viewBox;
+	const k = POINTS_PER_MM;
+
+	for (let r = 0; r < L.rows; r++) {
+		for (let c = 0; c < L.cols; c++) {
+			const page = out.addPage([PW, PH]);
+			const gx = c * L.step[0];
+			const gy = r * L.step[1];
+			// Grid points to page points, measured from the page's top left.
+			const X = (x: number) => m + x - gx;
+			const Y = (y: number) => m + y - gy;
+			const left = c > 0;
+			const up = r > 0;
+			const right = c + 1 < L.cols;
+			const down = r + 1 < L.rows;
+
+			page.pushOperators(pushGraphicsState(), rectangle(m, m, L.cw, L.ch), clip(), endPath());
+			// SVG point (sx, sy) lands at X(off + (sx - vx) k), Y(off + (sy - vy) k).
+			const origin = { x: X(L.off[0] - vx * k), y: PH - Y(L.off[1] - vy * k), scale: k };
+			for (const shape of artwork.drawables) {
+				if (shape.kind === 'stroke') {
+					page.drawSvgPath(shape.d, {
+						...origin,
+						borderColor: ink,
+						borderWidth: shape.width,
+						borderDashArray: shape.dash,
+					});
+				} else if (shape.kind === 'fill') {
+					page.drawSvgPath(shape.d, { ...origin, color: ink });
+				} else {
+					const size = shape.size * k;
+					const x = X(L.off[0] + (shape.x - vx) * k) - font.widthOfTextAtSize(shape.text, size) / 2;
+					const y = PH - Y(L.off[1] + (shape.y - vy) * k) - size * 0.35;
+					page.drawText(shape.text, { x, y, size, font, color: ink });
+				}
+			}
+			if (poster && settings.join === 'overlap' && settings.shadeOverlap) {
+				const shade = { color: black, opacity: 0.12 };
+				if (right) page.drawRectangle({ x: m + L.cw - L.ov, y: m, width: L.ov, height: L.ch, ...shade });
+				if (down) page.drawRectangle({ x: m, y: m, width: L.cw, height: L.ov, ...shade });
+			}
+			for (const [kx, ky] of keys) {
+				const [px, py] = [X(kx), Y(ky)];
+				if (px < m - keyR || px > m + L.cw + keyR || py < m - keyR || py > m + L.ch + keyR) continue;
+				for (const kind of settings.marks) {
+					const d = keyPath(kind, px, py, keyR);
+					page.drawSvgPath(d, { x: 0, y: PH, borderColor: white, borderWidth: 2.5 });
+					page.drawSvgPath(d, { x: 0, y: PH, borderColor: black, borderWidth: 0.9 });
+				}
+			}
+			page.pushOperators(popGraphicsState());
+
+			// Cut lines: overlapped, the edges laid on a neighbour; butted, every edge with one.
+			if (poster && settings.cutLines) {
+				const cut = { thickness: 0.75, color: black, dashArray: [6, 4] };
+				const trim = settings.join === 'trim';
+				const xs = [left ? m : null, trim && right ? m + L.cw : null].filter((v): v is number => v !== null);
+				const ys = [up ? PH - m : null, trim && down ? m : null].filter((v): v is number => v !== null);
+				for (const x of xs) page.drawLine({ start: { x, y: 0 }, end: { x, y: PH }, ...cut });
+				for (const y of ys) page.drawLine({ start: { x: 0, y }, end: { x: PW, y }, ...cut });
+			}
+
+			if (!roomy) continue;
+			const text = (s: string, x: number, y: number, rotate = 0) =>
+				page.drawText(s, { x, y, size: fs, font, color: black, rotate: degrees(rotate) });
+			const half = (s: string) => font.widthOfTextAtSize(s, fs) / 2;
+			const mid = (m - fs * 0.7) / 2;
+			if (poster) {
+				text(`pg ${pageNo(r, c)}`, m, mid);
+				if (settings.joinLabels) {
+					if (right) {
+						const s = `join to pg ${pageNo(r, c + 1)}`;
+						text(s, PW - mid - fs * 0.7, PH / 2 + half(s), -90);
+					}
+					if (left) {
+						const s = `join to pg ${pageNo(r, c - 1)}`;
+						text(s, mid + fs * 0.7, PH / 2 - half(s), 90);
+					}
+					if (up) {
+						const s = `join to pg ${pageNo(r - 1, c)}`;
+						text(s, PW / 2 - half(s), PH - m + mid);
+					}
+					if (down) {
+						const s = `join to pg ${pageNo(r + 1, c)}`;
+						text(s, PW / 2 - half(s), mid);
+					}
+				}
+			}
+			if (settings.scaleBar) {
+				const inches = settings.unit === 'in';
+				const len = inches ? 72 : 20 * POINTS_PER_MM;
+				const label = inches ? '1 in' : '20 mm';
+				const x1 = PW - m;
+				const x0 = x1 - len;
+				const y = m / 2;
+				const tick = Math.min(fs * 0.6, m / 2 - 1);
+				page.drawLine({ start: { x: x0, y }, end: { x: x1, y }, thickness: 0.75, color: black });
+				for (const x of [x0, x1]) {
+					page.drawLine({ start: { x, y: y - tick }, end: { x, y: y + tick }, thickness: 0.75, color: black });
+				}
+				text(label, x0 - fs * 0.5 - half(label) * 2, mid);
+			}
+		}
+	}
+	out.setSubject(assemblyHelp(settings));
+	return out.save();
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+	return Math.min(hi, Math.max(lo, v));
+}

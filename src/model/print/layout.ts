@@ -1,0 +1,178 @@
+/** Print settings saved with the sketch (PRT-10). Lengths are millimeters. */
+export interface PrintSettings {
+	mode: 'full' | 'poster';
+	paper: PaperId;
+	orientation: 'auto' | 'portrait' | 'landscape';
+	/** Unit of the margin and overlap fields and of the scale bar. */
+	unit: 'in' | 'mm';
+	margin: number;
+	join: 'overlap' | 'trim';
+	overlap: number;
+	shadeOverlap: boolean;
+	cutLines: boolean;
+	marks: Array<'crosshair' | 'diamond' | 'circle'>;
+	joinLabels: boolean;
+	scaleBar: boolean;
+	/** The sketch's top-left corner from the first page's printable corner; null to center it. */
+	placement: { x: number; y: number } | null;
+}
+
+/** Paper sizes in points, portrait. */
+export const PAPERS = {
+	letter: { label: 'Letter', size: [612, 792] },
+	legal: { label: 'Legal', size: [612, 1008] },
+	tabloid: { label: 'Tabloid', size: [792, 1224] },
+	a4: { label: 'A4', size: [595.28, 841.89] },
+	a3: { label: 'A3', size: [841.89, 1190.55] },
+} as const;
+export type PaperId = keyof typeof PAPERS;
+
+export const POINTS_PER_MM = 72 / 25.4;
+const MARKS = ['crosshair', 'diamond', 'circle'] as const;
+
+export const DEFAULT_PRINT_SETTINGS: Readonly<PrintSettings> = Object.freeze<PrintSettings>({
+	mode: 'poster',
+	paper: 'letter',
+	orientation: 'auto',
+	unit: 'in',
+	margin: 6.35,
+	join: 'overlap',
+	overlap: 12.7,
+	shadeOverlap: true,
+	cutLines: true,
+	marks: ['crosshair'],
+	joinLabels: true,
+	scaleBar: true,
+	placement: null,
+});
+
+/** Validates untrusted settings (a file); invalid fields take their defaults. */
+export function readPrintSettings(raw: unknown): PrintSettings {
+	const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+	const d = DEFAULT_PRINT_SETTINGS;
+	const oneOf = <T>(value: unknown, options: readonly T[], fallback: T): T =>
+		options.includes(value as T) ? (value as T) : fallback;
+	const length = (value: unknown, fallback: number) =>
+		typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+	const flag = (value: unknown, fallback: boolean) => (typeof value === 'boolean' ? value : fallback);
+	const p = r.placement as Record<string, unknown> | null | undefined;
+	return {
+		mode: oneOf(r.mode, ['full', 'poster'] as const, d.mode),
+		paper: oneOf(r.paper, Object.keys(PAPERS) as PaperId[], d.paper),
+		orientation: oneOf(r.orientation, ['auto', 'portrait', 'landscape'] as const, d.orientation),
+		unit: oneOf(r.unit, ['in', 'mm'] as const, d.unit),
+		margin: length(r.margin, d.margin),
+		join: oneOf(r.join, ['overlap', 'trim'] as const, d.join),
+		overlap: length(r.overlap, d.overlap),
+		shadeOverlap: flag(r.shadeOverlap, d.shadeOverlap),
+		cutLines: flag(r.cutLines, d.cutLines),
+		marks: Array.isArray(r.marks) ? MARKS.filter(mark => (r.marks as unknown[]).includes(mark)) : [...d.marks],
+		joinLabels: flag(r.joinLabels, d.joinLabels),
+		scaleBar: flag(r.scaleBar, d.scaleBar),
+		placement:
+			p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
+				? { x: p.x as number, y: p.y as number }
+				: null,
+	};
+}
+
+/** Pages in points: printable size per page, the step between pages, and the grid. */
+export interface PageLayout {
+	page: [number, number];
+	/** Printable width and height of a page. */
+	cw: number;
+	ch: number;
+	/** Overlap between neighbouring pages (0 when trimmed and butted). */
+	ov: number;
+	step: [number, number];
+	cols: number;
+	rows: number;
+	/** The sketch's top-left corner from the first page's printable corner. */
+	off: [number, number];
+	margin: number;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+function grid(width: number, height: number, margin: number, overlap: number, page: [number, number]) {
+	const cw = page[0] - 2 * margin;
+	const ch = page[1] - 2 * margin;
+	if (cw <= 1 || ch <= 1 || width <= 0 || height <= 0) return null;
+	const ov = Math.min(overlap, cw / 2, ch / 2);
+	const step: [number, number] = [cw - ov, ch - ov];
+	const count = (size: number, s: number) => Math.max(1, Math.ceil((size - ov) / s - 1e-9));
+	return { page, cw, ch, ov, step, cols0: count(width, step[0]), rows0: count(height, step[1]) };
+}
+
+/**
+ * Lays a sketch of the given size (points) on pages. Full size is one page that fits it; poster mode
+ * uses the fewest pages that hold it at its place. Returns null when the margins leave no room.
+ */
+export function layoutPages(width: number, height: number, s: PrintSettings): PageLayout | null {
+	const margin = s.margin * POINTS_PER_MM;
+	if (s.mode === 'full') {
+		const page: [number, number] = [width + 2 * margin, height + 2 * margin];
+		return { page, cw: width, ch: height, ov: 0, step: [width, height], cols: 1, rows: 1, off: [0, 0], margin };
+	}
+	const overlap = s.join === 'overlap' ? s.overlap * POINTS_PER_MM : 0;
+	const [a, b] = PAPERS[s.paper].size;
+	const portrait: [number, number] = [a, b];
+	const landscape: [number, number] = [b, a];
+	let g: ReturnType<typeof grid>;
+	if (s.orientation === 'auto') {
+		const p = grid(width, height, margin, overlap, portrait);
+		const l = grid(width, height, margin, overlap, landscape);
+		g = !l || (p && p.cols0 * p.rows0 <= l.cols0 * l.rows0) ? p : l;
+	} else {
+		g = grid(width, height, margin, overlap, s.orientation === 'landscape' ? landscape : portrait);
+	}
+	if (!g) return null;
+	// Centered on the fewest pages; a placed sketch stays within one step of the first page.
+	const centered: [number, number] = [
+		(g.cols0 * g.step[0] + g.ov - width) / 2,
+		(g.rows0 * g.step[1] + g.ov - height) / 2,
+	];
+	const placed = s.placement && [s.placement.x * POINTS_PER_MM, s.placement.y * POINTS_PER_MM];
+	const off: [number, number] = placed
+		? [clamp(placed[0], 0, g.step[0] * 0.999), clamp(placed[1], 0, g.step[1] * 0.999)]
+		: centered;
+	const cols = Math.max(1, Math.ceil((off[0] + width - g.ov) / g.step[0] - 1e-9));
+	const rows = Math.max(1, Math.ceil((off[1] + height - g.ov) / g.step[1] - 1e-9));
+	return { page: g.page, cw: g.cw, ch: g.ch, ov: g.ov, step: g.step, cols, rows, off, margin };
+}
+
+/** Alignment keys in grid points: a quarter and three quarters along each join, mid-overlap. */
+export function keyPoints(L: PageLayout): Array<[number, number]> {
+	const pts: Array<[number, number]> = [];
+	for (let r = 0; r < L.rows; r++) {
+		for (let c = 0; c < L.cols; c++) {
+			if (c + 1 < L.cols) {
+				for (const f of [0.25, 0.75]) pts.push([(c + 1) * L.step[0] + L.ov / 2, r * L.step[1] + L.ch * f]);
+			}
+			if (r + 1 < L.rows) {
+				for (const f of [0.25, 0.75]) pts.push([c * L.step[0] + L.cw * f, (r + 1) * L.step[1] + L.ov / 2]);
+			}
+		}
+	}
+	return pts;
+}
+
+/** SVG path (y down) of an alignment key of radius r at (x, y). */
+export function keyPath(kind: PrintSettings['marks'][number], x: number, y: number, r: number): string {
+	const ring = (k: number) =>
+		`M${x + r * k} ${y}A${r * k} ${r * k} 0 1 0 ${x - r * k} ${y}A${r * k} ${r * k} 0 1 0 ${x + r * k} ${y}`;
+	if (kind === 'crosshair') return `M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}${ring(0.45)}`;
+	if (kind === 'diamond') return `M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z`;
+	return `${ring(0.7)}${ring(0.12)}`;
+}
+
+export const ASSEMBLY_HELP = {
+	full: 'Print at 100% (actual size), not "fit to page", on paper or a plotter that takes the whole page.',
+	overlap:
+		'Print at 100% (actual size), not "fit to page". Cut each page along its dashed lines, lay it over the shaded strips of the pages to its left and above, line up the keys and tape or glue.',
+	trim: 'Print at 100% (actual size), not "fit to page". Cut each page along its dashed lines and butt the edges together, lining up the keys.',
+} as const;
+
+export function assemblyHelp(s: PrintSettings): string {
+	return s.mode === 'full' ? ASSEMBLY_HELP.full : ASSEMBLY_HELP[s.join];
+}

@@ -1,0 +1,1781 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-46.75 -540.92 808.50 617.67">
+  <metadata id="sketcher-metadata">
+    <![CDATA[
+{
+  "format": "svg-sketcher",
+  "version": 3,
+  "generator": "SVG Sketcher",
+  "createdAt": "2026-12-22T11:11:58.956Z",
+  "viewport": {
+    "panX": 400,
+    "panY": 300,
+    "zoom": 2
+  },
+  "displaySettings": {
+    "unit": "ft",
+    "decimalPlaces": 2,
+    "inchFormat": "fractional",
+    "feetFormat": "feet_inches",
+    "fractionDenominator": 8
+  },
+  "printSettings": {
+    "mode": "poster",
+    "paper": "a4",
+    "orientation": "landscape",
+    "unit": "mm",
+    "margin": 8,
+    "join": "trim",
+    "overlap": 10,
+    "shadeOverlap": false,
+    "cutLines": true,
+    "marks": [
+      "crosshair",
+      "diamond",
+      "circle"
+    ],
+    "joinLabels": false,
+    "scaleBar": true,
+    "placement": {
+      "x": 12.5,
+      "y": 3
+    }
+  },
+  "exportSettings": {
+    "strokeWidth": 0.3
+  },
+  "snapshot": {
+    "points": [
+      {
+        "x": 0,
+        "y": 5e-324,
+        "type": "point",
+        "id": "Point-2",
+        "fixed": false
+      },
+      {
+        "x": 50.00000000005289,
+        "y": 5e-324,
+        "type": "point",
+        "id": "Point-3",
+        "fixed": false
+      },
+      {
+        "x": 50.000000000052886,
+        "y": 49.99999976960615,
+        "type": "point",
+        "id": "Point-4",
+        "fixed": false
+      },
+      {
+        "x": 0,
+        "y": 49.99999976960615,
+        "type": "point",
+        "id": "Point-5",
+        "fixed": false
+      },
+      {
+        "x": 60.000000000052886,
+        "y": -10,
+        "type": "point",
+        "id": "Point-6",
+        "fixed": false
+      },
+      {
+        "x": 60.000000000052886,
+        "y": 59.99999976960615,
+        "type": "point",
+        "id": "Point-7",
+        "fixed": false
+      },
+      {
+        "x": -10.000000000000007,
+        "y": 59.99999976960615,
+        "type": "point",
+        "id": "Point-8",
+        "fixed": false
+      },
+      {
+        "x": -10.000000000000007,
+        "y": -10,
+        "type": "point",
+        "id": "Point-9",
+        "fixed": false
+      },
+      {
+        "x": 200,
+        "y": 0,
+        "type": "point",
+        "id": "Point-101",
+        "fixed": true
+      },
+      {
+        "x": 259.930367646813,
+        "y": 0,
+        "type": "point",
+        "id": "Point-102",
+        "fixed": false
+      },
+      {
+        "x": 200.00002131783583,
+        "y": -7.8920120198081865,
+        "type": "point",
+        "id": "Point-103",
+        "fixed": false
+      },
+      {
+        "x": 259.78676480666445,
+        "y": -24.20955501442606,
+        "type": "point",
+        "id": "Point-104",
+        "fixed": false
+      },
+      {
+        "x": 200,
+        "y": 80,
+        "type": "point",
+        "id": "Point-105",
+        "fixed": false
+      },
+      {
+        "x": 260,
+        "y": 80,
+        "type": "point",
+        "id": "Point-106",
+        "fixed": false
+      },
+      {
+        "x": 280,
+        "y": 80,
+        "type": "point",
+        "id": "Point-107",
+        "fixed": false
+      },
+      {
+        "x": 320,
+        "y": 80,
+        "type": "point",
+        "id": "Point-108",
+        "fixed": false
+      },
+      {
+        "x": 200,
+        "y": 120,
+        "type": "point",
+        "id": "Point-109",
+        "fixed": false
+      },
+      {
+        "x": 200,
+        "y": 180,
+        "type": "point",
+        "id": "Point-110",
+        "fixed": false
+      },
+      {
+        "x": 300,
+        "y": 0,
+        "type": "point",
+        "id": "Point-111",
+        "fixed": false
+      },
+      {
+        "x": 300,
+        "y": 60,
+        "type": "point",
+        "id": "Point-112",
+        "fixed": false
+      },
+      {
+        "x": 400,
+        "y": 0,
+        "type": "point",
+        "id": "Point-113",
+        "fixed": false
+      },
+      {
+        "x": 440,
+        "y": 0,
+        "type": "point",
+        "id": "Point-114",
+        "fixed": false
+      },
+      {
+        "x": 400,
+        "y": 0,
+        "type": "point",
+        "id": "Point-115",
+        "fixed": false
+      },
+      {
+        "x": 380,
+        "y": 20,
+        "type": "point",
+        "id": "Point-116",
+        "fixed": false
+      },
+      {
+        "x": 420,
+        "y": 20,
+        "type": "point",
+        "id": "Point-117",
+        "fixed": false
+      },
+      {
+        "x": 420,
+        "y": 0,
+        "type": "point",
+        "id": "Point-118",
+        "fixed": false
+      },
+      {
+        "x": 500,
+        "y": 0,
+        "type": "point",
+        "id": "Point-119",
+        "fixed": false
+      },
+      {
+        "x": 520,
+        "y": 0,
+        "type": "point",
+        "id": "Point-120",
+        "fixed": false
+      },
+      {
+        "x": 500,
+        "y": 20,
+        "type": "point",
+        "id": "Point-121",
+        "fixed": false
+      },
+      {
+        "x": 550,
+        "y": 0,
+        "type": "point",
+        "id": "Point-122",
+        "fixed": false
+      },
+      {
+        "x": 550,
+        "y": 20,
+        "type": "point",
+        "id": "Point-123",
+        "fixed": false
+      },
+      {
+        "x": 570,
+        "y": 0,
+        "type": "point",
+        "id": "Point-124",
+        "fixed": false
+      },
+      {
+        "x": 650,
+        "y": 0,
+        "type": "point",
+        "id": "Point-125",
+        "fixed": false
+      },
+      {
+        "x": 690,
+        "y": 0,
+        "type": "point",
+        "id": "Point-126",
+        "fixed": false
+      },
+      {
+        "x": 650,
+        "y": 20,
+        "type": "point",
+        "id": "Point-127",
+        "fixed": false
+      },
+      {
+        "x": 650,
+        "y": -20,
+        "type": "point",
+        "id": "Point-128",
+        "fixed": false
+      },
+      {
+        "x": 750,
+        "y": 0,
+        "type": "point",
+        "id": "Point-129",
+        "fixed": false
+      },
+      {
+        "x": 790,
+        "y": 0,
+        "type": "point",
+        "id": "Point-130",
+        "fixed": false
+      },
+      {
+        "x": 750,
+        "y": 20,
+        "type": "point",
+        "id": "Point-131",
+        "fixed": false
+      },
+      {
+        "x": 790,
+        "y": 0,
+        "type": "point",
+        "id": "Point-132",
+        "fixed": false
+      },
+      {
+        "x": 750,
+        "y": 20,
+        "type": "point",
+        "id": "Point-133",
+        "fixed": false
+      },
+      {
+        "x": 200,
+        "y": 250,
+        "type": "point",
+        "id": "Point-134",
+        "fixed": false
+      },
+      {
+        "x": 240,
+        "y": 280,
+        "type": "point",
+        "id": "Point-135",
+        "fixed": false
+      },
+      {
+        "x": 280,
+        "y": 250,
+        "type": "point",
+        "id": "Point-136",
+        "fixed": false
+      },
+      {
+        "x": 190,
+        "y": 270,
+        "type": "point",
+        "id": "Point-137",
+        "fixed": false
+      },
+      {
+        "x": 300,
+        "y": 250,
+        "type": "point",
+        "id": "Point-138",
+        "fixed": false
+      },
+      {
+        "x": 330,
+        "y": 290,
+        "type": "point",
+        "id": "Point-139",
+        "fixed": false
+      },
+      {
+        "x": 360,
+        "y": 290,
+        "type": "point",
+        "id": "Point-140",
+        "fixed": false
+      },
+      {
+        "x": 390,
+        "y": 250,
+        "type": "point",
+        "id": "Point-141",
+        "fixed": false
+      },
+      {
+        "x": 240.0000000050315,
+        "y": 280.00000687884693,
+        "type": "point",
+        "id": "Point-142",
+        "fixed": false
+      },
+      {
+        "x": 229.96518382340744,
+        "y": 0,
+        "type": "point",
+        "id": "Point-143",
+        "fixed": false
+      },
+      {
+        "x": 209.96923483579528,
+        "y": -10.612900643417538,
+        "type": "point",
+        "id": "Point-144",
+        "fixed": false
+      },
+      {
+        "x": 259.9303676468149,
+        "y": 0,
+        "type": "point",
+        "id": "Point-145",
+        "fixed": false
+      },
+      {
+        "x": 220.00000000000182,
+        "y": 319.99999999999704,
+        "type": "point",
+        "id": "Point-146",
+        "fixed": false
+      },
+      {
+        "x": 219.9999999999959,
+        "y": 320.00000000000296,
+        "type": "point",
+        "id": "Point-147",
+        "fixed": false
+      },
+      {
+        "x": 290,
+        "y": 30,
+        "type": "point",
+        "id": "Point-148",
+        "fixed": false
+      },
+      {
+        "x": 310,
+        "y": 30,
+        "type": "point",
+        "id": "Point-149",
+        "fixed": false
+      },
+      {
+        "x": 600,
+        "y": 200,
+        "type": "point",
+        "id": "Point-150",
+        "fixed": false
+      },
+      {
+        "x": 620,
+        "y": 200,
+        "type": "point",
+        "id": "Point-151",
+        "fixed": false
+      },
+      {
+        "x": 580,
+        "y": 200,
+        "type": "point",
+        "id": "Point-152",
+        "fixed": false
+      },
+      {
+        "x": 700,
+        "y": 200,
+        "type": "point",
+        "id": "Point-153",
+        "fixed": false
+      },
+      {
+        "x": 400,
+        "y": 300,
+        "type": "point",
+        "id": "Point-155",
+        "fixed": false
+      },
+      {
+        "x": 480,
+        "y": 300,
+        "type": "point",
+        "id": "Point-156",
+        "fixed": false
+      },
+      {
+        "x": 480,
+        "y": 320,
+        "type": "point",
+        "id": "Point-157",
+        "fixed": false
+      },
+      {
+        "x": 400,
+        "y": 320,
+        "type": "point",
+        "id": "Point-158",
+        "fixed": false
+      },
+      {
+        "x": 720,
+        "y": 200,
+        "type": "point",
+        "id": "Point-159",
+        "fixed": false
+      }
+    ],
+    "lines": [
+      {
+        "type": "line",
+        "id": "Line-1",
+        "p1Id": "Point-2",
+        "p2Id": "Point-3",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-2",
+        "p1Id": "Point-3",
+        "p2Id": "Point-4",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-3",
+        "p1Id": "Point-4",
+        "p2Id": "Point-5",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-4",
+        "p1Id": "Point-5",
+        "p2Id": "Point-2",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-5",
+        "p1Id": "Point-6",
+        "p2Id": "Point-7",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-6",
+        "p1Id": "Point-7",
+        "p2Id": "Point-8",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-7",
+        "p1Id": "Point-8",
+        "p2Id": "Point-9",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-8",
+        "p1Id": "Point-9",
+        "p2Id": "Point-6",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-101",
+        "p1Id": "Point-101",
+        "p2Id": "Point-102",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-102",
+        "p1Id": "Point-103",
+        "p2Id": "Point-104",
+        "lineType": "centerline"
+      },
+      {
+        "type": "line",
+        "id": "Line-103",
+        "p1Id": "Point-105",
+        "p2Id": "Point-106",
+        "lineType": "hidden"
+      },
+      {
+        "type": "line",
+        "id": "Line-104",
+        "p1Id": "Point-107",
+        "p2Id": "Point-108",
+        "lineType": "phantom"
+      },
+      {
+        "type": "line",
+        "id": "Line-105",
+        "p1Id": "Point-109",
+        "p2Id": "Point-110",
+        "lineType": "cutting_plane"
+      },
+      {
+        "type": "line",
+        "id": "Line-106",
+        "p1Id": "Point-111",
+        "p2Id": "Point-112",
+        "lineType": "construction"
+      },
+      {
+        "type": "line",
+        "id": "Line-107",
+        "p1Id": "Point-116",
+        "p2Id": "Point-117",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-108",
+        "p1Id": "Point-134",
+        "p2Id": "Point-137",
+        "lineType": "spline_handle",
+        "parentSplineId": "Spline-101",
+        "isAutomaticSplineHandle": false
+      },
+      {
+        "type": "line",
+        "id": "Line-109",
+        "p1Id": "Point-146",
+        "p2Id": "Point-147",
+        "lineType": "solid"
+      },
+      {
+        "type": "line",
+        "id": "Line-110",
+        "p1Id": "Point-155",
+        "p2Id": "Point-156",
+        "lineType": "construction"
+      },
+      {
+        "type": "line",
+        "id": "Line-111",
+        "p1Id": "Point-156",
+        "p2Id": "Point-157",
+        "lineType": "construction"
+      },
+      {
+        "type": "line",
+        "id": "Line-112",
+        "p1Id": "Point-157",
+        "p2Id": "Point-158",
+        "lineType": "construction"
+      },
+      {
+        "type": "line",
+        "id": "Line-113",
+        "p1Id": "Point-158",
+        "p2Id": "Point-155",
+        "lineType": "construction"
+      }
+    ],
+    "circles": [
+      {
+        "type": "circle",
+        "id": "Circle-101",
+        "centerId": "Point-113",
+        "radius": 20,
+        "lineType": "solid"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-102",
+        "centerId": "Point-114",
+        "radius": 20,
+        "lineType": "construction"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-103",
+        "centerId": "Point-115",
+        "radius": 30,
+        "lineType": "centerline"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-104",
+        "centerId": "Point-151",
+        "radius": 5,
+        "lineType": "solid"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-105",
+        "centerId": "Point-152",
+        "radius": 5,
+        "lineType": "solid"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-106",
+        "centerId": "Point-153",
+        "radius": 5,
+        "lineType": "hidden"
+      },
+      {
+        "type": "circle",
+        "id": "Circle-108",
+        "centerId": "Point-159",
+        "radius": 5,
+        "lineType": "hidden"
+      }
+    ],
+    "arcs": [
+      {
+        "type": "arc",
+        "id": "Arc-101",
+        "centerId": "Point-119",
+        "startPointId": "Point-120",
+        "endPointId": "Point-121",
+        "radius": 20,
+        "clockwise": false,
+        "lineType": "hidden"
+      },
+      {
+        "type": "arc",
+        "id": "Arc-102",
+        "centerId": "Point-122",
+        "startPointId": "Point-123",
+        "endPointId": "Point-124",
+        "radius": 20,
+        "clockwise": true,
+        "lineType": "phantom"
+      }
+    ],
+    "ellipses": [
+      {
+        "type": "ellipse",
+        "id": "Ellipse-101",
+        "centerId": "Point-125",
+        "majorAxisPointId": "Point-126",
+        "minorAxisPointId": "Point-127",
+        "isConstruction": false
+      }
+    ],
+    "ellipticalArcs": [
+      {
+        "type": "elliptical_arc",
+        "id": "EllipticalArc-101",
+        "centerId": "Point-129",
+        "majorAxisPointId": "Point-130",
+        "minorAxisPointId": "Point-131",
+        "startPointId": "Point-132",
+        "endPointId": "Point-133",
+        "clockwise": false,
+        "isConstruction": true
+      }
+    ],
+    "splines": [
+      {
+        "type": "spline",
+        "id": "Spline-101",
+        "splineType": "fit",
+        "pointIds": [
+          "Point-134",
+          "Point-135",
+          "Point-136"
+        ],
+        "tangentLineIds": [
+          "Line-108"
+        ],
+        "isClosed": false,
+        "isConstruction": false
+      },
+      {
+        "type": "spline",
+        "id": "Spline-102",
+        "splineType": "control",
+        "pointIds": [
+          "Point-138",
+          "Point-139",
+          "Point-140",
+          "Point-141"
+        ],
+        "knots": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "isClosed": false,
+        "isConstruction": true
+      }
+    ],
+    "texts": [
+      {
+        "type": "text",
+        "id": "Text-101",
+        "mode": "text",
+        "text": "Front ]]]]><![CDATA[> 1",
+        "fontFamily": "Arial",
+        "bold": false,
+        "italic": false,
+        "height": 10,
+        "characterSpacing": 0,
+        "verticalAlignment": "middle",
+        "placement": "above",
+        "fitToPath": false,
+        "flipHorizontal": false,
+        "flipVertical": false,
+        "alignment": "left",
+        "rectanglePointIds": [
+          "Point-155",
+          "Point-156",
+          "Point-157",
+          "Point-158"
+        ],
+        "rectangleLineIds": [
+          "Line-110",
+          "Line-111",
+          "Line-112",
+          "Line-113"
+        ]
+      },
+      {
+        "type": "text",
+        "id": "Text-102",
+        "mode": "text_on_path",
+        "text": "Hem",
+        "fontFamily": "Arial",
+        "bold": true,
+        "italic": true,
+        "height": 10,
+        "characterSpacing": 0,
+        "verticalAlignment": "bottom",
+        "placement": "below",
+        "fitToPath": true,
+        "flipHorizontal": true,
+        "flipVertical": true,
+        "alignment": "center",
+        "targetPrimitiveId": "Arc-101",
+        "targetPrimitiveType": "arc"
+      }
+    ],
+    "images": [
+      {
+        "id": "Image-1",
+        "fileName": "muslin photo.png",
+        "x": 300,
+        "y": 450,
+        "width": 120,
+        "height": 80,
+        "angle": 15,
+        "opacity": 0.5,
+        "naturalWidth": 600,
+        "naturalHeight": 400,
+        "pivotX": 10,
+        "pivotY": -5
+      }
+    ],
+    "externalReferences": [
+      {
+        "id": "ExternalReference-1",
+        "source": {
+          "host": "fixture",
+          "edge": 3
+        },
+        "construction": true
+      }
+    ],
+    "constraints": [
+      {
+        "id": "c_horiz-1",
+        "type": "horizontal",
+        "name": "Horizontal",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-2",
+          "Point-3"
+        ],
+        "p1Id": "Point-2",
+        "p2Id": "Point-3"
+      },
+      {
+        "id": "c_vert-1",
+        "type": "vertical",
+        "name": "Vertical",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-3",
+          "Point-4"
+        ],
+        "p1Id": "Point-3",
+        "p2Id": "Point-4"
+      },
+      {
+        "id": "c_horiz-2",
+        "type": "horizontal",
+        "name": "Horizontal",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-5",
+          "Point-4"
+        ],
+        "p1Id": "Point-5",
+        "p2Id": "Point-4"
+      },
+      {
+        "id": "c_vert-2",
+        "type": "vertical",
+        "name": "Vertical",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-2",
+          "Point-5"
+        ],
+        "p1Id": "Point-2",
+        "p2Id": "Point-5"
+      },
+      {
+        "id": "c_offset-1",
+        "type": "offset",
+        "name": "Offset",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "value": 10,
+        "entityIds": [
+          "Line-2",
+          "Line-3",
+          "Line-4",
+          "Line-1",
+          "Point-3",
+          "Point-4",
+          "Line-5",
+          "Point-6",
+          "Point-7",
+          "Point-5",
+          "Line-6",
+          "Point-8",
+          "Point-2",
+          "Line-7",
+          "Point-9",
+          "Line-8"
+        ],
+        "targetDistance": 10,
+        "pairs": [
+          {
+            "kind": "line",
+            "origLineId": "Line-2",
+            "origP1Id": "Point-3",
+            "origP2Id": "Point-4",
+            "offLineId": "Line-5",
+            "offP1Id": "Point-6",
+            "offP2Id": "Point-7",
+            "side": -1
+          },
+          {
+            "kind": "line",
+            "origLineId": "Line-3",
+            "origP1Id": "Point-4",
+            "origP2Id": "Point-5",
+            "offLineId": "Line-6",
+            "offP1Id": "Point-7",
+            "offP2Id": "Point-8",
+            "side": -1
+          },
+          {
+            "kind": "line",
+            "origLineId": "Line-4",
+            "origP1Id": "Point-5",
+            "origP2Id": "Point-2",
+            "offLineId": "Line-7",
+            "offP1Id": "Point-8",
+            "offP2Id": "Point-9",
+            "side": -1
+          },
+          {
+            "kind": "line",
+            "origLineId": "Line-1",
+            "origP1Id": "Point-2",
+            "origP2Id": "Point-3",
+            "offLineId": "Line-8",
+            "offP1Id": "Point-9",
+            "offP2Id": "Point-6",
+            "side": -1
+          }
+        ],
+        "dimPairIndex": 0,
+        "sourceChain": {
+          "items": [
+            {
+              "id": "Line-2",
+              "type": "line",
+              "startPointId": "Point-3",
+              "endPointId": "Point-4",
+              "reversed": false
+            },
+            {
+              "id": "Line-3",
+              "type": "line",
+              "startPointId": "Point-4",
+              "endPointId": "Point-5",
+              "reversed": false
+            },
+            {
+              "id": "Line-4",
+              "type": "line",
+              "startPointId": "Point-5",
+              "endPointId": "Point-2",
+              "reversed": false
+            },
+            {
+              "id": "Line-1",
+              "type": "line",
+              "startPointId": "Point-2",
+              "endPointId": "Point-3",
+              "reversed": false
+            }
+          ],
+          "isClosed": true,
+          "firstSelectedId": "Line-2"
+        },
+        "direction": "one_side",
+        "flip": false,
+        "cornerPointIds": [
+          "Point-6",
+          "Point-7",
+          "Point-8",
+          "Point-9"
+        ],
+        "labelWorld": {
+          "x": 98.5,
+          "y": 49.25
+        },
+        "expression": "10",
+        "isReference": false,
+        "junctionConstraintIds": []
+      },
+      {
+        "id": "c_fixed-101",
+        "type": "fixed",
+        "name": "fixed",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-103"
+        ],
+        "pointId": "Point-103",
+        "targetX": 200,
+        "targetY": 40
+      },
+      {
+        "id": "c_drag-101",
+        "type": "drag_point",
+        "name": "drag_point",
+        "weight": 0.01,
+        "isSoft": true,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-104"
+        ],
+        "pointId": "Point-104",
+        "targetX": 260,
+        "targetY": 40
+      },
+      {
+        "id": "c_coinc-101",
+        "type": "coincident",
+        "name": "coincident",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-102",
+          "Point-145"
+        ],
+        "p1Id": "Point-102",
+        "p2Id": "Point-145"
+      },
+      {
+        "id": "c_horiz-101",
+        "type": "horizontal",
+        "name": "horizontal",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-101",
+          "Point-102"
+        ],
+        "p1Id": "Point-101",
+        "p2Id": "Point-102"
+      },
+      {
+        "id": "c_vert-101",
+        "type": "vertical",
+        "name": "vertical",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-109",
+          "Point-110"
+        ],
+        "p1Id": "Point-109",
+        "p2Id": "Point-110"
+      },
+      {
+        "id": "c_dist-101",
+        "type": "distance",
+        "name": "Horizontal Distance",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "entityIds": [
+          "Point-101",
+          "Point-102"
+        ],
+        "p1Id": "Point-101",
+        "p2Id": "Point-102",
+        "targetDistance": 60,
+        "orientation": "horizontal",
+        "offset": -12,
+        "labelPosition": 0.5,
+        "isReference": false,
+        "value": 60,
+        "expression": "width"
+      },
+      {
+        "id": "c_dist-102",
+        "type": "distance",
+        "name": "Reference Distance",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "entityIds": [
+          "Point-113",
+          "Point-114"
+        ],
+        "p1Id": "Point-113",
+        "p2Id": "Point-114",
+        "targetDistance": 80,
+        "orientation": "aligned",
+        "circleIds": [
+          "Circle-101",
+          "Circle-102"
+        ],
+        "perimeterMode": "span",
+        "labelRadius": 25,
+        "leaderOffset": 6,
+        "leaderAngle": 30,
+        "side": 1,
+        "offset": 15,
+        "labelPosition": 0.4,
+        "isReference": true,
+        "value": 80
+      },
+      {
+        "id": "c_pld-101",
+        "type": "point_to_line_distance",
+        "name": "Line-to-Line Distance",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "entityIds": [
+          "Point-103",
+          "Line-101",
+          "Point-101",
+          "Point-102",
+          "Point-104",
+          "Line-102"
+        ],
+        "pointId": "Point-103",
+        "lineId": "Line-101",
+        "lineP1Id": "Point-101",
+        "lineP2Id": "Point-102",
+        "targetDistance": 40,
+        "side": 1,
+        "secondPointId": "Point-104",
+        "constrainedLineId": "Line-102",
+        "offset": 10,
+        "labelPosition": 0.5,
+        "value": 40,
+        "expression": "2 * gap"
+      },
+      {
+        "id": "c_angle-101",
+        "type": "angle",
+        "name": "Angle",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "entityIds": [
+          "Line-109",
+          "Point-146",
+          "Point-147"
+        ],
+        "line1Id": "Line-109",
+        "line2Id": "axis_x",
+        "l1P1": "Point-146",
+        "l1P2": "Point-147",
+        "l2P1": "origin",
+        "l2P2": "axis_x",
+        "targetAngle": 45,
+        "arcRadius": 20,
+        "s1": 1,
+        "s2": 1,
+        "sign": 1,
+        "sweepDirection": 1,
+        "value": 45,
+        "expression": "45 deg"
+      },
+      {
+        "id": "c_radius-101",
+        "type": "radius",
+        "name": "radius",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": true,
+        "entityIds": [
+          "Circle-101"
+        ],
+        "circleId": "Circle-101",
+        "targetRadius": 20,
+        "displayMode": "diameter",
+        "leaderAngle": 45,
+        "leaderOffset": 8,
+        "value": 20
+      },
+      {
+        "id": "c_eqlen-101",
+        "type": "equal_length",
+        "name": "equal_length",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-101",
+          "Point-102",
+          "Point-103",
+          "Point-104"
+        ],
+        "line1P1": "Point-101",
+        "line1P2": "Point-102",
+        "line2P1": "Point-103",
+        "line2P2": "Point-104"
+      },
+      {
+        "id": "c_par-101",
+        "type": "parallel",
+        "name": "parallel",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-101",
+          "Point-102",
+          "Point-103",
+          "Point-104"
+        ],
+        "l1P1": "Point-101",
+        "l1P2": "Point-102",
+        "l2P1": "Point-103",
+        "l2P2": "Point-104"
+      },
+      {
+        "id": "c_coll-101",
+        "type": "collinear",
+        "name": "collinear",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-105",
+          "Point-106",
+          "Point-107",
+          "Point-108"
+        ],
+        "l1P1": "Point-105",
+        "l1P2": "Point-106",
+        "l2P1": "Point-107",
+        "l2P2": "Point-108"
+      },
+      {
+        "id": "c_perp-101",
+        "type": "perpendicular",
+        "name": "perpendicular",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-101",
+          "Point-102",
+          "Point-109",
+          "Point-110"
+        ],
+        "l1P1": "Point-101",
+        "l1P2": "Point-102",
+        "l2P1": "Point-109",
+        "l2P2": "Point-110"
+      },
+      {
+        "id": "c_eqrad-101",
+        "type": "equal_radius",
+        "name": "equal_radius",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Circle-101",
+          "Circle-102"
+        ],
+        "circle1Id": "Circle-101",
+        "circle2Id": "Circle-102"
+      },
+      {
+        "id": "c_sym-101",
+        "type": "symmetry",
+        "name": "symmetry",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-148",
+          "Point-149",
+          "Point-111",
+          "Point-112",
+          "Line-106"
+        ],
+        "p1Id": "Point-148",
+        "p2Id": "Point-149",
+        "lineP1Id": "Point-111",
+        "lineP2Id": "Point-112",
+        "lineId": "Line-106",
+        "isMirrorCopy": true
+      },
+      {
+        "id": "c_cpat-101",
+        "type": "circular_pattern",
+        "name": "circular_pattern",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-150",
+          "Point-151",
+          "Point-152"
+        ],
+        "centerPtId": "Point-150",
+        "sourceObjectIds": [
+          "Circle-104"
+        ],
+        "distribution": "full",
+        "totalAngle": 360,
+        "angleDeg": 180,
+        "quantity": 2,
+        "suppression": false,
+        "suppressedIndices": [],
+        "totalAngleExpression": "360 deg",
+        "isReadOnly": false,
+        "copies": [
+          {
+            "copyIndex": 1,
+            "pointPairs": [
+              {
+                "sourcePtId": "Point-151",
+                "patternPtId": "Point-152"
+              }
+            ],
+            "radiusPairs": [
+              {
+                "sourceCircleId": "Circle-104",
+                "patternCircleId": "Circle-105"
+              }
+            ],
+            "createdEntityIds": [
+              {
+                "id": "Point-152",
+                "type": "point"
+              },
+              {
+                "id": "Circle-105",
+                "type": "circle"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c_rpat-101",
+        "type": "rectangular_pattern",
+        "name": "rectangular_pattern",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-101",
+          "Point-102",
+          "Point-109",
+          "Point-110",
+          "Point-153",
+          "Point-159",
+          "Circle-106",
+          "Circle-108"
+        ],
+        "sourceObjectIds": [
+          "Circle-106"
+        ],
+        "line1Id": "Line-101",
+        "line1P1Id": "Point-101",
+        "line1P2Id": "Point-102",
+        "line2Id": "Line-105",
+        "line2P1Id": "Point-109",
+        "line2P2Id": "Point-110",
+        "quantity1": 2,
+        "distance1": 20,
+        "direction1": "one_direction",
+        "quantity2": 1,
+        "distance2": 10,
+        "direction2": "symmetric",
+        "suppression": true,
+        "suppressedIndices": [],
+        "distance1Expression": "gap",
+        "distance2Expression": "10",
+        "copies": [
+          {
+            "copyIndex": 1000,
+            "i": 1,
+            "j": 0,
+            "pointPairs": [
+              {
+                "sourcePtId": "Point-153",
+                "patternPtId": "Point-159"
+              }
+            ],
+            "radiusPairs": [
+              {
+                "sourceCircleId": "Circle-106",
+                "patternCircleId": "Circle-108"
+              }
+            ],
+            "createdEntityIds": [
+              {
+                "id": "Point-159",
+                "type": "point"
+              },
+              {
+                "id": "Circle-108",
+                "type": "circle"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c_pol-101",
+        "type": "point_on_line",
+        "name": "point_on_line",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-144",
+          "Point-103",
+          "Point-104"
+        ],
+        "pointId": "Point-144",
+        "lineP1Id": "Point-103",
+        "lineP2Id": "Point-104"
+      },
+      {
+        "id": "c_poc-101",
+        "type": "point_on_circle",
+        "name": "point_on_circle",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-118",
+          "Point-113",
+          "Circle-101"
+        ],
+        "pointId": "Point-118",
+        "circleCenterId": "Point-113",
+        "circleId": "Circle-101"
+      },
+      {
+        "id": "c_poe-101",
+        "type": "point_on_ellipse",
+        "name": "point_on_ellipse",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-128",
+          "Ellipse-101",
+          "Point-125",
+          "Point-126",
+          "Point-127"
+        ],
+        "pointId": "Point-128",
+        "ellipseId": "Ellipse-101",
+        "centerId": "Point-125",
+        "majorAxisPointId": "Point-126",
+        "minorAxisPointId": "Point-127"
+      },
+      {
+        "id": "c_pos-101",
+        "type": "point_on_spline",
+        "name": "point_on_spline",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-142",
+          "Spline-101"
+        ],
+        "pointId": "Point-142",
+        "splineId": "Spline-101",
+        "splineType": "fit",
+        "splinePointIds": [
+          "Point-134",
+          "Point-135",
+          "Point-136"
+        ],
+        "handlePoints": [
+          {
+            "p1Id": "Point-134",
+            "p2Id": "Point-137"
+          }
+        ],
+        "tangentLineIds": [
+          "Line-108"
+        ],
+        "knots": [],
+        "isClosed": false
+      },
+      {
+        "id": "c_tlc-101",
+        "type": "tangent_line_circle",
+        "name": "tangent_line_circle",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-116",
+          "Point-117",
+          "Point-113",
+          "Circle-101",
+          "Line-107"
+        ],
+        "lineP1Id": "Point-116",
+        "lineP2Id": "Point-117",
+        "circleCenterId": "Point-113",
+        "circleId": "Circle-101",
+        "initialSide": 1,
+        "lineId": "Line-107"
+      },
+      {
+        "id": "c_tcc-101",
+        "type": "tangent_circle_circle",
+        "name": "tangent_circle_circle",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-113",
+          "Circle-101",
+          "Point-114",
+          "Circle-102"
+        ],
+        "circle1CenterId": "Point-113",
+        "circle1Id": "Circle-101",
+        "circle2CenterId": "Point-114",
+        "circle2Id": "Circle-102",
+        "isInternal": false,
+        "outerCircleId": null,
+        "sharedPointId": null
+      },
+      {
+        "id": "c_conc-101",
+        "type": "concentric",
+        "name": "concentric",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-113",
+          "Point-115"
+        ],
+        "c1CenterId": "Point-113",
+        "c2CenterId": "Point-115"
+      },
+      {
+        "id": "c_mid-101",
+        "type": "midpoint",
+        "name": "midpoint",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Point-143",
+          "Point-101",
+          "Point-102"
+        ],
+        "midId": "Point-143",
+        "p1Id": "Point-101",
+        "p2Id": "Point-102",
+        "ratio": 0.5
+      },
+      {
+        "id": "c_arcend-101",
+        "type": "arc_endpoints",
+        "name": "arc_endpoints",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Arc-101",
+          "Point-119",
+          "Point-120",
+          "Point-121"
+        ],
+        "arcId": "Arc-101",
+        "centerId": "Point-119",
+        "startPointId": "Point-120",
+        "endPointId": "Point-121"
+      },
+      {
+        "id": "c_arcend-102",
+        "type": "arc_endpoints",
+        "name": "arc_endpoints",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Arc-102",
+          "Point-122",
+          "Point-123",
+          "Point-124"
+        ],
+        "arcId": "Arc-102",
+        "centerId": "Point-122",
+        "startPointId": "Point-123",
+        "endPointId": "Point-124"
+      },
+      {
+        "id": "c_eaxis-101",
+        "type": "ellipse_axis",
+        "name": "ellipse_axis",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "Ellipse-101",
+          "Point-125",
+          "Point-126",
+          "Point-127"
+        ],
+        "ellipseId": "Ellipse-101",
+        "centerId": "Point-125",
+        "majorAxisPointId": "Point-126",
+        "minorAxisPointId": "Point-127"
+      },
+      {
+        "id": "c_eaend-101",
+        "type": "elliptical_arc_endpoints",
+        "name": "elliptical_arc_endpoints",
+        "weight": 1,
+        "isSoft": false,
+        "isDimensional": false,
+        "entityIds": [
+          "EllipticalArc-101",
+          "Point-129",
+          "Point-130",
+          "Point-131",
+          "Point-132",
+          "Point-133"
+        ],
+        "arcId": "EllipticalArc-101",
+        "centerId": "Point-129",
+        "majorAxisPointId": "Point-130",
+        "minorAxisPointId": "Point-131",
+        "startPointId": "Point-132",
+        "endPointId": "Point-133"
+      }
+    ],
+    "parameters": [
+      {
+        "id": "Param-1",
+        "name": "width",
+        "expression": "60",
+        "value": 60,
+        "comment": "Base line length"
+      },
+      {
+        "id": "Param-2",
+        "name": "gap",
+        "expression": "width / 3",
+        "value": 20
+      }
+    ],
+    "idCounter": 202
+  }
+}
+    ]]>
+  </metadata>
+  <image href="./muslin%20photo.png" x="240" y="-490" width="120" height="80" opacity="0.5" preserveAspectRatio="none" transform="rotate(-15 300 -450)" />
+  <g id="regions" transform="scale(1)">
+    <path d="M 0.00000 -0.00000 L 50.00000 -0.00000 L 50.00000 -50.00000 L 0.00000 -50.00000 L 0.00000 -0.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+    <path d="M 60.00000 10.00000 L 60.00000 -60.00000 L -10.00000 -60.00000 L -10.00000 10.00000 L 60.00000 10.00000 Z M 0.00000 -0.00000 L 50.00000 -0.00000 L 50.00000 -50.00000 L 0.00000 -50.00000 L 0.00000 -0.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+    <path d="M 400.00000 -20.00000 A 20.00000 20.00000 0.00000 0 0 400.00000 20.00000 A 20.00000 20.00000 0.00000 0 0 400.00000 -20.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+    <path d="M 625.00000 -200.00000 A 5.00000 5.00000 0.00000 0 0 615.00000 -200.00000 A 5.00000 5.00000 0.00000 0 0 625.00000 -200.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+    <path d="M 585.00000 -200.00000 A 5.00000 5.00000 0.00000 0 0 575.00000 -200.00000 A 5.00000 5.00000 0.00000 0 0 585.00000 -200.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+    <path d="M 690.00000 0.00000 A 40.00000 20.00000 0.00000 0 0 610.00000 0.00000 A 40.00000 20.00000 0.00000 0 0 690.00000 0.00000 Z" fill="#bae6fd" fill-opacity="0.5" fill-rule="evenodd" stroke="none" />
+  </g>
+  <g id="solid" transform="scale(1)">
+    <line x1="0.00" y1="-0.00" x2="50.00" y2="-0.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="50.00" y1="-0.00" x2="50.00" y2="-50.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="50.00" y1="-50.00" x2="0.00" y2="-50.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="0.00" y1="-50.00" x2="0.00" y2="-0.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="60.00" y1="10.00" x2="60.00" y2="-60.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="60.00" y1="-60.00" x2="-10.00" y2="-60.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="-10.00" y1="-60.00" x2="-10.00" y2="10.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="-10.00" y1="10.00" x2="60.00" y2="10.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="200.00" y1="0.00" x2="259.93" y2="0.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="380.00" y1="-20.00" x2="420.00" y2="-20.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="220.00" y1="-320.00" x2="220.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <circle cx="400.00" cy="0.00" r="20.00" stroke="#0f172a" stroke-width="0.3" fill="none" />
+    <circle cx="620.00" cy="-200.00" r="5.00" stroke="#0f172a" stroke-width="0.3" fill="none" />
+    <circle cx="580.00" cy="-200.00" r="5.00" stroke="#0f172a" stroke-width="0.3" fill="none" />
+    <ellipse cx="650.00" cy="0.00" rx="40.00" ry="20.00" transform="rotate(0.00 650.00 0.00)" stroke="#0f172a" stroke-width="0.3" fill="none" />
+    <path d="M 200.00 -250.00 C 190.00 -270.00, 221.48 -280.00, 240.00 -280.00 C 258.52 -280.00, 266.67 -260.00, 280.00 -250.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" fill="none" />
+    <path d="M402.77-313.47L401.82-313.47L401.82-306.31L406.65-306.31L406.65-307.15L402.77-307.15L402.77-309.37L406.13-309.37L406.13-310.21L402.77-310.21L402.77-313.47M408.64-313.47L407.76-313.47L407.76-308.28L408.55-308.28L408.55-309.07Q408.85-308.52 409.11-308.34Q409.36-308.16 409.67-308.16Q410.12-308.16 410.58-308.45L410.27-309.26Q409.95-309.07 409.63-309.07Q409.34-309.07 409.11-309.25Q408.88-309.42 408.78-309.73Q408.64-310.20 408.64-310.75L408.64-313.47M410.77-310.87Q410.77-309.43 411.57-308.74Q412.24-308.16 413.20-308.16Q414.27-308.16 414.95-308.86Q415.63-309.57 415.63-310.80Q415.63-311.80 415.33-312.38Q415.03-312.95 414.45-313.27Q413.88-313.58 413.20-313.58Q412.11-313.58 411.44-312.89Q410.77-312.19 410.77-310.87M411.67-310.87Q411.67-311.87 412.11-312.37Q412.54-312.86 413.20-312.86Q413.86-312.86 414.29-312.36Q414.73-311.87 414.73-310.84Q414.73-309.88 414.29-309.39Q413.85-308.89 413.20-308.89Q412.54-308.89 412.11-309.38Q411.67-309.88 411.67-310.87M417.54-313.47L416.66-313.47L416.66-308.28L417.45-308.28L417.45-309.02Q418.02-308.16 419.10-308.16Q419.57-308.16 419.96-308.33Q420.36-308.50 420.55-308.77Q420.75-309.05 420.82-309.42Q420.87-309.67 420.87-310.28L420.87-313.47L419.99-313.47L419.99-310.31Q419.99-309.78 419.89-309.51Q419.79-309.24 419.53-309.08Q419.27-308.93 418.92-308.93Q418.35-308.93 417.95-309.28Q417.54-309.64 417.54-310.63L417.54-313.47M424.14-312.68L424.27-313.46Q423.90-313.54 423.60-313.54Q423.12-313.54 422.86-313.38Q422.60-313.23 422.49-312.99Q422.38-312.74 422.38-311.95L422.38-308.96L421.74-308.96L421.74-308.28L422.38-308.28L422.38-307L423.26-306.47L423.26-308.28L424.14-308.28L424.14-308.96L423.26-308.96L423.26-312Q423.26-312.37 423.30-312.48Q423.35-312.59 423.45-312.65Q423.56-312.71 423.75-312.71Q423.90-312.71 424.14-312.68M429.25-306.31L429.25-315.45L427.31-315.45L427.31-314.73L428.37-314.73L428.37-307.04L427.31-307.04L427.31-306.31L429.25-306.31M432.03-306.31L432.03-315.45L430.09-315.45L430.09-314.73L431.15-314.73L431.15-307.04L430.09-307.04L430.09-306.31L432.03-306.31M437.96-309.52L437.96-310.34L433.22-312.36L433.22-311.49L436.98-309.93L433.22-308.39L433.22-307.51L437.96-309.52M445.02-306.28L445.02-313.47L444.14-313.47L444.14-307.87Q443.82-308.17 443.31-308.47Q442.79-308.77 442.38-308.93L442.38-308.08Q443.12-307.73 443.67-307.24Q444.22-306.74 444.45-306.28" fill="#bae6fd" fill-opacity="0.5" stroke="none" />
+    <path d="M504.64-19.48L504.72-16.22L502-16.71L501.92-19.98L500.47-20.25L500.66-12.93L502.10-12.67L502.03-15.49L504.75-15L504.83-12.17L506.28-11.91L506.09-19.22L504.64-19.48M514.04-11.33L511.46-13.71Q511.51-13.77 511.54-13.80Q511.89-14.18 512.32-14.22Q512.75-14.25 513.06-13.96Q513.58-13.49 513.38-12.69L514.44-12Q514.69-12.80 514.49-13.50Q514.30-14.19 513.74-14.71Q512.97-15.41 512.04-15.37Q511.11-15.33 510.37-14.52Q509.65-13.74 509.52-12.73Q509.36-11.36 510.45-10.35Q511.16-9.70 511.97-9.75Q512.78-9.81 513.50-10.59Q513.84-10.96 514.04-11.33M510.98-12.98L512.59-11.50Q512.54-11.42 512.50-11.39Q512.11-10.96 511.73-10.93Q511.34-10.89 511.02-11.19Q510.70-11.48 510.67-11.95Q510.64-12.43 510.98-12.98M518.61-8.40L513.79-6.20L514.08-4.91L514.66-5.18Q514.10-4.26 514.29-3.43Q514.42-2.86 514.72-2.60Q515.03-2.35 515.47-2.36Q515.15-2.01 515-1.46Q514.86-0.91 514.98-0.38Q515.11 0.22 515.51 0.49Q515.91 0.75 516.45 0.63Q516.71 0.57 517.32 0.29L520.27-1.05L519.96-2.42L517.01-1.07Q516.46-0.82 516.38-0.81Q516.17-0.76 516.02-0.86Q515.87-0.96 515.82-1.21Q515.70-1.72 516.15-2.24Q516.47-2.62 517.40-3.05L519.59-4.04L519.28-5.41L516.37-4.08Q515.86-3.85 515.71-3.82Q515.51-3.77 515.35-3.88Q515.19-3.99 515.13-4.22Q515.08-4.45 515.16-4.72Q515.24-4.98 515.44-5.22Q515.63-5.45 515.97-5.66Q516.13-5.75 516.70-6.02L518.92-7.03" fill="#bae6fd" fill-opacity="0.5" stroke="none" />
+    <circle cx="420.00" cy="0.00" r="0.3" fill="#0f172a" />
+    <circle cx="650.00" cy="20.00" r="0.3" fill="#0f172a" />
+    <circle cx="240.00" cy="-280.00" r="0.3" fill="#0f172a" />
+    <circle cx="229.97" cy="0.00" r="0.3" fill="#0f172a" />
+    <circle cx="209.97" cy="10.61" r="0.3" fill="#0f172a" />
+    <circle cx="259.93" cy="0.00" r="0.3" fill="#0f172a" />
+    <circle cx="290.00" cy="-30.00" r="0.3" fill="#0f172a" />
+    <circle cx="310.00" cy="-30.00" r="0.3" fill="#0f172a" />
+    <circle cx="600.00" cy="-200.00" r="0.3" fill="#0f172a" />
+  </g>
+  <g id="centerlines" transform="scale(1)" stroke-dasharray="3.6 1.2 0.6 1.2">
+    <line x1="200.00" y1="7.89" x2="259.79" y2="24.21" stroke="#0f172a" stroke-width="0.15" stroke-linecap="round" />
+    <circle cx="400.00" cy="0.00" r="30.00" stroke="#0f172a" stroke-width="0.15" fill="none" />
+  </g>
+  <g id="hidden-lines" transform="scale(1)" stroke-dasharray="1.5 0.9">
+    <line x1="200.00" y1="-80.00" x2="260.00" y2="-80.00" stroke="#0f172a" stroke-width="0.15" stroke-linecap="round" />
+    <circle cx="700.00" cy="-200.00" r="5.00" stroke="#0f172a" stroke-width="0.15" fill="none" />
+    <circle cx="720.00" cy="-200.00" r="5.00" stroke="#0f172a" stroke-width="0.15" fill="none" />
+    <path d="M 520.00 0.00 A 20.00 20.00 0 0 0 500.00 -20.00" stroke="#0f172a" stroke-width="0.15" stroke-linecap="round" fill="none" />
+  </g>
+  <g id="phantom-lines" transform="scale(1)" stroke-dasharray="3.6 1.2 0.6 1.2 0.6 1.2">
+    <line x1="280.00" y1="-80.00" x2="320.00" y2="-80.00" stroke="#0f172a" stroke-width="0.15" stroke-linecap="round" />
+    <path d="M 550.00 -20.00 A 20.00 20.00 0 0 1 570.00 0.00" stroke="#0f172a" stroke-width="0.15" stroke-linecap="round" fill="none" />
+  </g>
+  <g id="cutting-planes" transform="scale(1)" stroke-dasharray="2.7 1.5 0.3 1.5">
+    <line x1="200.00" y1="-120.00" x2="200.00" y2="-180.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <path d="M200,-120 L202.7,-120 M201.79999999999998,-119.4 L202.7,-120 L201.79999999999998,-120.6" stroke="#0f172a" stroke-width="0.3" stroke-dasharray="none" fill="none" />
+    <text x="200" y="-116.25" fill="#0f172a" font-size="6" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-weight="600" text-anchor="middle" dominant-baseline="central">A</text>
+    <path d="M200,-180 L202.7,-180 M201.79999999999998,-179.4 L202.7,-180 L201.79999999999998,-180.6" stroke="#0f172a" stroke-width="0.3" stroke-dasharray="none" fill="none" />
+    <text x="200" y="-183.75" fill="#0f172a" font-size="6" font-family="ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, sans-serif" font-weight="600" text-anchor="middle" dominant-baseline="central">A</text>
+  </g>
+</svg>

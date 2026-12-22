@@ -152,7 +152,10 @@ are number inputs: they show and take decimals in the display unit, not fraction
 - **UNT-10 Decimal precision.** In any decimal format, a setting chooses the number of decimal
   places shown, default 3. Trailing zeros are dropped.
 
-## Print (not yet implemented)
+## Print
+
+File → Print PDF…. Not yet done: the PDF always holds solid geometry and engineering lines;
+dimensions, region fills and reference images are not printed and have no layer choice (PRT-1).
 
 Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/apps/poster_tiler.html`).
 

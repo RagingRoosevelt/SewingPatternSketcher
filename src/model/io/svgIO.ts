@@ -1,4 +1,5 @@
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
+import { readPrintSettings, type PrintSettings } from '../print/layout';
 import { DEFAULT_ZOOM } from '../../constants';
 import { getImageBounds, isValidImage } from '../image';
 import { ellipseAxes, ellipseParameterAtPoint } from '../../math/ellipse';
@@ -30,6 +31,8 @@ export interface SketchFileMetadata {
 	};
 	/** Since version 3. */
 	displaySettings?: DisplaySettings;
+	/** Since version 3. */
+	printSettings?: PrintSettings;
 	snapshot: SketchSnapshot;
 }
 
@@ -696,7 +699,11 @@ export interface SvgExportSettings {
 	strokeWidth: number;
 }
 
-export type SvgExportOptions = SvgExportLayers & Partial<SvgExportSettings>;
+export type SvgExportOptions = SvgExportLayers &
+	Partial<SvgExportSettings> & {
+		/** Space around the drawing in sketch units. Defaults to 5% of its size, at least 10. */
+		padding?: number;
+	};
 
 function readExportSettings(settings?: SvgExportSettings): SvgExportSettings | undefined {
 	return settings && Number.isFinite(settings.strokeWidth) && settings.strokeWidth > 0
@@ -742,6 +749,7 @@ export function exportSketchToSVG(
 		createdAt: new Date().toISOString(),
 		viewport: viewportState,
 		displaySettings: { ...sketch.displaySettings },
+		printSettings: sketch.printSettings,
 		exportSettings: { strokeWidth },
 		snapshot: withoutImageObjectUrls(sketch.takeSnapshot()),
 	};
@@ -1024,12 +1032,12 @@ export function exportSketchToSVG(
 	if ([bbox.min.x, bbox.min.y, bbox.max.x, bbox.max.y].every(Number.isFinite)) {
 		const w = bbox.max.x - bbox.min.x;
 		const h = bbox.max.y - bbox.min.y;
-		const padding = Math.max(10, Math.max(w, h) * 0.05);
+		const padding = layers.padding ?? Math.max(10, Math.max(w, h) * 0.05);
 		bounds = [
 			bbox.min.x - padding,
 			-bbox.max.y - padding,
-			Math.max(w + padding * 2, 20),
-			Math.max(h + padding * 2, 20),
+			Math.max(w + padding * 2, layers.padding === undefined ? 20 : 0),
+			Math.max(h + padding * 2, layers.padding === undefined ? 20 : 0),
 		];
 	}
 
@@ -1073,6 +1081,7 @@ export function importSketchFromSVG(
 		const data = loaded.file;
 		sketch.restoreSnapshot(withoutImageObjectUrls(data.snapshot));
 		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
+		sketch.printSettings = readPrintSettings(data.printSettings);
 		sketch.clearHistory();
 		return {
 			success: true,

@@ -15,6 +15,9 @@ import { DimensionModal } from './ui/modal';
 import { DeleteConstraintDialog, type ConfirmConstraintDelete } from './ui/delete-constraint-dialog';
 import { ParametersPopup } from './ui/parameters-popup';
 import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
+import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
+import { readExportedSvg } from './model/print/pdf';
+import { readPrintSettings } from './model/print/layout';
 import {
 	bindUnitsDialog,
 	loadPreferredDisplaySettings,
@@ -203,6 +206,7 @@ function initApp(options: SketcherOptions): void {
 			</form>
 		</dialog>
 		${unitsDialogMarkup()}
+		${printDialogMarkup()}
 	`;
 
 	// Elements
@@ -437,6 +441,34 @@ function initApp(options: SketcherOptions): void {
 		}
 	);
 	document.getElementById('btn-units')!.addEventListener('click', () => unitsDialog.open());
+
+	const printDialog = bindPrintDialog(
+		document.getElementById('print-dialog') as HTMLDialogElement,
+		() =>
+			readExportedSvg(
+				sketch.exportSVG(undefined, 1, {
+					regions: false,
+					images: false,
+					dimensions: false,
+					strokeWidth: exportStrokeWidth.valueAsNumber || undefined,
+					padding: exportStrokeWidth.valueAsNumber || 0.2,
+				})
+			),
+		() => sketch.printSettings,
+		settings => {
+			sketch.printSettings = settings;
+		},
+		pdf => {
+			const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = `${(sketchName.textContent ?? '').trim().replace(/\.svg$/i, '') || 'sketch'}.pdf`;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		},
+		showToast
+	);
+	document.getElementById('btn-print')!.addEventListener('click', () => printDialog.open());
 	applyDisplaySettings(loadPreferredDisplaySettings());
 
 	const gridToggle = setupGridToggle(document.getElementById('grid-toggle') as HTMLButtonElement, visible => {
@@ -623,6 +655,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.clear();
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
+		sketch.printSettings = readPrintSettings(undefined);
 		updateUndoRedoButtons();
 		setFile();
 	}

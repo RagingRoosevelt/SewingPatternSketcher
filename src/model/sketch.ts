@@ -1,4 +1,5 @@
 import type { CircleDistanceMode } from '../math/circleDistance';
+import { readPrintSettings, type PrintSettings } from './print/layout';
 import type { PreparedCopy } from './copyGeometry';
 import type { SketchImage } from './image';
 import type { NumericalSolver, ParamManager } from '../solver/solver';
@@ -292,6 +293,9 @@ export class SketchDocument {
 
 	private idCounter = 1;
 	readonly solverCoordinator: SolveCoordinator;
+
+	/** Print/PDF settings saved with the file, outside undo history (PRT-10). */
+	printSettings: PrintSettings = readPrintSettings(undefined);
 
 	/** View setting saved with the file, outside undo history. */
 	private displaySettingsState: DisplaySettings = { ...DEFAULT_DISPLAY_SETTINGS };
