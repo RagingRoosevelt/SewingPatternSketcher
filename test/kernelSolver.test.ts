@@ -41,8 +41,10 @@ const fixtures = [
 	}));
 });
 
+// Relative 1e-8: kernels built by different Rust toolchains differ in the last digits; the solver
+// itself only converges to 1e-6.
 function close(actual: number, expected: number, absoluteTolerance = 1e-10): void {
-	assert.ok(Math.abs(actual - expected) <= absoluteTolerance + Math.abs(expected) * 1e-10, `${actual} ≠ ${expected}`);
+	assert.ok(Math.abs(actual - expected) <= absoluteTolerance + Math.abs(expected) * 1e-8, `${actual} ≠ ${expected}`);
 }
 
 describe('numerical solver reference results', () => {
