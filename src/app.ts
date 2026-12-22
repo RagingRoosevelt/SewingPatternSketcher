@@ -19,6 +19,7 @@ import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
 import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
 import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } from './ui/printLayoutsDialog';
 import { bindSizeGroupDialog, sizeGroupDialogMarkup } from './ui/sizeGroupDialog';
+import { bindHelpDialog, helpDialogMarkup } from './ui/helpDialog';
 import { defaultPieces, layoutElementId, layoutGroups, type SizeGroup } from './model/pieces';
 import { readExportedSvg, type PrintLayers } from './model/print/pdf';
 import { clearRecovery, loadRecovery, storeRecovery } from './storage/recovery';
@@ -261,6 +262,7 @@ function initApp(options: SketcherOptions): void {
 		${printDialogMarkup()}
 		${printLayoutsDialogMarkup()}
 		${sizeGroupDialogMarkup()}
+		${helpDialogMarkup()}
 		${symbolEditorDialogMarkup()}
 		${importPiecesDialogMarkup()}
 	`;
@@ -717,6 +719,10 @@ function initApp(options: SketcherOptions): void {
 		afterArrange = null;
 	});
 	document.getElementById('btn-print-layouts')!.addEventListener('click', () => printLayoutsDialog.open());
+	const helpDialog = bindHelpDialog(document.getElementById('help-dialog') as HTMLDialogElement);
+	for (const page of ['about', 'changelog', 'roadmap'] as const) {
+		document.getElementById(`btn-help-${page}`)!.addEventListener('click', () => helpDialog.open(page));
+	}
 	const symbolEditor = bindSymbolEditorDialog(
 		document.getElementById('symbol-editor-dialog') as HTMLDialogElement,
 		() => sketch.customSymbols,

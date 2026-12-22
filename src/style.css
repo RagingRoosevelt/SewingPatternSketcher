@@ -3178,6 +3178,44 @@ textarea.pattern-num-input {
 	animation: none;
 }
 
+/* --- HELP (About, Changelog, Roadmap) --- */
+.svg-export-dialog.help-dialog {
+	width: 640px;
+}
+
+.help-body {
+	max-height: min(65dvh, 640px);
+	overflow: auto;
+	padding: 4px 2px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.help-body h2 {
+	margin: 12px 0 6px;
+	font-size: 17px;
+}
+
+.help-body h3 {
+	margin: 16px 0 4px;
+	font-size: 15px;
+}
+
+.help-body h4 {
+	margin: 10px 0 4px;
+	font-size: 13px;
+	color: var(--text-secondary);
+}
+
+.help-body ul {
+	margin: 4px 0;
+	padding-left: 20px;
+}
+
+.help-body a {
+	color: var(--cad-blue);
+}
+
 /* --- PROJECT SETTINGS --- */
 .svg-export-dialog.project-settings-dialog {
 	width: 520px;

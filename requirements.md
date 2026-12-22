@@ -113,6 +113,11 @@ marked "not yet implemented".
   dimension labels.
 - **WSP-4 New sketch.** Starting a new sketch asks for confirmation when unsaved content would be
   lost.
+- **WSP-5 Help menu.** A Help menu opens one dialog with three tabs, bundled with the app so they
+  work offline: About (what the app is, its source and license, and credits for the work and
+  libraries it builds on), Changelog (CHANGELOG.md: each version's changes, major ones first) and
+  Roadmap (ROADMAP.md: plans for the next versions, with a note that plans change). The header's
+  GitHub button opens this project's repository.
 
 ## Files
 

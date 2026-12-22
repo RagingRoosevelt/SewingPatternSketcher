@@ -1,0 +1,36 @@
+# Changelog
+
+What changed in each version of Sewing Pattern Sketcher, newest first.
+
+## Unreleased
+
+### New features
+
+- [major] Several pattern pieces in one file, each with its own undo history.
+  - Ghosts of other pieces while you edit one, to line up matching seams.
+  - Pieces brought in from another project file.
+  - Pieces lined up side by side in the SVG export, never overlapping.
+- [major] Size ranges, from templates or your own.
+  - Elements on all sizes or chosen ones, from the inspector or the right-click menu.
+  - Parameters with a value for each size.
+  - Graded sizes nested in the SVG and the PDF, in their own colors and dashes.
+  - Size groups in print layouts, arranged with snapping.
+- [major] Pattern symbols: grainline, place on fold, notches, buttons, buttonholes, lengthen and
+  shorten lines, fold and stitch lines, and cut lines.
+  - Darts, single and double pointed, with a dart point and a fold direction.
+  - Your own graphics for any symbol, with an editor for its anchor points.
+- [major] True-scale PDF printing, full size or tiled across pages.
+  - A print layout for each page size, with pieces, names, scale boxes and alignment marks placed
+    by dragging.
+  - Overlap shading, cut lines and alignment marks only where a piece crosses pages.
+  - Empty pages left out.
+- [major] Lengths in inches with fractions, feet, yards, millimeters, centimeters or meters.
+- A seam allowance for the whole project.
+- Tab completion of parameter names in formulas.
+- Renamed parameters updated in every formula.
+- Formulas shown when hovering a dimension.
+- Stacked elements listed on right-click, to pick the one underneath.
+- Primitives and Constraints lists that highlight an element on hover.
+- [major] Works offline and installs as an app.
+- Unsaved work recovered after a crash or a closed tab.
+- Older files open and are upgraded.

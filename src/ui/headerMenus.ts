@@ -57,6 +57,13 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 			],
 			[item('theme', 'Theme', '')],
 		]),
+		menu('Help', [
+			[
+				item('help-about', 'About and Credits', ''),
+				item('help-changelog', 'Changelog', ''),
+				item('help-roadmap', 'Roadmap', ''),
+			],
+		]),
 	].join('');
 }
 
