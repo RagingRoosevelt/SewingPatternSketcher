@@ -2,7 +2,7 @@
 
 What changed in each version of Sewing Pattern Sketcher, newest first.
 
-## Unreleased
+## 0.1.0 (2026-12-22)
 
 ### New features
 
@@ -15,7 +15,7 @@ What changed in each version of Sewing Pattern Sketcher, newest first.
   - Parameters with a value for each size.
   - Graded sizes nested in the SVG and the PDF, in their own colors and dashes.
   - Size groups in print layouts, arranged with snapping.
-- [major] Pattern symbols: grainline, place on fold, notches, buttons, buttonholes, lengthen and
+- Pattern symbols: grainline, place on fold, notches, buttons, buttonholes, lengthen and
   shorten lines, fold and stitch lines, and cut lines.
   - Darts, single and double pointed, with a dart point and a fold direction.
   - Your own graphics for any symbol, with an editor for its anchor points.
@@ -25,12 +25,12 @@ What changed in each version of Sewing Pattern Sketcher, newest first.
   - Overlap shading, cut lines and alignment marks only where a piece crosses pages.
   - Empty pages left out.
 - [major] Lengths in inches with fractions, feet, yards, millimeters, centimeters or meters.
-- A seam allowance for the whole project.
+- [major] A seam allowance for the whole project.
 - Tab completion of parameter names in formulas.
 - Renamed parameters updated in every formula.
 - Formulas shown when hovering a dimension.
 - Stacked elements listed on right-click, to pick the one underneath.
 - Primitives and Constraints lists that highlight an element on hover.
 - [major] Works offline and installs as an app.
-- Unsaved work recovered after a crash or a closed tab.
-- Older files open and are upgraded.
+- [major] Unsaved work recovered after a crash or a closed tab.
+- Files from SVG Sketcher open and are upgraded.
