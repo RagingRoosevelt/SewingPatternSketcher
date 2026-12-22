@@ -71,6 +71,7 @@ export function printLayoutsDialogMarkup(): string {
 							<select name="unit"><option value="in">in</option><option value="mm">mm</option></select>
 						</label>
 						<label class="svg-export-row">Margin <input type="number" name="margin" min="0" step="any" /></label>
+						<label><input type="checkbox" id="layout-show-margins" /> Show margins on the map</label>
 						<fieldset>
 							<legend>Joins</legend>
 							<label><input type="radio" name="join" value="overlap" /> Overlap</label>
@@ -109,6 +110,7 @@ export function bindPrintLayoutsDialog(
 	const map = dialog.querySelector<SVGSVGElement>('#layout-map')!;
 	const tabs = dialog.querySelector<HTMLElement>('#layout-tabs')!;
 	const addPage = dialog.querySelector<HTMLSelectElement>('#layout-add-page')!;
+	const showMargins = dialog.querySelector<HTMLInputElement>('#layout-show-margins')!;
 	const caption = dialog.querySelector<HTMLElement>('#layout-caption')!;
 	const selectedText = dialog.querySelector<HTMLElement>('#layout-selected')!;
 	const custom = dialog.querySelector<HTMLFieldSetElement>('#layout-custom')!;
@@ -241,7 +243,17 @@ export function bindPrintLayoutsDialog(
 		}
 		const { L, width, height } = grid;
 		const k = POINTS_PER_MM;
-		map.setAttribute('viewBox', `-8 -8 ${width + 16} ${height + 16}`);
+		// With margins shown, each whole sheet is drawn behind its printable area.
+		const pad = 8 + (showMargins.checked ? L.margin : 0);
+		map.setAttribute('viewBox', `${-pad} ${-pad} ${width + 2 * pad} ${height + 2 * pad}`);
+		if (showMargins.checked) {
+			for (let r = 0; r < L.rows; r++) {
+				for (let c = 0; c < L.cols; c++) {
+					const [x, y] = [c * L.step[0] - L.margin, r * L.step[1] - L.margin];
+					el('rect', { x, y, width: L.page[0], height: L.page[1], class: 'print-map-sheet' }, map);
+				}
+			}
+		}
 		for (let r = 0; r < L.rows; r++) {
 			for (let c = 0; c < L.cols; c++) {
 				const [x, y] = [c * L.step[0], r * L.step[1]];
@@ -401,6 +413,8 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 
+	// A view choice, not a layout setting: it has no name, so the form's change handler skips it.
+	showMargins.addEventListener('change', () => render());
 	tabs.addEventListener('click', e => {
 		const target = e.target as HTMLElement;
 		const remove = target.closest<HTMLElement>('[data-remove-page]')?.getAttribute('data-remove-page');

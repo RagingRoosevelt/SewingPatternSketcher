@@ -3737,3 +3737,12 @@ input.parameter-name-fixed {
 	dominant-baseline: central;
 	pointer-events: none;
 }
+
+/* A whole sheet behind its printable area: the band showing is the margin (PRJ-5). */
+.print-map-sheet {
+	fill: var(--bg-surface-hover);
+	stroke: var(--text-muted);
+	stroke-width: 1;
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+}
