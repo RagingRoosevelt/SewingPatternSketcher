@@ -12,13 +12,68 @@ export interface PrintSettings {
 	cutLines: boolean;
 	marks: Array<'crosshair' | 'diamond' | 'circle'>;
 	joinLabels: boolean;
+	/** Tiled: a scale box on each page, where the layout puts it; full size: a scale bar (PRT-7). */
 	scaleBar: boolean;
+	/** Each page's scale box, keyed "row,column"; only for the print, never saved in printSettings. */
+	scaleBoxes?: Record<string, ScaleBox>;
 	/** Also print the closed-region fills, the dimensions and angles, and construction lines (PRT-1). */
 	regions: boolean;
 	dimensions: boolean;
 	construction: boolean;
 	/** The sketch's top-left corner from the first page's printable corner; null to center it. */
 	placement: { x: number; y: number } | null;
+}
+
+/** The scale box sizes: a square this many millimeters wide, to measure after printing (PRT-7). */
+export const SCALE_BOX_SIZES = {
+	'1in': { mm: 25.4, label: '1 in' },
+	'2in': { mm: 50.8, label: '2 in' },
+	'4in': { mm: 101.6, label: '4 in' },
+	'2cm': { mm: 20, label: '2 cm' },
+	'5cm': { mm: 50, label: '5 cm' },
+	'10cm': { mm: 100, label: '10 cm' },
+} as const;
+export type ScaleBoxSize = keyof typeof SCALE_BOX_SIZES;
+
+/** A page's scale box: its top-left corner from the page's printable corner, mm. */
+export interface ScaleBox {
+	x: number;
+	y: number;
+	size: ScaleBoxSize;
+}
+
+export const scaleBoxKey = (row: number, col: number) => `${row},${col}`;
+
+/**
+ * The scale box on page (row, col), kept inside the printable area. Unplaced, it sits at the bottom
+ * left, clear of the overlap strip, 2 in or 5 cm by the layout's unit.
+ */
+export function scaleBoxAt(
+	boxes: Record<string, ScaleBox> | undefined,
+	row: number,
+	col: number,
+	L: PageLayout,
+	unit: PrintSettings['unit']
+): ScaleBox {
+	const saved = boxes?.[scaleBoxKey(row, col)];
+	const size = saved?.size ?? (unit === 'in' ? '2in' : '5cm');
+	const s = SCALE_BOX_SIZES[size].mm;
+	const [w, h] = [L.cw / POINTS_PER_MM, L.ch / POINTS_PER_MM];
+	const x = saved?.x ?? 5;
+	const y = saved?.y ?? h - L.ov / POINTS_PER_MM - s - 5;
+	return { x: clamp(x, 0, Math.max(0, w - s)), y: clamp(y, 0, Math.max(0, h - s)), size };
+}
+
+/** Validates untrusted scale boxes (a file); invalid ones are dropped. */
+export function readScaleBoxes(raw: unknown): Record<string, ScaleBox> {
+	const out: Record<string, ScaleBox> = {};
+	for (const [key, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+		const v = (value ?? {}) as Record<string, unknown>;
+		if (!/^\d+,\d+$/.test(key) || !(typeof v.size === 'string' && v.size in SCALE_BOX_SIZES)) continue;
+		if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
+		out[key] = { x: v.x as number, y: v.y as number, size: v.size as ScaleBoxSize };
+	}
+	return out;
 }
 
 /** Paper sizes in points, portrait. */

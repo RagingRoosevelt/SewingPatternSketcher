@@ -58,7 +58,7 @@ export function printDialogMarkup(): string {
 							${check('marks', 'Circles', 'circle')}
 							${check('joinLabels', 'Join labels')}
 						</fieldset>
-						${check('scaleBar', 'Scale bar on each page')}
+						${check('scaleBar', 'Scale box on each page')}
 						<fieldset id="print-sizes">
 							<legend>Sizes</legend>
 							<div id="print-size-list"></div>

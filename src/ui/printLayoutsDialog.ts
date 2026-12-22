@@ -1,5 +1,17 @@
 import { ICONS } from './icons';
-import { PAPERS, POINTS_PER_MM, readPrintSettings, type PageLayout, type PrintSettings } from '../model/print/layout';
+import {
+	PAPERS,
+	POINTS_PER_MM,
+	readPrintSettings,
+	SCALE_BOX_SIZES,
+	scaleBoxAt,
+	scaleBoxKey,
+	type PageLayout,
+	type PrintSettings,
+	type ScaleBox,
+	type ScaleBoxSize,
+} from '../model/print/layout';
+import { showSelectMenu } from './selectOtherMenu';
 import { planPrint, type PrintArtwork } from '../model/print/pdf';
 import {
 	completePlacements,
@@ -293,6 +305,20 @@ export function bindPrintLayoutsDialog(
 			);
 			name.textContent = p.name;
 		}
+		// Each page's scale box, on top so it can be dragged off the artwork (PRT-7).
+		if (s.scaleBar) {
+			for (let r = 0; r < L.rows; r++) {
+				for (let c = 0; c < L.cols; c++) {
+					const b = scaleBoxAt(l.scaleBoxes, r, c, L, s.unit);
+					const { mm, label } = SCALE_BOX_SIZES[b.size];
+					const [x, y, size] = [c * L.step[0] + b.x * k, r * L.step[1] + b.y * k, mm * k];
+					const g = el('g', { class: 'print-map-scale', 'data-scale-box': scaleBoxKey(r, c) }, map);
+					el('title', {}, g).textContent = `Scale box, ${label}: drag to move, right-click for its size`;
+					el('rect', { x, y, width: size, height: size }, g);
+					el('text', { x: x + size / 2, y: y + size / 2 }, g).textContent = label;
+				}
+			}
+		}
 		const count = L.cols * L.rows;
 		const across = count === 1 ? '1 page' : `${count} pages (${L.cols} across × ${L.rows} down)`;
 		caption.textContent = `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, l.pageId)}`;
@@ -429,6 +455,54 @@ export function bindPrintLayoutsDialog(
 		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
 		return { x: point.x, y: point.y };
 	};
+	let boxDrag: { key: string; x: number; y: number; start: ScaleBox } | null = null;
+	const scaleBoxOf = (target: EventTarget | null) => {
+		const key = (target as Element | null)?.closest?.('[data-scale-box]')?.getAttribute('data-scale-box');
+		if (!key || !frozenGrid) return null;
+		const [r, c] = key.split(',').map(Number);
+		return { key, box: scaleBoxAt(layout().scaleBoxes, r, c, frozenGrid.L, layout().settings.unit) };
+	};
+	const setScaleBox = (key: string, box: ScaleBox) => {
+		const [r, c] = key.split(',').map(Number);
+		const l = layout();
+		// Stored as clamped, so a box dragged past the page edge stays on it.
+		l.scaleBoxes = { ...l.scaleBoxes, [key]: scaleBoxAt({ [key]: box }, r, c, frozenGrid!.L, l.settings.unit) };
+	};
+	map.addEventListener(
+		'pointerdown',
+		e => {
+			const hit = scaleBoxOf(e.target);
+			if (!hit || e.button !== 0) return;
+			e.stopImmediatePropagation();
+			boxDrag = { key: hit.key, ...toMap(e), start: hit.box };
+			map.setPointerCapture(e.pointerId);
+		},
+		true
+	);
+	map.addEventListener('contextmenu', e => {
+		const hit = scaleBoxOf(e.target);
+		if (!hit) return;
+		e.preventDefault();
+		showSelectMenu(
+			[
+				{
+					title: 'Scale box size',
+					entries: (Object.keys(SCALE_BOX_SIZES) as ScaleBoxSize[]).map(size => ({
+						label: SCALE_BOX_SIZES[size].label,
+						checked: size === hit.box.size,
+						run: () => {
+							setScaleBox(hit.key, { ...hit.box, size });
+							save();
+							render();
+						},
+					})),
+				},
+			],
+			e.clientX,
+			e.clientY,
+			dialog
+		);
+	});
 	map.addEventListener('pointerdown', e => {
 		const id = (e.target as Element).closest<SVGGElement>('[data-piece]')?.dataset.piece;
 		selected = id ?? null;
@@ -440,6 +514,16 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointermove', e => {
+		if (boxDrag) {
+			const p = toMap(e);
+			setScaleBox(boxDrag.key, {
+				...boxDrag.start,
+				x: boxDrag.start.x + (p.x - boxDrag.x) / POINTS_PER_MM,
+				y: boxDrag.start.y + (p.y - boxDrag.y) / POINTS_PER_MM,
+			});
+			render();
+			return;
+		}
 		if (!drag) return;
 		const p = toMap(e);
 		const all = placements();
@@ -453,6 +537,11 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointerup', () => {
+		if (boxDrag) {
+			boxDrag = null;
+			save();
+			return;
+		}
 		if (!drag) return;
 		const moved = drag.moved;
 		drag = null;

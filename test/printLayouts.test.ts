@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_PRINT_SETTINGS, POINTS_PER_MM } from '../src/model/print/layout';
+import { DEFAULT_PRINT_SETTINGS, layoutPages, POINTS_PER_MM, scaleBoxAt } from '../src/model/print/layout';
 import { buildPrintPdf, planPrint, type PrintArtwork } from '../src/model/print/pdf';
 import {
 	completePlacements,
@@ -99,5 +99,34 @@ describe('print layouts', () => {
 			await buildPrintPdf(art, { ...settings, orientation: 'portrait' }, pageSize(layouts, 'letter'))
 		);
 		assert.ok(pdf.length > 1000);
+	});
+});
+
+describe('scale boxes (PRT-7)', () => {
+	const L = layoutPages(500 * POINTS_PER_MM, 500 * POINTS_PER_MM, { ...DEFAULT_PRINT_SETTINGS, paper: 'letter' })!;
+	const [w, h] = [L.cw / POINTS_PER_MM, L.ch / POINTS_PER_MM];
+
+	it('sits at the bottom left, clear of the overlap, sized by the unit', () => {
+		const box = scaleBoxAt(undefined, 0, 0, L, 'in');
+		assert.equal(box.size, '2in');
+		assert.equal(box.x, 5);
+		assert.ok(Math.abs(box.y + 50.8 + 5 + L.ov / POINTS_PER_MM - h) < 1e-9);
+		assert.equal(scaleBoxAt(undefined, 0, 0, L, 'mm').size, '5cm');
+	});
+
+	it('keeps a moved box on its page', () => {
+		const boxes = { '1,2': { x: 9999, y: -40, size: '1in' as const } };
+		assert.deepEqual(scaleBoxAt(boxes, 1, 2, L, 'mm'), { x: w - 25.4, y: 0, size: '1in' });
+		// Other pages keep the default.
+		assert.equal(scaleBoxAt(boxes, 0, 0, L, 'mm').size, '5cm');
+	});
+
+	it('is saved with its layout, dropping invalid boxes', () => {
+		const layout = { ...newLayout('letter'), scaleBoxes: { '0,0': { x: 10, y: 20, size: '4in' as const } } };
+		const raw = JSON.parse(JSON.stringify({ customPageSizes: [], layouts: [layout], activePage: 'letter' }));
+		raw.layouts[0].scaleBoxes.bad = { x: 1, y: 1, size: '4in' };
+		raw.layouts[0].scaleBoxes['0,1'] = { x: 1, y: 1, size: '3ft' };
+		assert.deepEqual(readPrintLayouts(raw).layouts[0].scaleBoxes, layout.scaleBoxes);
+		assert.deepEqual(layoutPrintSettings(layout, DEFAULT_PRINT_SETTINGS).scaleBoxes, layout.scaleBoxes);
 	});
 });

@@ -61,7 +61,9 @@ export interface MenuEntry {
 export function showSelectMenu(
 	sections: Array<{ title: string; entries: MenuEntry[] }>,
 	clientX: number,
-	clientY: number
+	clientY: number,
+	// Inside a modal dialog the menu must be in the dialog to show above it.
+	host: HTMLElement = document.body
 ): void {
 	closeSelectMenu();
 	const menu = document.createElement('div');
@@ -98,7 +100,7 @@ export function showSelectMenu(
 		e.preventDefault();
 		e.stopPropagation();
 	});
-	document.body.append(menu);
+	host.append(menu);
 	const { width, height } = menu.getBoundingClientRect();
 	menu.style.left = `${Math.min(clientX, window.innerWidth - width - 4)}px`;
 	menu.style.top = `${Math.min(clientY, window.innerHeight - height - 4)}px`;

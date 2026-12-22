@@ -3717,3 +3717,23 @@ input.parameter-name-fixed {
 	opacity: 0.8;
 	pointer-events: none;
 }
+
+/* A page's scale box on the layout map (PRT-7). */
+.print-map-scale {
+	cursor: move;
+}
+
+.print-map-scale rect {
+	fill: #fff;
+	stroke: var(--cad-blue);
+	stroke-width: 2;
+	vector-effect: non-scaling-stroke;
+}
+
+.print-map-scale text {
+	fill: var(--cad-blue);
+	font-size: 14px;
+	text-anchor: middle;
+	dominant-baseline: central;
+	pointer-events: none;
+}

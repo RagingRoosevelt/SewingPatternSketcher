@@ -190,7 +190,7 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   one is added the dialog says that tiled layouts can be added in Project → Print Layouts….
   Everything that changes the layout (orientation, margins, joins and overlap width) is set in the
   layout editor; the print dialog only chooses what is printed: sizes, pieces, overlap shading,
-  cut lines, alignment marks, join labels and the scale bar.
+  cut lines, alignment marks, join labels and the scale box.
 - **PRT-3 Page setup.** Poster mode offers the project's page sizes (PRJ-4); orientation
   portrait, landscape or "fewest pages" (picks whichever needs fewer pages); and a margin on each
   page edge, in inches or millimeters. The sketch stays inside the margin; labels and marks print
@@ -206,8 +206,11 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   next page covers) or trim and butt. Optional dashed cut lines.
 - **PRT-7 Alignment marks.** Optional alignment keys at a quarter and three quarters along each
   join (crosshairs, diamonds whose halves meet across a trimmed join, or circles), join labels
-  naming the neighboring page numbers, and a scale bar on each page (1 in or 20 mm) to check the
-  print scale.
+  naming the neighboring page numbers, and a scale box on each page to check the print scale: a
+  white square labeled with its size (1, 2 or 4 in; 2, 5 or 10 cm). In the layout editor each
+  page's box can be dragged anywhere on the page's printable area, and right-clicking it chooses
+  its size; unmoved, it sits at the bottom left, clear of the overlap, 2 in or 5 cm by the layout's
+  unit. A full-size print keeps a scale bar (1 in or 20 mm) in its margin.
 - **PRT-8 Preview and instructions.** Show a preview of the PDF before download, with assembly
   instructions that include printing at 100% (actual size), not "fit to page".
 - **PRT-9 Offline.** PDF generation runs locally with no network access, using the bundled

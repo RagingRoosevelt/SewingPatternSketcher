@@ -2256,7 +2256,8 @@
 									},
 									"scaleBar": {
 										"type": "boolean",
-										"default": true
+										"default": true,
+										"description": "PRT-7. A scale box on each page (a scale bar when printing full size)."
 									}
 								}
 							},
@@ -2282,6 +2283,42 @@
 										}
 									}
 								}
+							},
+							"scaleBoxes": {
+								"description": "PRT-7. Scale boxes moved or resized from their default (bottom left, 2 in or 5 cm by the unit), keyed \"row,column\" of the page, counted from 0.",
+								"type": "object",
+								"propertyNames": {
+									"pattern": "^\\d+,\\d+$"
+								},
+								"additionalProperties": {
+									"type": "object",
+									"required": [
+										"x",
+										"y",
+										"size"
+									],
+									"properties": {
+										"x": {
+											"description": "Box's left edge from the page's printable corner, mm.",
+											"type": "number"
+										},
+										"y": {
+											"description": "Box's top edge from the page's printable corner, mm (down).",
+											"type": "number"
+										},
+										"size": {
+											"enum": [
+												"1in",
+												"2in",
+												"4in",
+												"2cm",
+												"5cm",
+												"10cm"
+											]
+										}
+									}
+								},
+								"x-since": 4
 							}
 						}
 					}

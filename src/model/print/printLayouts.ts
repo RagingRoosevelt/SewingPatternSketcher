@@ -3,7 +3,9 @@ import {
 	PAPERS,
 	POINTS_PER_MM,
 	readPrintSettings,
+	readScaleBoxes,
 	type PaperId,
+	type ScaleBox,
 	type PrintSettings,
 } from './layout';
 import { multiply, type Matrix, type PrintArtwork } from './pdf';
@@ -41,6 +43,8 @@ export interface PrintLayout {
 		| 'scaleBar'
 	>;
 	pieces: Record<string, LayoutPlacement>;
+	/** Scale boxes moved or resized from their default, keyed "row,column" (PRT-7). */
+	scaleBoxes?: Record<string, ScaleBox>;
 }
 
 export interface PrintLayouts {
@@ -113,7 +117,7 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 	const known = (id: string) => id in PAPERS || customPageSizes.some(p => p.id === id);
 	const layouts: PrintLayout[] = [];
 	for (const l of Array.isArray(r.layouts) ? r.layouts : []) {
-		const { pageId, settings, pieces } = (l ?? {}) as Record<string, unknown>;
+		const { pageId, settings, pieces, scaleBoxes } = (l ?? {}) as Record<string, unknown>;
 		if (typeof pageId !== 'string' || !known(pageId) || layouts.some(x => x.pageId === pageId)) continue;
 		const s = readPrintSettings(settings);
 		const placements: Record<string, LayoutPlacement> = {};
@@ -136,6 +140,7 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 				scaleBar: s.scaleBar,
 			},
 			pieces: placements,
+			...(scaleBoxes ? { scaleBoxes: readScaleBoxes(scaleBoxes) } : {}),
 		});
 	}
 	const activePage = layouts.some(l => l.pageId === r.activePage)
@@ -249,5 +254,5 @@ export function composeLayoutArtwork(
 
 /** Print settings for printing a layout: poster mode, its page size, the pieces at the grid's corner. */
 export function layoutPrintSettings(layout: PrintLayout, base: PrintSettings): PrintSettings {
-	return { ...base, ...layout.settings, mode: 'poster', placement: { x: 0, y: 0 } };
+	return { ...base, ...layout.settings, mode: 'poster', placement: { x: 0, y: 0 }, scaleBoxes: layout.scaleBoxes };
 }

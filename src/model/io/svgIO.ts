@@ -857,18 +857,10 @@ export function buildSketchArtwork(
 			: type === 'construction'
 				? includeConstruction
 				: includeEngineeringLines && isDrawingLineType(type);
-	// A spline's handles are editing aids, not construction geometry.
-	const splineHandleIds = new Set([...sketch.splines.values()].flatMap(spline => spline.tangentLineIds ?? []));
 
 	for (const line of sketch.lines.values()) {
 		if (hidden.has(line.id)) continue;
-		const pts = useSvgPoints(
-			!textRectLineIds.has(line.id) &&
-				!(line.lineType === 'construction' && splineHandleIds.has(line.id)) &&
-				includeLineBounds(line.lineType),
-			line.p1Id,
-			line.p2Id
-		);
+		const pts = useSvgPoints(!textRectLineIds.has(line.id) && includeLineBounds(line.lineType), line.p1Id, line.p2Id);
 		if (pts) {
 			const [p1, p2] = pts;
 			pushLineShape(

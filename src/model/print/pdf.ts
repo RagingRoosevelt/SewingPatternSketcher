@@ -16,6 +16,8 @@ import {
 	keyPath,
 	keyPoints,
 	layoutPages,
+	SCALE_BOX_SIZES,
+	scaleBoxAt,
 	type PageLayout,
 	type PrintSettings,
 } from './layout';
@@ -326,6 +328,23 @@ export async function buildPrintPdf(
 				for (const y of ys) page.drawLine({ start: { x: 0, y }, end: { x: PW, y }, ...cut });
 			}
 
+			// A square of known size to measure after printing, where the layout puts it (PRT-7).
+			if (poster && settings.scaleBar) {
+				const box = scaleBoxAt(settings.scaleBoxes, r, c, L, settings.unit);
+				const { mm, label } = SCALE_BOX_SIZES[box.size];
+				const s = mm * k;
+				const [x, top] = [m + box.x * k, PH - m - box.y * k];
+				page.drawRectangle({ x, y: top - s, width: s, height: s, color: white, borderColor: black, borderWidth: 0.75 });
+				const size = Math.min(9, s / 5);
+				page.drawText(label, {
+					x: x + (s - font.widthOfTextAtSize(label, size)) / 2,
+					y: top - s / 2 - size * 0.35,
+					size,
+					font,
+					color: black,
+				});
+			}
+
 			if (!roomy) continue;
 			const text = (s: string, x: number, y: number, rotate = 0) =>
 				page.drawText(s, { x, y, size: fs, font, color: black, rotate: degrees(rotate) });
@@ -360,7 +379,7 @@ export async function buildPrintPdf(
 					}
 				}
 			}
-			if (settings.scaleBar) {
+			if (settings.scaleBar && !poster) {
 				const inches = settings.unit === 'in';
 				const len = inches ? 72 : 20 * POINTS_PER_MM;
 				const label = inches ? '1 in' : '20 mm';

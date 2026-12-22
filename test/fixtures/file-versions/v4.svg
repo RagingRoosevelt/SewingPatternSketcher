@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T13:00:46.906Z",
+  "createdAt": "2026-12-22T14:17:35.345Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -36,6 +36,9 @@
     ],
     "joinLabels": false,
     "scaleBar": true,
+    "regions": false,
+    "dimensions": false,
+    "construction": false,
     "placement": {
       "x": 12.5,
       "y": 3
@@ -78,6 +81,18 @@
             "x": 40,
             "y": 300,
             "rotation": 90
+          }
+        },
+        "scaleBoxes": {
+          "0,0": {
+            "x": 120,
+            "y": 30,
+            "size": "4in"
+          },
+          "1,0": {
+            "x": 5,
+            "y": 5,
+            "size": "2cm"
           }
         }
       },
@@ -804,6 +819,20 @@
         "y": 250,
         "type": "point",
         "id": "Point-167",
+        "fixed": false
+      },
+      {
+        "x": 1000,
+        "y": 400,
+        "type": "point",
+        "id": "Point-168",
+        "fixed": false
+      },
+      {
+        "x": 1300,
+        "y": 400,
+        "type": "point",
+        "id": "Point-169",
         "fixed": false
       },
       {
@@ -2467,6 +2496,8 @@
     <line x1="200.00" y1="0.00" x2="259.93" y2="0.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="380.00" y1="-20.00" x2="420.00" y2="-20.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="220.00" y1="-320.00" x2="220.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="1000.00" y1="-400.00" x2="1137.50" y2="-400.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="1162.50" y1="-400.00" x2="1300.00" y2="-400.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1137.50" y1="-400.00" x2="1150.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1162.50" y1="-400.00" x2="1150.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1400.00" y1="0.00" x2="1410.00" y2="75.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
@@ -2544,6 +2575,8 @@
     <line x1="200.00" y1="0.00" x2="259.93" y2="0.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="380.00" y1="-20.00" x2="420.00" y2="-20.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="220.00" y1="-320.00" x2="220.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="1000.00" y1="-400.00" x2="1137.50" y2="-400.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
+    <line x1="1162.50" y1="-400.00" x2="1300.00" y2="-400.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1137.50" y1="-400.00" x2="1150.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1162.50" y1="-400.00" x2="1150.00" y2="-320.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
     <line x1="1400.00" y1="0.00" x2="1410.00" y2="75.00" stroke="#0f172a" stroke-width="0.3" stroke-linecap="round" />
