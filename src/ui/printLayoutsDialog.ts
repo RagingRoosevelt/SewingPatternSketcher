@@ -39,6 +39,7 @@ export function printLayoutsDialogMarkup(): string {
 					<button type="button" class="btn-header" id="btn-close-layouts">Close</button>
 				</header>
 				<div class="layout-editor-body">
+					<p class="layout-empty" id="layout-empty" hidden>No page sizes yet. Add one above to lay out the pieces for tiled printing; without one, Print PDF prints full size on a single page.</p>
 					<aside class="layout-editor-side">
 						<fieldset class="layout-custom" id="layout-custom" hidden>
 							<legend>Custom page size</legend>
@@ -103,7 +104,17 @@ export function bindPrintLayoutsDialog(
 	let layouts: PrintLayouts = getLayouts();
 	let selected: string | null = null;
 
-	const layout = () => layouts.layouts.find(l => l.pageId === layouts.activePage) ?? layouts.layouts[0];
+	// A project can have no page sizes yet; then the editor only offers to add one.
+	const current = () => layouts.layouts.find(l => l.pageId === layouts.activePage) ?? layouts.layouts[0];
+	const layout = () => current()!;
+	const empty = dialog.querySelector<HTMLElement>('#layout-empty')!;
+	const showEmpty = () => {
+		const none = !layouts.layouts.length;
+		empty.hidden = !none;
+		dialog.querySelector<HTMLElement>('.layout-editor-side')!.hidden = none;
+		dialog.querySelector<HTMLElement>('.layout-editor-main')!.hidden = none;
+		return none;
+	};
 	const save = () => {
 		layouts = structuredClone(layouts);
 		onChange(layouts);
@@ -117,7 +128,13 @@ export function bindPrintLayoutsDialog(
 		String(Number((mm / MM_PER[unit]).toFixed(unit === 'in' ? 3 : 1)));
 
 	const fill = () => {
-		const l = layout();
+		const none = showEmpty();
+		const l = current();
+		if (none || !l) {
+			tabs.replaceChildren();
+			fillAddPage();
+			return;
+		}
 		const s = l.settings;
 		(form.elements.namedItem('orientation') as HTMLSelectElement).value = s.orientation;
 		(form.elements.namedItem('unit') as HTMLSelectElement).value = s.unit;
@@ -135,7 +152,7 @@ export function bindPrintLayoutsDialog(
 		}
 		tabs.replaceChildren(
 			...layouts.layouts.map(x => {
-				// A chip per page size: select it, or remove it with the trash button (the last one stays).
+				// A chip per page size: select it, or remove it with the trash button.
 				const chip = document.createElement('span');
 				chip.className = `layout-chip${x.pageId === l.pageId ? ' is-active' : ''}`;
 				const tab = document.createElement('button');
@@ -146,7 +163,7 @@ export function bindPrintLayoutsDialog(
 				tab.setAttribute('data-page', x.pageId);
 				tab.textContent = pageLabel(layouts, x.pageId);
 				chip.append(tab);
-				if (layouts.layouts.length > 1) {
+				{
 					const remove = document.createElement('button');
 					remove.type = 'button';
 					remove.className = 'layout-chip-remove';
@@ -159,6 +176,9 @@ export function bindPrintLayoutsDialog(
 				return chip;
 			})
 		);
+		fillAddPage();
+	};
+	const fillAddPage = () => {
 		const used = new Set(layouts.layouts.map(x => x.pageId));
 		addPage.innerHTML = `<option value="">Choose…</option>${STANDARD_PAGE_IDS.filter(id => !used.has(id))
 			.map(id => `<option value="${id}">${PAPERS[id].label}</option>`)
@@ -174,7 +194,8 @@ export function bindPrintLayoutsDialog(
 
 	let drag: { id: string; x: number; y: number; start: LayoutPlacement; moved: boolean } | null = null;
 	const render = () => {
-		const l = layout();
+		const l = current();
+		if (!l) return;
 		const s = l.settings;
 		dialog.querySelectorAll<HTMLElement>('[data-overlap]').forEach(node => {
 			node.hidden = s.join !== 'overlap';
@@ -373,8 +394,10 @@ export function bindPrintLayoutsDialog(
 		}
 		const added = newLayout(id);
 		// A new page size starts from the current one's arrangement.
-		added.pieces = structuredClone(placements());
-		added.settings = { ...structuredClone(layout().settings) };
+		if (current()) {
+			added.pieces = structuredClone(placements());
+			added.settings = { ...structuredClone(layout().settings) };
+		}
 		layouts.layouts.push(added);
 		layouts.activePage = id;
 		save();
@@ -382,11 +405,11 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	const removeLayout = (id: string) => {
-		if (layouts.layouts.length === 1) return;
 		if (!window.confirm(`Remove the ${pageLabel(layouts, id)} layout?`)) return;
 		layouts.layouts = layouts.layouts.filter(l => l.pageId !== id);
 		layouts.customPageSizes = layouts.customPageSizes.filter(p => p.id !== id);
-		if (!layouts.layouts.some(l => l.pageId === layouts.activePage)) layouts.activePage = layouts.layouts[0].pageId;
+		if (!layouts.layouts.some(l => l.pageId === layouts.activePage))
+			layouts.activePage = layouts.layouts[0]?.pageId ?? '';
 		save();
 		fill();
 		render();

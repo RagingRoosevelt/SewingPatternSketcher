@@ -4,6 +4,7 @@ import {
 	activeLayout,
 	composeLayoutArtwork,
 	layoutPrintSettings,
+	newLayout,
 	pageLabel,
 	pageSize,
 	type PrintLayouts,
@@ -25,11 +26,10 @@ export interface PrintSource {
 	arrange(pageId: string, done: () => void): void;
 }
 
-const MM_PER = { in: 25.4, mm: 1 } as const;
+/** The page size choice that prints full size, whatever layouts exist. */
+const FULL = '__full__';
 
 export function printDialogMarkup(): string {
-	const radio = (name: string, value: string, label: string) =>
-		`<label><input type="radio" name="${name}" value="${value}" /> ${label}</label>`;
 	const check = (name: string, label: string, value = 'on') =>
 		`<label><input type="checkbox" name="${name}" value="${value}" /> ${label}</label>`;
 	return `
@@ -38,41 +38,15 @@ export function printDialogMarkup(): string {
 				<h2 id="print-title">Print PDF</h2>
 				<div class="print-layout">
 					<div class="print-options">
-						<fieldset>
-							<legend>Output</legend>
-							${radio('mode', 'poster', 'Poster (tiled pages)')}
-							${radio('mode', 'full', 'Full size (one page)')}
-						</fieldset>
-						<div data-poster>
-							<label class="svg-export-row">Page size
-								<select name="page"></select>
-							</label>
-							<label class="svg-export-row">Orientation
-								<select name="orientation">
-									<option value="auto">Fewest pages</option>
-									<option value="portrait">Portrait</option>
-									<option value="landscape">Landscape</option>
-								</select>
-							</label>
-						</div>
-						<label class="svg-export-row">Units
-							<select name="unit"><option value="in">in</option><option value="mm">mm</option></select>
+						<label class="svg-export-row">Page size
+							<select name="page"></select>
 						</label>
-						<label class="svg-export-row">Margin
-							<input type="number" name="margin" min="0" step="any" required />
-						</label>
+						<p class="print-help" id="print-no-layouts" hidden>Only full size so far: add page sizes for tiled
+							printing in Project → Print Layouts… (or below), where their orientation, margins and joins are set.</p>
 						<fieldset data-poster>
-							<legend>Joins</legend>
-							${radio('join', 'overlap', 'Overlap')}
-							${radio('join', 'trim', 'Trim and butt')}
-							<label class="svg-export-row" data-overlap>Overlap
-								<input type="number" name="overlap" min="0" step="any" required />
-							</label>
+							<legend>On the pages</legend>
 							<span data-overlap>${check('shadeOverlap', 'Shade overlap')}</span>
 							${check('cutLines', 'Cut lines')}
-						</fieldset>
-						<fieldset data-poster>
-							<legend>Marks</legend>
 							${check('marks', 'Crosshairs', 'crosshair')}
 							${check('marks', 'Diamonds', 'diamond')}
 							${check('marks', 'Circles', 'circle')}
@@ -91,7 +65,7 @@ export function printDialogMarkup(): string {
 					<div class="print-pages">
 						<div class="print-place">
 							<p class="print-caption" id="print-caption" aria-live="polite"></p>
-							<button type="button" class="btn-header" id="btn-print-arrange" data-poster>Arrange pieces…</button>
+							<button type="button" class="btn-header" id="btn-print-arrange">Arrange pieces…</button>
 						</div>
 						<iframe class="print-preview" id="print-preview" title="PDF preview"></iframe>
 						<p class="print-help" id="print-help"></p>
@@ -121,6 +95,8 @@ export function bindPrintDialog(
 	const downloadButton = dialog.querySelector<HTMLButtonElement>('#btn-print-download')!;
 	const pageSelect = form.elements.namedItem('page') as HTMLSelectElement;
 	const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
+	const noLayouts = dialog.querySelector<HTMLElement>('#print-no-layouts')!;
+	const arrangeButton = dialog.querySelector<HTMLButtonElement>('#btn-print-arrange')!;
 	let pieces: LayoutPiece[] = [];
 	let chosen = new Set<string>();
 	let sizes: Array<{ id: string; name: string }> = [];
@@ -132,53 +108,40 @@ export function bindPrintDialog(
 	let buildToken = 0;
 	let buildTimer = 0;
 
-	// The PDF's settings: the dialog's output mode and marks with the page size's layout.
-	const settings = (): PrintSettings => ({ ...layoutPrintSettings(activeLayout(layouts), base), mode: base.mode });
+	// Full size needs no page size; poster mode prints the chosen page size's layout (PRJ-5).
+	const tiled = () => (base.mode === 'poster' ? activeLayout(layouts) : undefined);
+	const settings = (): PrintSettings => {
+		const l = tiled();
+		return l ? layoutPrintSettings(l, base) : { ...base, mode: 'full' };
+	};
 	const artwork = () =>
 		composeLayoutArtwork(
-			activeLayout(layouts),
+			activeLayout(layouts) ?? newLayout('letter'),
 			pieces.filter(p => chosen.has(p.id))
 		);
-	const size = () => pageSize(layouts, activeLayout(layouts).pageId);
+	const size = () => pageSize(layouts, tiled()?.pageId ?? 'letter');
 	const plan = () => (chosen.size ? planPrint(artwork(), settings(), size()) : null);
 
-	const read = (): PrintSettings => {
+	// The marks and labels on the pages; the layout itself is set in the layout editor.
+	const readMarks = () => {
 		const data = new FormData(form);
-		const unit = data.get('unit') === 'mm' ? 'mm' : 'in';
-		const length = (name: string) => Number(data.get(name)) * MM_PER[unit];
-		return readPrintSettings({
-			mode: data.get('mode'),
-			orientation: data.get('orientation'),
-			unit,
-			margin: length('margin'),
-			join: data.get('join'),
-			overlap: length('overlap'),
+		return {
 			shadeOverlap: data.has('shadeOverlap'),
 			cutLines: data.has('cutLines'),
-			marks: data.getAll('marks'),
+			marks: readPrintSettings({ marks: data.getAll('marks') }).marks,
 			joinLabels: data.has('joinLabels'),
 			scaleBar: data.has('scaleBar'),
-		});
+		};
 	};
 
 	const fill = () => {
 		const s = settings();
-		pageSelect.innerHTML = layouts.layouts
+		pageSelect.innerHTML = `<option value="${FULL}">Full size (one page)</option>${layouts.layouts
 			.map(l => `<option value="${l.pageId}">${pageLabel(layouts, l.pageId).replace(/</g, '&lt;')}</option>`)
-			.join('');
-		pageSelect.value = activeLayout(layouts).pageId;
-		const set = (name: string, value: string) =>
-			form.querySelectorAll<HTMLInputElement>(`[name="${name}"]`).forEach(el => {
-				if (el.type === 'radio' || el.type === 'checkbox') el.checked = el.value === value;
-				else el.value = value;
-			});
-		set('mode', s.mode);
-		set('orientation', s.orientation);
-		set('unit', s.unit);
-		set('join', s.join);
-		const round = (mm: number) => String(Number((mm / MM_PER[s.unit]).toFixed(s.unit === 'in' ? 3 : 1)));
-		input('margin').value = round(s.margin);
-		input('overlap').value = round(s.overlap);
+			.join('')}`;
+		pageSelect.value = tiled()?.pageId ?? FULL;
+		noLayouts.hidden = layouts.layouts.length > 0;
+		arrangeButton.textContent = layouts.layouts.length ? 'Arrange pieces…' : 'Add page sizes…';
 		for (const name of ['shadeOverlap', 'cutLines', 'joinLabels', 'scaleBar'] as const) input(name).checked = s[name];
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
@@ -220,7 +183,7 @@ export function bindPrintDialog(
 		caption.textContent =
 			s.mode === 'full'
 				? '1 page, full size'
-				: `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, activeLayout(layouts).pageId)}, ${s.join === 'overlap' ? 'overlapped' : 'trimmed and butted'}`;
+				: `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, tiled()!.pageId)}, ${s.join === 'overlap' ? 'overlapped' : 'trimmed and butted'}`;
 	};
 
 	const rebuildPreview = () => {
@@ -265,41 +228,31 @@ export function bindPrintDialog(
 			return;
 		}
 		if (target === pageSelect) {
-			layouts = { ...layouts, activePage: pageSelect.value };
-			source.setLayouts(layouts);
+			if (pageSelect.value === FULL) base = { ...base, mode: 'full' };
+			else {
+				base = { ...base, mode: 'poster' };
+				layouts = { ...layouts, activePage: pageSelect.value };
+				source.setLayouts(layouts);
+			}
+			source.setSettings(base);
 			refresh();
 			return;
 		}
-		if (!form.checkValidity()) return;
-		const current = settings();
-		const next = read();
-		// Changing the unit converts the shown margin and overlap, it does not reinterpret them.
-		if (next.unit !== current.unit) {
-			next.margin = current.margin;
-			next.overlap = current.overlap;
+		const marks = readMarks();
+		const l = tiled();
+		if (l) {
+			layouts = structuredClone(layouts);
+			Object.assign(activeLayout(layouts)!.settings, marks);
+			source.setLayouts(layouts);
+		} else {
+			base = { ...base, ...marks };
+			source.setSettings(base);
 		}
-		base = { ...base, mode: next.mode };
-		source.setSettings(base);
-		const { orientation, unit, margin, join, overlap, shadeOverlap, cutLines, marks, joinLabels, scaleBar } = next;
-		layouts = structuredClone(layouts);
-		activeLayout(layouts).settings = {
-			orientation,
-			unit,
-			margin,
-			join,
-			overlap,
-			shadeOverlap,
-			cutLines,
-			marks,
-			joinLabels,
-			scaleBar,
-		};
-		source.setLayouts(layouts);
 		refresh();
 	});
 
 	dialog.querySelector('#btn-print-arrange')!.addEventListener('click', () => {
-		source.arrange(activeLayout(layouts).pageId, () => {
+		source.arrange(activeLayout(layouts)?.pageId ?? '', () => {
 			layouts = source.getLayouts();
 			pieces = source.getPieces(sizeIds());
 			refresh();

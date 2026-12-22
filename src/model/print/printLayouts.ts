@@ -54,7 +54,8 @@ export interface PrintLayouts {
 export const STANDARD_PAGE_IDS = Object.keys(PAPERS) as PaperId[];
 
 export function defaultPrintLayouts(): PrintLayouts {
-	return { customPageSizes: [], layouts: [newLayout('letter')], activePage: 'letter' };
+	// No page sizes until the user adds one: prints full size until then.
+	return { customPageSizes: [], layouts: [], activePage: '' };
 }
 
 export function newLayout(pageId: string): PrintLayout {
@@ -137,12 +138,13 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 			pieces: placements,
 		});
 	}
-	if (!layouts.length) layouts.push(newLayout('letter'));
-	const activePage = layouts.some(l => l.pageId === r.activePage) ? (r.activePage as string) : layouts[0].pageId;
+	const activePage = layouts.some(l => l.pageId === r.activePage)
+		? (r.activePage as string)
+		: (layouts[0]?.pageId ?? '');
 	return { customPageSizes, layouts, activePage };
 }
 
-export function activeLayout(layouts: PrintLayouts): PrintLayout {
+export function activeLayout(layouts: PrintLayouts): PrintLayout | undefined {
 	return layouts.layouts.find(l => l.pageId === layouts.activePage) ?? layouts.layouts[0];
 }
 

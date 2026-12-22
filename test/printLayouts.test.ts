@@ -21,7 +21,7 @@ const piece = (id: string, w = 100, h = 50): { id: string; name: string; artwork
 });
 
 describe('print layouts', () => {
-	it('reads untrusted layouts and keeps one at least', () => {
+	it('reads untrusted layouts, and starts with none', () => {
 		assert.deepEqual(readPrintLayouts(undefined), defaultPrintLayouts());
 		const read = readPrintLayouts({
 			customPageSizes: [
@@ -49,7 +49,8 @@ describe('print layouts', () => {
 		assert.equal(read.layouts[0].settings.margin, 3);
 		assert.equal(read.activePage, 'a4');
 		assert.deepEqual(pageSize(read, 'roll'), [914 * POINTS_PER_MM, 2000 * POINTS_PER_MM]);
-		assert.equal(readPrintLayouts({ layouts: [] }).layouts.length, 1);
+		// No page sizes until the user adds one: printing is full size until then.
+		assert.deepEqual(readPrintLayouts({ layouts: [] }), { customPageSizes: [], layouts: [], activePage: '' });
 	});
 
 	it('lines up unplaced pieces after placed ones', () => {
@@ -87,7 +88,8 @@ describe('print layouts', () => {
 
 	it('prints a layout on its page size', async () => {
 		const layouts = defaultPrintLayouts();
-		const layout = layouts.layouts[0];
+		const layout = newLayout('letter');
+		layouts.layouts.push(layout);
 		layout.pieces = { a: { x: 0, y: 0, rotation: 0 }, b: { x: 0, y: 300, rotation: 0 } };
 		const art = composeLayoutArtwork(layout, [piece('a'), piece('b')]);
 		const settings = layoutPrintSettings(layout, { ...DEFAULT_PRINT_SETTINGS, orientation: 'portrait' } as never);

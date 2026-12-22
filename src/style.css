@@ -3642,3 +3642,12 @@ input.parameter-name-fixed {
 	vector-effect: non-scaling-stroke;
 	pointer-events: none;
 }
+
+.layout-empty {
+	grid-column: 1 / -1;
+	align-self: center;
+	justify-self: center;
+	max-width: 420px;
+	color: var(--text-secondary);
+	text-align: center;
+}

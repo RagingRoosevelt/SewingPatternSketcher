@@ -175,8 +175,13 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
 - **PRT-1 Printable PDF.** Export the sketch as a PDF at true scale (1:1 in sketch millimeters), as
   vector geometry. Line types and layer choices follow the SVG export (FIL-4); construction geometry
   is left out.
-- **PRT-2 Output modes.** Choose between full size (one page sized to the sketch, for plotters and
-  print shops) and poster mode (tiled across standard pages).
+- **PRT-2 Output modes.** The print dialog's page size choice always starts with full size (one
+  page sized to the sketch, for plotters and print shops), followed by the project's page sizes
+  (PRJ-4), each printing its tiled layout (poster mode). A project starts with no page sizes; until
+  one is added the dialog says that tiled layouts can be added in Project → Print Layouts….
+  Everything that changes the layout (orientation, margins, joins and overlap width) is set in the
+  layout editor; the print dialog only chooses what is printed: sizes, pieces, overlap shading,
+  cut lines, alignment marks, join labels and the scale bar.
 - **PRT-3 Page setup.** Poster mode offers the project's page sizes (PRJ-4); orientation
   portrait, landscape or "fewest pages" (picks whichever needs fewer pages); and a margin on each
   page edge, in inches or millimeters. The sketch stays inside the margin; labels and marks print

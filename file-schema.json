@@ -2157,9 +2157,8 @@
 					}
 				},
 				"layouts": {
-					"description": "One per supported page size, in the order added.",
+					"description": "One per supported page size, in the order added. Empty until the user adds one: then only full size prints.",
 					"type": "array",
-					"minItems": 1,
 					"items": {
 						"type": "object",
 						"required": [
@@ -2270,7 +2269,7 @@
 					}
 				},
 				"activePage": {
-					"description": "Page size the print dialog last used.",
+					"description": "The page size shown first; empty when there are no layouts.",
 					"type": "string"
 				}
 			}
