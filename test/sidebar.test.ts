@@ -371,6 +371,30 @@ describe('Sidebar', () => {
 		assert.equal(externalTargets.at(-1), null);
 	});
 
+	it('highlights a constraint element on the canvas while its chip is hovered', () => {
+		const sketch = new SketchDocument();
+		const p1 = sketch.addPoint({ x: 0, y: 0 });
+		const p2 = sketch.addPoint({ x: 50, y: 0 });
+		const line = sketch.addLine(p1.id, p2.id);
+		sketch.addDistanceConstraint(p1.id, p2.id, 50);
+		const externalTargets: Array<{ id: string; type: string } | null> = [];
+		const mockInteraction: any = {
+			activeTool: 'select',
+			highlightManager: { setExternalTarget: (t: { id: string; type: string } | null) => externalTargets.push(t) },
+			render: () => {},
+		};
+		const container = createSidebarContainer();
+		new Sidebar(container, sketch, mockInteraction);
+		container.querySelector('#constraints-tree-toggle')!.click();
+		const chip = container
+			.querySelectorAll('.constraint-entity-chip')
+			.find(c => c.getAttribute('data-entity-id') === line.id)!;
+		chip.trigger('mouseenter');
+		assert.deepEqual(externalTargets.at(-1), { id: line.id, type: 'line' });
+		chip.trigger('mouseleave');
+		assert.equal(externalTargets.at(-1), null);
+	});
+
 	it('hides linked primitive chips for offset constraints in primitive constraints list', () => {
 		const sketch = new SketchDocument();
 		const p1 = sketch.addPoint({ x: 0, y: 0 });

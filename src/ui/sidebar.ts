@@ -66,6 +66,7 @@ export class Sidebar {
 	/** Points and lines that belong to a dart, listed as the dart (SYM-9). */
 	private dartPartIds = new Set<string>();
 	private hoveredSelectedTargetId: string | null = null;
+	private hoveredChipId: string | null = null;
 	private suppressRender = false;
 
 	onConfirmConstraintDelete?: ConfirmConstraintDelete;
@@ -808,8 +809,29 @@ export class Sidebar {
 			});
 		});
 
-		// Quick-switch primitive chips inside constraint items
+		// Quick-switch primitive chips inside constraint items; hovering one highlights it on the canvas.
+		// The sidebar was redrawn, so a chip hovered before is gone.
+		if (this.hoveredChipId) {
+			this.hoveredChipId = null;
+			if (!this.hoveredSelectedTargetId) this.interaction?.highlightManager?.setExternalTarget(null);
+		}
 		this.container.querySelectorAll<HTMLButtonElement>('.constraint-entity-chip').forEach(chip => {
+			const id = chip.getAttribute('data-entity-id');
+			const type = chip.getAttribute('data-entity-type') as HoverTarget['type'] | null;
+			const show = () => {
+				if (!id || !type) return;
+				this.hoveredChipId = id;
+				this.interaction?.highlightManager?.setExternalTarget({ id, type });
+			};
+			const hide = () => {
+				if (this.hoveredChipId !== id) return;
+				this.hoveredChipId = null;
+				this.interaction?.highlightManager?.setExternalTarget(null);
+			};
+			chip.addEventListener('mouseenter', show);
+			chip.addEventListener('focus', show);
+			chip.addEventListener('mouseleave', hide);
+			chip.addEventListener('blur', hide);
 			chip.addEventListener('click', e => {
 				e.stopPropagation();
 				const entityId = chip.getAttribute('data-entity-id');
