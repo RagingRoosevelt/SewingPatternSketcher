@@ -27,6 +27,11 @@ function getFontFileName(family: string, bold: boolean, italic: boolean): string
 	return `${base}${suffix}.ttf`;
 }
 
+/** Whether the app itself serves the family, rather than another in its place. */
+function isBundled(family: string): boolean {
+	return ['arial', 'times new roman', 'courier new'].includes(family.toLowerCase());
+}
+
 function getCacheKey(family: string, bold: boolean, italic: boolean): string {
 	return `${family}_${bold ? '1' : '0'}_${italic ? '1' : '0'}`;
 }
@@ -36,8 +41,13 @@ function parseFontBuffer(buffer: any): opentype.Font {
 	return parseFn(buffer);
 }
 
+/** The font itself if it is loaded, never another one in its place. */
+export function getLoadedFont(family = 'Arial', bold = false, italic = false): opentype.Font | null {
+	return fontCache.get(getCacheKey(family, bold, italic)) ?? null;
+}
+
 /**
- * Synchronously retrieves a font.
+ * Synchronously retrieves a font, or while it is not loaded any other one that is.
  * In Node.js (tests), reads from public/fonts/.
  * In browser, returns cached font if already loaded.
  */
@@ -82,25 +92,36 @@ export function setOnFontLoaded(callback: (() => void) | null): void {
 	onFontLoadedCallback = callback;
 }
 
+const fontLoads = new Map<string, Promise<opentype.Font | null>>();
+
 /**
- * Asynchronously loads a font.
+ * Asynchronously loads a font: null if this very font cannot be had.
  * Works in both browser (via fetch) and Node.js.
  */
-export async function loadFontAsync(family = 'Arial', bold = false, italic = false): Promise<opentype.Font | null> {
+export function loadFontAsync(family = 'Arial', bold = false, italic = false): Promise<opentype.Font | null> {
 	const key = getCacheKey(family, bold, italic);
-	if (fontCache.has(key)) {
-		return fontCache.get(key)!;
+	const cached = fontCache.get(key);
+	if (cached) return Promise.resolve(cached);
+	let load = fontLoads.get(key);
+	if (!load) {
+		load = loadFont(family, bold, italic).finally(() => fontLoads.delete(key));
+		fontLoads.set(key, load);
 	}
+	return load;
+}
 
-	const syncResult = getFontSync(family, bold, italic);
-	if (syncResult) return syncResult;
-
+async function loadFont(family: string, bold: boolean, italic: boolean): Promise<opentype.Font | null> {
+	const key = getCacheKey(family, bold, italic);
 	const proc = (globalThis as any).process;
 	const isNode = typeof proc !== 'undefined' && Boolean(proc?.versions?.node);
+	if (isNode) {
+		const font = getFontSync(family, bold, italic);
+		if (font) return font;
+	}
 
 	const filename = getFontFileName(family, bold, italic);
 
-	if (!isNode && typeof window !== 'undefined' && typeof fetch === 'function') {
+	if (!isNode && isBundled(family) && typeof window !== 'undefined' && typeof fetch === 'function') {
 		try {
 			const res = await fetch(new URL(`${import.meta.env.BASE_URL}fonts/${filename}`, document.baseURI));
 			if (res.ok) {
@@ -230,7 +251,6 @@ export async function loadSystemFontBlob(family: string, bold = false, italic = 
 		const buffer = await blob.arrayBuffer();
 		const font = parseFontBuffer(buffer);
 		fontCache.set(key, font);
-		fontCache.set(getCacheKey(family, false, false), font);
 		onFontLoadedCallback?.();
 		return font;
 	} catch (err) {

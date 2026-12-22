@@ -3,6 +3,15 @@ import type { GeoCurve } from './intersection';
 import type { TextLayoutOptions } from './textPath';
 import type { TextGeometryInput, TextGlyph } from '../kernel/textTypes';
 
+/** The glyphs of a text in the order they are laid out in, each with its line. */
+export function layoutGlyphs(
+	{ mode, text }: Pick<TextLayoutOptions, 'mode' | 'text'>,
+	font: opentype.Font
+): { line: number; glyph: opentype.Glyph }[] {
+	const lines = mode === 'text' ? text.split(/\r?\n/) : [text.replace(/\r?\n+/g, ' ')];
+	return lines.flatMap((content, line) => font.stringToGlyphs(content).map(glyph => ({ line, glyph })));
+}
+
 /** Extract font-owned data only; all placement, spacing and geometric transforms belong to the kernel. */
 export function prepareTextGlyphs(
 	options: TextLayoutOptions,
@@ -11,19 +20,16 @@ export function prepareTextGlyphs(
 ): TextGeometryInput | null {
 	if (!options.text || options.height <= 0) return null;
 	if (options.mode === 'text' ? !options.rectangleCorners : !curve) return null;
-	const lines = options.mode === 'text' ? options.text.split(/\r?\n/) : [options.text.replace(/\r?\n+/g, ' ')];
 	const glyphs: TextGlyph[] = [];
 	// A glyph's outline is immutable within one request; repeated letters share extraction work.
 	const outlines = new Map<opentype.Glyph, TextGlyph['commands']>();
-	for (const [line, text] of lines.entries()) {
-		for (const glyph of font.stringToGlyphs(text)) {
-			let commands = outlines.get(glyph);
-			if (!commands) {
-				commands = glyph.getPath(0, 0, options.height).commands;
-				outlines.set(glyph, commands);
-			}
-			glyphs.push({ line, advance: glyph.advanceWidth || 0, commands });
+	for (const { line, glyph } of layoutGlyphs(options, font)) {
+		let commands = outlines.get(glyph);
+		if (!commands) {
+			commands = glyph.getPath(0, 0, options.height).commands;
+			outlines.set(glyph, commands);
 		}
+		glyphs.push({ line, advance: glyph.advanceWidth || 0, commands });
 	}
 	if (options.mode === 'text_on_path' && !glyphs.length) return null;
 	return {
@@ -44,7 +50,7 @@ export function prepareTextGlyphs(
 		flipHorizontal: options.flipHorizontal,
 		flipVertical: options.flipVertical,
 		svg: options.coordSystem === 'svg',
-		lineCount: lines.length,
+		lineCount: options.mode === 'text' ? options.text.split(/\r?\n/).length : 1,
 		glyphs,
 		...(options.mode === 'text' ? { rectangle: options.rectangleCorners } : { curve: curve! }),
 	};
