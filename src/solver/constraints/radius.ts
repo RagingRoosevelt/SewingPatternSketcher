@@ -1,4 +1,4 @@
-import { formatLength, lengthSuffix } from '../../model/units';
+import { formatLength, formatLengthWithUnit, lengthSuffix } from '../../model/units';
 import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
@@ -372,8 +372,7 @@ export class RadiusConstraint extends BaseConstraint {
 			],
 			dimension: {
 				label: () => (this.displayMode === 'diameter' ? 'Diameter' : 'Radius'),
-				getValue: () =>
-					`${this.displayMode === 'diameter' ? Number((this.targetRadius * 2).toFixed(2)) : Number(this.targetRadius.toFixed(2))} mm`,
+				getValue: () => formatLengthWithUnit(this.targetRadius * (this.displayMode === 'diameter' ? 2 : 1)),
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
 					`<div class="inspector-row"><span>Reference</span><strong>(${this.displayMode === 'diameter' ? 'Ø' : 'R'}${formatLength(this.targetRadius * (this.displayMode === 'diameter' ? 2 : 1))}) ${lengthSuffix()}</strong></div>`,

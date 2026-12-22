@@ -192,7 +192,7 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
 
 ## Offline and install
 
-Done except PWA-5: the app has no routes yet, and it is built with relative asset paths, so a deep
+Done except PWA-5 and PWA-7. PWA-5: the app has no routes yet, and it is built with relative asset paths, so a deep
 link below the app's folder would not find its assets. Add routing and an absolute base together.
 
 - **PWA-1 Offline.** After the first visit the whole app (HTML, scripts, styles, WASM kernel,
@@ -208,6 +208,11 @@ link below the app's folder would not find its assets. Add routing and an absolu
   service worker's `navigateFallback` (offline).
 - **PWA-6 Unsaved work.** The app warns before discarding unsaved changes: closing or reloading
   the tab, opening another file, and starting a new sketch (WSP-4).
+- **PWA-7 Recover unsaved work (not yet implemented).** Unsaved changes are kept in `localStorage`
+  as the user works, in the same format as a saved file, so a crash, a closed tab or an update
+  reload does not lose them. On the next start the app offers to restore them or discard them.
+  Saving, opening a file or starting a new sketch clears the stored copy. If storage is full or
+  unavailable the app keeps working and says that recovery is off.
 
 ## File format
 

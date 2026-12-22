@@ -1,4 +1,4 @@
-import { formatLength, lengthSuffix } from '../../model/units';
+import { formatLength, formatLengthWithUnit, lengthSuffix } from '../../model/units';
 import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
@@ -505,7 +505,7 @@ export class OffsetConstraint extends BaseConstraint {
 			title: () => (this.isReference ? 'Reference Offset' : 'Offset Distance'),
 			dimension: {
 				label: 'Distance',
-				getValue: () => `${Number(this.targetDistance.toFixed(2))} mm`,
+				getValue: () => formatLengthWithUnit(this.targetDistance),
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
 					`<div class="inspector-row"><span>Reference</span><strong>(${formatLength(this.targetDistance)}) ${lengthSuffix()}</strong></div>`,

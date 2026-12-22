@@ -361,7 +361,7 @@ describe('Sidebar', () => {
 
 		sketch.selectEntity(origLine.id, 'line', false);
 		assert.ok(container.innerHTML.includes('Offset'));
-		assert.ok(container.innerHTML.includes('10.0 mm'));
+		assert.ok(container.innerHTML.includes('10 mm'));
 		assert.equal(container.querySelectorAll('.constraint-entity-chip').length, 0);
 		assert.ok(!container.innerHTML.includes('constraint-linked-entities'));
 	});

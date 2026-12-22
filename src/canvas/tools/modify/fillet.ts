@@ -1,3 +1,4 @@
+import { formatLengthWithUnit } from '../../../model/units';
 import { BaseTool } from '../base';
 import { AABB } from '../../../math/aabb';
 import { hitGizmoHandle } from '../../modifyPreviews';
@@ -54,7 +55,7 @@ export class FilletTool extends BaseTool {
 			const activePf = this.getActivePendingFillet();
 			if (activePf && !activePf.result) {
 				const maxR = this.findMaxRadiusForCandidate(activePf, radius);
-				this.popup.setError(true, maxR !== null ? `Max: ${maxR.toFixed(1)} mm` : 'Radius too large');
+				this.popup.setError(true, maxR !== null ? `Max: ${formatLengthWithUnit(maxR)}` : 'Radius too large');
 			} else {
 				this.popup.setError(false);
 			}

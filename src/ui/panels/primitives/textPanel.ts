@@ -1,3 +1,5 @@
+import { UNITS } from '../../../math/expression';
+import { getDisplaySettings, toDisplayUnit } from '../../../model/units';
 import type { InspectorContext, ISidebarPanel } from '../inspector/types';
 import type { SketchText } from '../../../model/primitives/text';
 import { getToolIcon } from '../tools/iconProvider';
@@ -110,12 +112,12 @@ export function renderTextCardHtml(data: TextCardData, options: { isToolMode?: b
 			</div>
 		</div>
 
-		<!-- Height in mm -->
+		<!-- Height, a decimal in the display unit -->
 		<div class="pattern-param-row">
 			<span class="pattern-param-label">Height</span>
 			<div style="display: flex; align-items: center; gap: 4px;">
-				<input type="number" id="text-tool-input-height" class="pattern-num-input" value="${data.height}" min="0.5" max="500" step="1" style="width: 60px;" />
-				<span style="font-size: 11px; color: var(--text-secondary);">mm</span>
+				<input type="number" id="text-tool-input-height" class="pattern-num-input" value="${Number(toDisplayUnit(data.height).toFixed(getDisplaySettings().decimalPlaces))}" min="0" step="any" style="width: 60px;" />
+				<span style="font-size: 11px; color: var(--text-secondary);">${getDisplaySettings().unit}</span>
 			</div>
 		</div>
 
@@ -242,12 +244,17 @@ export function bindTextCardEvents(cardEl: HTMLElement, callbacks: TextCardCallb
 			rerender();
 		});
 	};
-	const bindFloatInput = (selector: string, key: 'height' | 'characterSpacing', isValid: (v: number) => boolean) => {
+	const bindFloatInput = (
+		selector: string,
+		key: 'height' | 'characterSpacing',
+		isValid: (v: number) => boolean,
+		scale = 1
+	) => {
 		const input = cardEl.querySelector<HTMLInputElement>(selector);
 		if (!input) return;
 		input.addEventListener('keydown', e => e.stopPropagation());
 		input.addEventListener('change', () => {
-			const val = parseFloat(input.value);
+			const val = parseFloat(input.value) * scale;
 			if (!Number.isNaN(val) && isValid(val)) {
 				callbacks.setData(d => {
 					d[key] = val;
@@ -265,7 +272,7 @@ export function bindTextCardEvents(cardEl: HTMLElement, callbacks: TextCardCallb
 	bindToggle('#text-tool-btn-italic', 'italic');
 	bindToggle('#text-tool-btn-fliph', 'flipHorizontal');
 	bindToggle('#text-tool-btn-flipv', 'flipVertical');
-	bindFloatInput('#text-tool-input-height', 'height', v => v > 0);
+	bindFloatInput('#text-tool-input-height', 'height', v => v > 0, UNITS[getDisplaySettings().unit]);
 	bindFloatInput('#text-tool-input-spacing', 'characterSpacing', () => true);
 
 	// Multiline textarea

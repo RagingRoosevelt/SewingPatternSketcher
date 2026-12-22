@@ -1,3 +1,4 @@
+import { formatLengthWithUnit } from '../model/units';
 import type { SketchImage } from '../model/image';
 import type { SketchDocument } from '../model/sketch';
 import { getSelectionCount } from '../model/selection';
@@ -462,7 +463,7 @@ export class Sidebar {
 			circle.id,
 			this.sketch.selection.circleIds,
 			ICONS.circle,
-			`R ${circle.radius.toFixed(1)} mm`,
+			`R ${formatLengthWithUnit(circle.radius)}`,
 			showDelete
 		);
 	}
@@ -473,7 +474,7 @@ export class Sidebar {
 			arc.id,
 			this.sketch.selection.arcIds,
 			ICONS.arc,
-			`R ${arc.radius.toFixed(1)} mm ${arc.isConstruction ? '(aux)' : ''}`,
+			`R ${formatLengthWithUnit(arc.radius)} ${arc.isConstruction ? '(aux)' : ''}`,
 			showDelete
 		);
 	}
@@ -555,13 +556,13 @@ export class Sidebar {
 		let name = c.name;
 
 		if (c instanceof DistanceConstraint) {
-			valBadge = `<span class="val-badge">${c.targetDistance.toFixed(1)} mm</span>`;
+			valBadge = `<span class="val-badge">${formatLengthWithUnit(c.targetDistance)}</span>`;
 			name = c.displayName;
 		} else if (c instanceof PointToLineDistanceConstraint) {
-			valBadge = `<span class="val-badge">${c.targetDistance.toFixed(1)} mm</span>`;
+			valBadge = `<span class="val-badge">${formatLengthWithUnit(c.targetDistance)}</span>`;
 			name = c.displayName;
 		} else if (c instanceof OffsetConstraint) {
-			valBadge = `<span class="val-badge">${c.targetDistance.toFixed(1)} mm</span>`;
+			valBadge = `<span class="val-badge">${formatLengthWithUnit(c.targetDistance)}</span>`;
 			name = 'Offset';
 		} else if (c instanceof AngleConstraint) {
 			valBadge = `<span class="val-badge">${c.targetAngle.toFixed(1)}°</span>`;
@@ -569,8 +570,8 @@ export class Sidebar {
 		} else if (c instanceof RadiusConstraint) {
 			valBadge =
 				c.displayMode === 'diameter'
-					? `<span class="val-badge">Ø${(c.targetRadius * 2).toFixed(1)} mm</span>`
-					: `<span class="val-badge">R${c.targetRadius.toFixed(1)} mm</span>`;
+					? `<span class="val-badge">Ø${formatLengthWithUnit(c.targetRadius * 2)}</span>`
+					: `<span class="val-badge">R${formatLengthWithUnit(c.targetRadius)}</span>`;
 			name = c.displayMode === 'diameter' ? 'Diameter' : 'Radius';
 		} else if (c instanceof CircularPatternConstraint) {
 			const label = c.isReadOnly

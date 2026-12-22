@@ -1,4 +1,4 @@
-import { formatLength, lengthSuffix } from '../../model/units';
+import { formatLength, formatLengthWithUnit, lengthSuffix } from '../../model/units';
 import { isFormula } from '../../math/expression';
 import { perimeterEndpoints, perimeterModes, type PerimeterMode } from '../../math/circleDistance';
 import { measure } from '../../math/measurement';
@@ -391,7 +391,7 @@ export class DistanceConstraint extends BaseConstraint {
 			title: () => this.displayName,
 			dimension: {
 				label: 'Distance',
-				getValue: () => `${Number(this.targetDistance.toFixed(2))} mm`,
+				getValue: () => formatLengthWithUnit(this.targetDistance),
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
 					`<div class="inspector-row"><span>Reference</span><strong>(${formatLength(this.targetDistance)}) ${lengthSuffix()}</strong></div>`,
