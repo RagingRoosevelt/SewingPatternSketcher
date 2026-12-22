@@ -116,9 +116,11 @@ marked "not yet implemented".
   paths as sketch geometry.
 - **FIL-3 Round trip.** Exported SVGs embed the editable sketch (geometry, constraints, parameters,
   text, image references) and the saved view in metadata, and reopen fully editable.
-- **FIL-4 Export.** Save (Ctrl/Cmd+S) as SVG with a choice of units (px, mm, cm, m, in, ft), line
-  width, and layers (solid geometry, engineering lines, region fills, reference images, dimensions
-  and angles). Export settings persist in `localStorage`.
+- **FIL-4 Export.** Save (Ctrl/Cmd+S) as SVG with a choice of units (px, mm, cm, m, in, ft, yd;
+  starting as the project's units, UNT-3), line width, and which layers are drawn in the SVG (solid
+  geometry, engineering lines, region fills, reference images, dimensions and angles). The layer
+  choice only affects what is drawn: the whole project is saved in the file either way. Line width
+  and layers persist in `localStorage`.
 
 ## Units
 

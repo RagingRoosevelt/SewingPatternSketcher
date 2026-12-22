@@ -65,6 +65,7 @@ const SVG_EXPORT_UNITS = [
 	{ id: 'm', label: 'Meters (m)', scale: 1000 * PIXELS_PER_MILLIMETER },
 	{ id: 'in', label: 'Inches (in)', scale: PIXELS_PER_INCH },
 	{ id: 'ft', label: 'Feet (ft)', scale: 12 * PIXELS_PER_INCH },
+	{ id: 'yd', label: 'Yards (yd)', scale: 36 * PIXELS_PER_INCH },
 ];
 const LINE_TYPE_OPTIONS = [
 	{ type: 'construction', label: 'Construction Line' },
@@ -237,14 +238,14 @@ function initApp(options: SketcherOptions): void {
 					<input type="number" name="strokeWidth" min="0.001" step="any" value="${SVG_EXPORT_STYLE.strokeWidth}" required />
 				</label>
 				<fieldset>
-					<legend>Include in SVG</legend>
+					<legend>Draw in the SVG</legend>
 					<label><input type="checkbox" name="layers" value="solid" checked /> Solid geometry</label>
 					<label><input type="checkbox" name="layers" value="engineeringLines" checked /> Engineering lines</label>
 					<label><input type="checkbox" name="layers" value="regions" checked /> Region fills</label>
 					<label><input type="checkbox" name="layers" value="images" checked /> Reference images</label>
 					<label><input type="checkbox" name="layers" value="dimensions" /> Dimensions and angles</label>
 				</fieldset>
-				<p>The editable Sketcher data is saved with the SVG.</p>
+				<p>These choose what is drawn. The whole project (every piece, layer and setting) is saved in the SVG either way, so it reopens fully editable.</p>
 				<div class="svg-export-actions">
 					<button type="button" class="btn-header" id="btn-cancel-svg-export">Cancel</button>
 					<button type="submit" class="btn-header primary">${svgLabel}</button>
@@ -874,7 +875,6 @@ function initApp(options: SketcherOptions): void {
 	try {
 		const saved = JSON.parse(localStorage.getItem(exportSettingsKey) ?? 'null');
 		if (saved && typeof saved === 'object') {
-			if (SVG_EXPORT_UNITS.some(({ id }) => id === saved.units)) exportUnits.value = saved.units;
 			if (Number.isFinite(saved.strokeWidth) && saved.strokeWidth >= Number(exportStrokeWidth.min)) {
 				exportStrokeWidth.value = String(saved.strokeWidth);
 			}
@@ -892,10 +892,7 @@ function initApp(options: SketcherOptions): void {
 			layers[input.value] = input.checked;
 		});
 		try {
-			localStorage.setItem(
-				exportSettingsKey,
-				JSON.stringify({ units: exportUnits.value, strokeWidth: exportStrokeWidth.valueAsNumber, layers })
-			);
+			localStorage.setItem(exportSettingsKey, JSON.stringify({ strokeWidth: exportStrokeWidth.valueAsNumber, layers }));
 		} catch {
 			// Export remains available when browser storage is unavailable.
 		}
@@ -903,6 +900,9 @@ function initApp(options: SketcherOptions): void {
 	exportForm.addEventListener('change', saveExportSettings);
 	btnSvg.addEventListener('click', () => {
 		exportFileName.value = sceneFileName ?? `sketch_${Date.now()}.svg`;
+		// The SVG's units start as the project's units (UNT-3).
+		const unit = getDisplaySettings().unit;
+		exportUnits.value = SVG_EXPORT_UNITS.some(({ id }) => id === unit) ? unit : 'mm';
 		exportDialog.showModal();
 	});
 	exportDialog.querySelector('#btn-cancel-svg-export')?.addEventListener('click', () => exportDialog.close());
