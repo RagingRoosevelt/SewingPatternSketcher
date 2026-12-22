@@ -2952,3 +2952,41 @@ textarea.pattern-num-input {
 	gap: 8px;
 	animation: none;
 }
+
+/* --- PROJECT SETTINGS --- */
+.svg-export-dialog.project-settings-dialog {
+	width: 520px;
+}
+
+.settings-tabs {
+	display: flex;
+	gap: 4px;
+	border-bottom: 1px solid var(--border-color);
+}
+
+.settings-tabs [role="tab"] {
+	padding: 6px 12px;
+	border: none;
+	border-bottom: 2px solid transparent;
+	background: none;
+	color: var(--text-secondary);
+	font: inherit;
+	cursor: pointer;
+}
+
+.settings-tabs [role="tab"][aria-selected="true"] {
+	border-bottom-color: var(--cad-blue);
+	color: var(--text-primary);
+	font-weight: 600;
+}
+
+.settings-panel {
+	display: grid;
+	gap: 12px;
+	align-content: start;
+	min-height: 220px;
+}
+
+.settings-panel[hidden] {
+	display: none;
+}

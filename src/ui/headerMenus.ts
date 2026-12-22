@@ -38,6 +38,7 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 			[item('undo', 'Undo', ICONS.undo, 'Z'), item('redo', 'Redo', ICONS.redo, 'Z', 'shift')],
 			[item('edit-parameters', 'Parameters…', ICONS.parameters, 'P')],
 		]),
+		menu('Project', [[item('project-settings', 'Project Settings…', ICONS.parameters)]]),
 		menu('View', [
 			[item('fit-view', 'Fit to View', ICONS.fitView, 'Z', 'none')],
 			[
@@ -46,7 +47,7 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 				toggle('btn-constraint-badges-header', 'Constraints'),
 				toggle('btn-dimensions-header', 'Dimensions'),
 			],
-			[item('units', 'Units…', ''), item('theme', 'Theme', '')],
+			[item('theme', 'Theme', '')],
 		]),
 	].join('');
 }

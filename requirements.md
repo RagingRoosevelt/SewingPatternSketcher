@@ -111,7 +111,7 @@ marked "not yet implemented".
 
 ## Units
 
-Set under View → Units…. Modify-tool parameter fields (offset, fillet, chamfer, pattern spacing)
+Set under Project → Project Settings… → Units. Modify-tool parameter fields (offset, fillet, chamfer, pattern spacing)
 are number inputs: they show and take decimals in the display unit, not fractions.
 
 - **UNT-1 Supported units.** Lengths can be entered in inches (`in`, `inch`, `inches`),
@@ -214,7 +214,10 @@ link below the app's folder would not find its assets. Add routing and an absolu
   Saving, opening a file or starting a new sketch clears the stored copy. If storage is full or
   unavailable the app keeps working and says that recovery is off.
 
-## Project settings (not yet implemented)
+## Project settings
+
+PRJ-1 to PRJ-3 are done; PRJ-4 and PRJ-5 (page sizes and print layouts) are not yet implemented,
+and the dialog's Sizes tab comes with the Sizes section.
 
 - **PRJ-1 Project menu.** A Project menu in the header holds the settings that belong to the whole
   file. Its first item, Project Settings…, opens one dialog with a Units section (moved from

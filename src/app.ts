@@ -19,11 +19,14 @@ import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
 import { readExportedSvg } from './model/print/pdf';
 import { readPrintSettings } from './model/print/layout';
 import {
-	bindUnitsDialog,
+	bindUnitsSection,
 	loadPreferredDisplaySettings,
 	savePreferredDisplaySettings,
-	unitsDialogMarkup,
-} from './ui/unitsDialog';
+	unitsSectionMarkup,
+} from './ui/unitsSettings';
+import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from './ui/projectSettingsDialog';
+import { seamAllowanceSection } from './ui/seamAllowanceSettings';
+import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
 import { downloadSvg } from './ui/svgSave';
 import { ICONS } from './ui/icons';
@@ -87,6 +90,24 @@ function initApp(options: SketcherOptions): void {
 	const isMac =
 		typeof navigator !== 'undefined' &&
 		(/Mac|iPhone|iPod|iPad/.test(navigator.platform) || /Macintosh|Mac OS X/.test(navigator.userAgent));
+
+	const settingsSections: SettingsSection[] = [
+		{
+			id: 'units',
+			label: 'Units',
+			markup: unitsSectionMarkup(),
+			bind: section =>
+				bindUnitsSection(
+					section,
+					() => ({ ...sketch.displaySettings }),
+					settings => {
+						applyDisplaySettings(settings);
+						savePreferredDisplaySettings(settings);
+					}
+				),
+		},
+		seamAllowanceSection(() => sketch),
+	];
 
 	app.innerHTML = `
 		<!-- TOP HEADER -->
@@ -205,7 +226,7 @@ function initApp(options: SketcherOptions): void {
 				</div>
 			</form>
 		</dialog>
-		${unitsDialogMarkup()}
+		${projectSettingsMarkup(settingsSections)}
 		${printDialogMarkup()}
 	`;
 
@@ -448,15 +469,11 @@ function initApp(options: SketcherOptions): void {
 		sketch.setDisplaySettings(settings);
 		app!.querySelectorAll('.coord-unit').forEach(el => (el.textContent = getDisplaySettings().unit));
 	}
-	const unitsDialog = bindUnitsDialog(
-		document.getElementById('units-dialog') as HTMLDialogElement,
-		() => ({ ...sketch.displaySettings }),
-		settings => {
-			applyDisplaySettings(settings);
-			savePreferredDisplaySettings(settings);
-		}
+	const projectSettings = bindProjectSettings(
+		document.getElementById('project-settings-dialog') as HTMLDialogElement,
+		settingsSections
 	);
-	document.getElementById('btn-units')!.addEventListener('click', () => unitsDialog.open());
+	document.getElementById('btn-project-settings')!.addEventListener('click', () => projectSettings.open());
 
 	const printDialog = bindPrintDialog(
 		document.getElementById('print-dialog') as HTMLDialogElement,
@@ -486,6 +503,11 @@ function initApp(options: SketcherOptions): void {
 	);
 	document.getElementById('btn-print')!.addEventListener('click', () => printDialog.open());
 	applyDisplaySettings(loadPreferredDisplaySettings());
+	// Every project has a seam allowance (PRJ-3); adding it is not an undoable edit.
+	const prepareProject = () => {
+		if (ensureSeamAllowance(sketch)) sketch.clearHistory();
+	};
+	prepareProject();
 
 	const gridToggle = setupGridToggle(document.getElementById('grid-toggle') as HTMLButtonElement, visible => {
 		updateGridVisibility(visible);
@@ -665,6 +687,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
+		prepareProject();
 		markSaved();
 		updateUndoRedoButtons();
 		setFile();
@@ -761,6 +784,7 @@ function initApp(options: SketcherOptions): void {
 			const result = sketch.importSVG(content);
 			if (result.success) {
 				applyDisplaySettings({ ...sketch.displaySettings });
+				prepareProject();
 				markSaved();
 				setFile(file.name);
 				updateUndoRedoButtons();

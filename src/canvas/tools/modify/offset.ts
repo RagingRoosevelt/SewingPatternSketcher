@@ -1,3 +1,4 @@
+import { seamAllowance } from '../../../model/project';
 import { BaseTool } from '../base';
 import { AABB } from '../../../math/aabb';
 import type { ToolMouseEvent } from '../types';
@@ -29,6 +30,8 @@ export class OffsetTool extends BaseTool {
 	dist1 = 10.0;
 	dist2 = 10.0;
 	flip = false;
+	/** Until the user sets a distance, the tool starts at the project's seam allowance (PRJ-3). */
+	private distanceChosen = false;
 
 	// Current active chain
 	chain: OffsetChain | null = null;
@@ -108,6 +111,7 @@ export class OffsetTool extends BaseTool {
 
 			this.dist1 = this.popup.getNumericValue('dist1', 10);
 			this.dist2 = this.popup.getNumericValue('dist2', 10);
+			this.distanceChosen = true;
 			this.flip = this.popup.getBooleanValue('flip');
 
 			this.recalculate();
@@ -200,6 +204,11 @@ export class OffsetTool extends BaseTool {
 		super.activate(ctx);
 		this.popup.setSketch(this.ctx.sketch);
 		this.ctx.sketch.clearSelection();
+		const seam = seamAllowance(this.ctx.sketch);
+		if (!this.distanceChosen && seam !== undefined && seam > 0) {
+			this.dist1 = seam;
+			this.dist2 = seam;
+		}
 		if (Math.abs(this.dist1) <= 0.001 || !isFinite(this.dist1)) this.dist1 = 10.0;
 		if (Math.abs(this.dist2) <= 0.001 || !isFinite(this.dist2)) this.dist2 = 10.0;
 	}
@@ -480,6 +489,7 @@ export class OffsetTool extends BaseTool {
 				newDist = startValue + offset < 0 ? -0.5 : 0.5;
 			}
 
+			this.distanceChosen = true;
 			if (handle.type === 'dist1') {
 				this.dist1 = newDist;
 			} else {

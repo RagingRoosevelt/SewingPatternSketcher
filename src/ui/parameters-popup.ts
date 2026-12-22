@@ -1,3 +1,4 @@
+import { SEAM_ALLOWANCE } from '../model/project';
 import {
 	evaluateParameterGraph,
 	isValidParameterName,
@@ -157,7 +158,13 @@ export class ParametersPopup {
 		});
 		const action = row.insertCell();
 		action.style.textAlign = 'center';
-		action.append(remove);
+		if (parameter?.name === SEAM_ALLOWANCE) {
+			// Built-in (PRJ-3): its value can change here, but not its name, and it cannot be removed.
+			name.readOnly = true;
+			name.title = 'Set in Project Settings';
+		} else {
+			action.append(remove);
+		}
 		const entry = { original: parameter, name, expression, comment, value };
 		this.rows.set(row, entry);
 		return entry;
