@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SketchDocument } from '../src/model/sketch';
 import { applySketchParameters } from '../src/model/parameterOperations';
-import { gradedArtwork, sizeLegend } from '../src/model/pieceOperations';
+import {
+	gradedArtwork,
+	moveSizeToGroup,
+	setSizeGrouping,
+	setSizeOffset,
+	sizeLegend,
+} from '../src/model/pieceOperations';
+import { layoutElementId, layoutGroups, readPieces } from '../src/model/pieces';
 import { artworkSvg, buildSketchArtwork } from '../src/model/io/svgIO';
 import { readExportedSvg } from '../src/model/print/pdf';
 
@@ -81,5 +88,98 @@ describe('graded output', () => {
 		const b = sketch.addPoint({ x: 10, y: 0 });
 		sketch.addLine(a.id, b.id);
 		assert.doesNotMatch(sketch.exportSVG(), /size-/);
+	});
+});
+
+describe('size groups as layout elements (PCE-11)', () => {
+	const ids = ['s', 'm', 'l'];
+	const sketchWithThree = () => {
+		const { sketch } = gradedSketch();
+		sketch.setSizeSettings({
+			...sketch.sizeSettings,
+			sizes: [...sketch.sizeSettings.sizes, { id: 'l', name: 'L', color: '#16a34a' }],
+		});
+		return sketch;
+	};
+
+	it('prints all sizes as one element until grouped', () => {
+		const sketch = sketchWithThree();
+		const piece = sketch.pieces[0];
+		const groups = layoutGroups(piece, ids);
+		assert.deepEqual(
+			groups.map(g => g.sizeIds),
+			[ids]
+		);
+		assert.equal(layoutElementId(piece, groups, groups[0]), piece.id);
+	});
+
+	it('splits into one element per size, or groups the user makes', () => {
+		const sketch = sketchWithThree();
+		const piece = sketch.pieces[0];
+		setSizeGrouping(sketch, piece.id, 'separate');
+		assert.deepEqual(
+			layoutGroups(piece, ids).map(g => g.sizeIds),
+			[['s'], ['m'], ['l']]
+		);
+		setSizeGrouping(sketch, piece.id, 'custom');
+		moveSizeToGroup(sketch, piece.id, 'l', 1);
+		const groups = layoutGroups(piece, ids);
+		assert.deepEqual(
+			groups.map(g => g.sizeIds),
+			[['s', 'm'], ['l']]
+		);
+		// The first group keeps the piece's layout place; the others get their own.
+		assert.equal(layoutElementId(piece, groups, groups[0]), piece.id);
+		assert.equal(layoutElementId(piece, groups, groups[1]), `${piece.id}~${groups[1].id}`);
+		// A size the project no longer has drops out; a new one joins the first group.
+		assert.deepEqual(
+			layoutGroups(piece, ['s', 'l', 'xl']).map(g => g.sizeIds),
+			[['s', 'xl'], ['l']]
+		);
+		setSizeGrouping(sketch, piece.id, 'together');
+		assert.equal(piece.sizeGroups, undefined);
+	});
+
+	it('shifts a size within its group, and reads groups back from a file', () => {
+		const sketch = sketchWithThree();
+		const piece = sketch.pieces[0];
+		setSizeOffset(sketch, piece.id, 'all', 'm', { x: 0, y: 50 });
+		const group = layoutGroups(piece, ids)[0];
+		assert.deepEqual(group.offsets, { m: { x: 0, y: 50 } });
+		const height = (offsets = group.offsets) =>
+			readExportedSvg(
+				artworkSvg(
+					gradedArtwork(
+						sketch,
+						['s', 'm'],
+						(s, hiddenIds) =>
+							buildSketchArtwork(s, undefined, 1, { regions: false, dimensions: false, hiddenIds, padding: 0 }),
+						offsets
+					)
+				)
+			).viewBox[3];
+		// Nested: S's hem at 0, M's mark 30 above. Shifted down 50, M spans 20 to 50 below S's hem.
+		assert.ok(Math.abs(height({}) - 30) < 0.5 && Math.abs(height() - 50) < 0.5, `${height()} vs ${height({})}`);
+		const read = readPieces(JSON.parse(JSON.stringify(sketch.pieces)), piece.id).pieces[0];
+		assert.deepEqual(read.sizeGroups, piece.sizeGroups);
+		// A size listed in two groups stays in the first.
+		const twice = readPieces(
+			[
+				{
+					id: 'p',
+					name: 'P',
+					placement: {},
+					sizeGroups: [
+						{ id: 'a', sizeIds: ['s'] },
+						{ id: 'b', sizeIds: ['s', 'm'] },
+					],
+				},
+			],
+			'p'
+		);
+		assert.deepEqual(
+			twice.pieces[0].sizeGroups?.map(g => g.sizeIds),
+			[['s'], ['m']]
+		);
 	});
 });

@@ -3768,3 +3768,49 @@ input.parameter-name-fixed {
 .print-map-key-hit {
 	fill: transparent;
 }
+
+/* --- SIZE GROUP ARRANGER (PCE-11) --- */
+.size-group-size {
+	cursor: move;
+}
+
+.size-group-line {
+	fill: none;
+	stroke: var(--size-color, var(--cad-blue));
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+.size-group-size.is-dragged .size-group-line {
+	stroke-width: 2.5;
+}
+
+.size-group-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 12;
+	vector-effect: non-scaling-stroke;
+	pointer-events: stroke;
+}
+
+.size-group-guide {
+	fill: none;
+	stroke: var(--cad-red-bright);
+	stroke-width: 1;
+	stroke-dasharray: 6 4;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
+}
+
+.size-group-key {
+	padding: 1px 6px;
+	border-left: 4px solid var(--size-color);
+	color: var(--text-primary);
+}
+
+.piece-size-layout {
+	display: grid;
+	gap: 6px;
+	padding: 8px 0;
+	font-size: 12px;
+}

@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T14:40:08.262Z",
+  "createdAt": "2026-12-22T15:15:51.014Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -256,6 +256,27 @@
             "y": 0,
             "rotation": 0
           }
+        }
+      ],
+      "sizeGroups": [
+        {
+          "id": "all",
+          "sizeIds": [
+            "size_1",
+            "size_2"
+          ],
+          "offsets": {
+            "size_2": {
+              "x": 12.5,
+              "y": -4
+            }
+          }
+        },
+        {
+          "id": "group_2",
+          "sizeIds": [
+            "size_3"
+          ]
         }
       ]
     },

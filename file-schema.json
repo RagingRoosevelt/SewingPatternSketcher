@@ -2131,6 +2131,48 @@
 							}
 						}
 					}
+				},
+				"sizeGroups": {
+					"description": "PCE-11. How the piece's sizes print as layout elements: each group is one element. Absent: all sizes in one element, nested. A size is in one group only; sizes in none join the first. The first group's element keeps the piece id in print layouts; the others are \"<piece id>~<group id>\".",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"id",
+							"sizeIds"
+						],
+						"properties": {
+							"id": {
+								"type": "string"
+							},
+							"sizeIds": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							},
+							"offsets": {
+								"description": "A size's shift from its nested place, mm in the piece's frame (y down).",
+								"type": "object",
+								"additionalProperties": {
+									"type": "object",
+									"required": [
+										"x",
+										"y"
+									],
+									"properties": {
+										"x": {
+											"type": "number"
+										},
+										"y": {
+											"type": "number"
+										}
+									}
+								}
+							}
+						}
+					},
+					"x-since": 4
 				}
 			}
 		},

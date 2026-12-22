@@ -1,12 +1,14 @@
 import type { SketchDocument } from '../../model/sketch';
-import { overlappingPieces } from '../../model/pieces';
+import { layoutGroups, overlappingPieces, type PieceRecord } from '../../model/pieces';
 import {
 	addGhost,
+	moveSizeToGroup,
 	movePieceInList,
 	removeGhost,
 	renamePiece,
 	setGhostPlacement,
 	setPiecePlacement,
+	setSizeGrouping,
 } from '../../model/pieceOperations';
 import { formatLength, lengthSuffix } from '../../model/units';
 import { escapeHtml } from './inspector/inlineValueControl';
@@ -16,6 +18,57 @@ export interface PieceActions {
 	switchTo(id: string): void;
 	add(copyOf?: string): void;
 	remove(id: string): void;
+	/** Opens the editor that places a size group's sizes relative to each other (PCE-11). */
+	arrange(pieceId: string, groupId: string): void;
+}
+
+/** How a piece's sizes print as layout elements: together, each apart, or in custom groups (PCE-11). */
+function sizeLayoutMarkup(sketch: SketchDocument, piece: PieceRecord): string {
+	const sizes = sketch.sizeSettings.sizes;
+	if (sizes.length < 2) return '';
+	const groups = layoutGroups(
+		piece,
+		sizes.map(s => s.id)
+	);
+	const mode = !piece.sizeGroups
+		? 'together'
+		: groups.length === sizes.length && groups.every(g => g.sizeIds.length === 1)
+			? 'separate'
+			: 'custom';
+	const name = (id: string) => escapeHtml(sizes.find(s => s.id === id)?.name ?? id);
+	const option = (value: string, label: string) =>
+		`<option value="${value}"${mode === value ? ' selected' : ''}>${label}</option>`;
+	return `<div class="piece-size-layout">
+		<label class="svg-export-row">Print layout
+			<select data-size-grouping aria-label="How the sizes print as layout elements">
+				${option('together', 'All sizes as one element')}
+				${option('separate', 'Each size as its own element')}
+				${option('custom', 'Groups of sizes')}
+			</select>
+		</label>
+		${
+			mode === 'custom'
+				? sizes
+						.map(size => {
+							const at = groups.findIndex(g => g.sizeIds.includes(size.id));
+							return `<label class="svg-export-row">${escapeHtml(size.name)}
+						<select data-size-group="${escapeHtml(size.id)}" aria-label="Group of size ${escapeHtml(size.name)}">
+							${groups.map((_, i) => `<option value="${i}"${i === at ? ' selected' : ''}>Group ${i + 1}</option>`).join('')}
+							<option value="${groups.length}">New group</option>
+						</select>
+					</label>`;
+						})
+						.join('')
+				: ''
+		}
+		${groups
+			.filter(g => g.sizeIds.length > 1)
+			.map(
+				g =>
+					`<button type="button" class="btn-header" data-arrange-group="${escapeHtml(g.id)}">Arrange ${g.sizeIds.map(name).join(', ')}…</button>`
+			)
+			.join('')}
+	</div>`;
 }
 
 /** Sidebar list of pattern pieces (PCE-5) with the active piece's place on the sheet (PCE-3). */
@@ -85,6 +138,7 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 			</div>`
 					: ''
 			}
+			${active ? sizeLayoutMarkup(sketch, active) : ''}
 			${overlaps.map(([a, b]) => `<p class="piece-warning" role="alert">${escapeHtml(name(a))} and ${escapeHtml(name(b))} overlap on the sheet.</p>`).join('')}
 		</div>`;
 }
@@ -97,6 +151,8 @@ export function bindPiecesPanel(
 	const panel = container.querySelector<HTMLElement>('#pieces-panel');
 	if (!panel || !actions) return;
 	panel.addEventListener('click', e => {
+		const arrange = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-arrange-group]');
+		if (arrange) return actions.arrange(sketch.activePieceId, arrange.getAttribute('data-arrange-group')!);
 		const ghost = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ghost-remove]');
 		if (ghost) return removeGhost(sketch, ghost.dataset.ghostRemove!);
 		const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-piece-action]');
@@ -115,6 +171,16 @@ export function bindPiecesPanel(
 		const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 		if (!active) return;
 		input.blur();
+		if (input.matches('[data-size-grouping]')) {
+			const mode = input.value;
+			setSizeGrouping(sketch, active.id, mode === 'separate' || mode === 'custom' ? mode : 'together');
+			return;
+		}
+		const sizeId = input.getAttribute('data-size-group');
+		if (sizeId) {
+			moveSizeToGroup(sketch, active.id, sizeId, Number(input.value));
+			return;
+		}
 		if (input.matches('[data-ghost-add]')) {
 			if (input.value) addGhost(sketch, input.value);
 			return;

@@ -17,6 +17,8 @@ import { ParametersPopup } from './ui/parameters-popup';
 import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
 import { bindPrintDialog, printDialogMarkup } from './ui/printDialog';
 import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } from './ui/printLayoutsDialog';
+import { bindSizeGroupDialog, sizeGroupDialogMarkup } from './ui/sizeGroupDialog';
+import { defaultPieces, layoutElementId, layoutGroups, type SizeGroup } from './model/pieces';
 import { readExportedSvg, type PrintLayers } from './model/print/pdf';
 import { clearRecovery, loadRecovery, storeRecovery } from './storage/recovery';
 import { readPrintSettings } from './model/print/layout';
@@ -35,13 +37,13 @@ import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from
 import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
-import { defaultPieces } from './model/pieces';
 import {
 	addPiece,
 	deletePiece,
 	gradedArtwork,
 	importPieces,
 	pieceGhostMarkup,
+	setSizeOffset,
 	sizeLegend,
 	switchPiece,
 	withPieceSketch,
@@ -259,6 +261,7 @@ function initApp(options: SketcherOptions): void {
 		${projectSettingsMarkup(settingsSections)}
 		${printDialogMarkup()}
 		${printLayoutsDialogMarkup()}
+		${sizeGroupDialogMarkup()}
 		${symbolEditorDialogMarkup()}
 		${importPiecesDialogMarkup()}
 	`;
@@ -537,6 +540,7 @@ function initApp(options: SketcherOptions): void {
 			interaction.fitToView(false);
 		}
 	};
+	const sizeGroupDialog = bindSizeGroupDialog(document.getElementById('size-group-dialog') as HTMLDialogElement);
 	sidebar.pieceActions = {
 		switchTo: id => {
 			interaction.setTool('select');
@@ -557,6 +561,26 @@ function initApp(options: SketcherOptions): void {
 			const view = deletePiece(sketch, id, currentView());
 			if (wasActive) showView(view);
 			updateUndoRedoButtons();
+		},
+		arrange: (pieceId, groupId) => {
+			const piece = sketch.pieces.find(p => p.id === pieceId);
+			const group =
+				piece &&
+				layoutGroups(
+					piece,
+					sketch.sizeSettings.sizes.map(size => size.id)
+				).find(g => g.id === groupId);
+			if (!piece || !group) return;
+			const sizes = group.sizeIds.flatMap(id => {
+				const size = sketch.sizeSettings.sizes.find(x => x.id === id);
+				const artwork = size && pieceArtwork(pieceId, [id]);
+				return size && artwork
+					? [{ id, name: size.name, color: size.color, artwork, offset: group.offsets?.[id] ?? { x: 0, y: 0 } }]
+					: [];
+			});
+			sizeGroupDialog.open(piece.name, sizes, (sizeId, offset) =>
+				setSizeOffset(sketch, pieceId, groupId, sizeId, offset)
+			);
 		},
 	};
 
@@ -618,13 +642,21 @@ function initApp(options: SketcherOptions): void {
 	document.getElementById('btn-project-settings')!.addEventListener('click', () => projectSettings.open());
 
 	// Each piece's print artwork in its own frame (PCE-7).
-	const printPieces = (sizeIds: readonly string[] = [], layers: PrintLayers = {}): LayoutPiece[] =>
-		sketch.pieces.flatMap(piece => {
-			const strokeWidth = exportStrokeWidth.valueAsNumber || undefined;
-			const artwork = withPieceSketch(sketch, piece.id, pieceSketch =>
-				readExportedSvg(
-					artworkSvg(
-						gradedArtwork(pieceSketch, sizeIds, (sizeSketch, hiddenIds) =>
+	/** A piece's print artwork for the given sizes, each shifted by its offset in its size group (PCE-11). */
+	const pieceArtwork = (
+		pieceId: string,
+		sizeIds: readonly string[],
+		layers: PrintLayers = {},
+		offsets?: SizeGroup['offsets']
+	) => {
+		const strokeWidth = exportStrokeWidth.valueAsNumber || undefined;
+		return withPieceSketch(sketch, pieceId, pieceSketch =>
+			readExportedSvg(
+				artworkSvg(
+					gradedArtwork(
+						pieceSketch,
+						sizeIds,
+						(sizeSketch, hiddenIds) =>
 							buildSketchArtwork(
 								sizeSketch,
 								undefined,
@@ -640,13 +672,33 @@ function initApp(options: SketcherOptions): void {
 								},
 								// Dimensions are drawn as on the canvas, then read back like the rest.
 								layers.dimensions ? renderer.exportDimensions(sizeSketch, viewport, strokeWidth) : undefined
-							)
-						)
-					),
-					layers
-				)
+							),
+						offsets
+					)
+				),
+				layers
+			)
+		);
+	};
+	/** Each piece's layout elements: one per size group holding a chosen size (PCE-11). */
+	const printPieces = (sizeIds: readonly string[] = [], layers: PrintLayers = {}): LayoutPiece[] =>
+		sketch.pieces.flatMap(piece => {
+			const all = sketch.sizeSettings.sizes;
+			const groups = layoutGroups(
+				piece,
+				all.map(size => size.id)
 			);
-			return artwork ? [{ id: piece.id, name: piece.name, artwork }] : [];
+			return groups.flatMap(group => {
+				const chosen = all.length ? group.sizeIds.filter(id => sizeIds.includes(id)) : [];
+				if (all.length && !chosen.length) return [];
+				const artwork = pieceArtwork(piece.id, chosen, layers, group.offsets);
+				if (!artwork) return [];
+				const name =
+					groups.length > 1
+						? `${piece.name} (${group.sizeIds.map(id => all.find(size => size.id === id)?.name).join(', ')})`
+						: piece.name;
+				return [{ id: layoutElementId(piece, groups, group), name, artwork }];
+			});
 		});
 	let afterArrange: (() => void) | null = null;
 	const layoutsDialogElement = document.getElementById('print-layouts-dialog') as HTMLDialogElement;

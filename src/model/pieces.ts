@@ -25,7 +25,37 @@ export interface PieceRecord {
 	snapshot?: SketchSnapshot;
 	/** Other pieces shown faintly while this one is edited, in this piece's frame (PCE-10). */
 	ghosts?: PieceGhost[];
+	/** How the sizes print as layout elements (PCE-11); absent: all sizes together, nested. */
+	sizeGroups?: SizeGroup[];
 }
+
+/** Sizes that print together as one layout element, each moved within it (PCE-11). */
+export interface SizeGroup {
+	id: string;
+	sizeIds: string[];
+	/** A size's shift from its nested place, mm in the piece's frame (y down); absent for none. */
+	offsets?: Record<string, { x: number; y: number }>;
+}
+
+/**
+ * The piece's layout elements over the project's sizes: its groups with sizes that no longer exist
+ * dropped, sizes in no group added to the first, and empty groups left out. Without groups, or
+ * without sizes, one group holds them all.
+ */
+export function layoutGroups(piece: PieceRecord, sizeIds: readonly string[]): SizeGroup[] {
+	const known = new Set(sizeIds);
+	const groups = (piece.sizeGroups ?? []).map(g => ({ ...g, sizeIds: g.sizeIds.filter(id => known.has(id)) }));
+	const placed = new Set(groups.flatMap(g => g.sizeIds));
+	const rest = sizeIds.filter(id => !placed.has(id));
+	if (!groups.length) return [{ id: 'all', sizeIds: [...sizeIds] }];
+	groups[0] = { ...groups[0], sizeIds: [...groups[0].sizeIds, ...rest] };
+	const kept = groups.filter(g => g.sizeIds.length);
+	return kept.length ? kept : [{ id: 'all', sizeIds: [...sizeIds] }];
+}
+
+/** A layout element's id: the first group keeps the piece's id, so existing layout places stay. */
+export const layoutElementId = (piece: PieceRecord, groups: readonly SizeGroup[], group: SizeGroup) =>
+	group === groups[0] ? piece.id : `${piece.id}~${group.id}`;
 
 /** A display-only copy of another piece in the editor (PCE-10); never drawn in any output. */
 export interface PieceGhost {
@@ -66,6 +96,7 @@ export function readPieces(raw: unknown, activeId: unknown): { pieces: PieceReco
 				}),
 			...(r.snapshot && typeof r.snapshot === 'object' && { snapshot: r.snapshot as SketchSnapshot }),
 			...(Array.isArray(r.ghosts) && { ghosts: readGhosts(r.ghosts) }),
+			...(Array.isArray(r.sizeGroups) && { sizeGroups: readSizeGroups(r.sizeGroups) }),
 		});
 	}
 	// A ghost shows another piece that exists.
@@ -79,6 +110,27 @@ export function readPieces(raw: unknown, activeId: unknown): { pieces: PieceReco
 	// The active piece's geometry is the file's sketch snapshot.
 	for (const piece of pieces) if (piece.id === active) delete piece.snapshot;
 	return { pieces, activeId: active };
+}
+
+function readSizeGroups(raw: unknown[]): SizeGroup[] {
+	const groups: SizeGroup[] = [];
+	const used = new Set<string>();
+	for (const g of raw) {
+		const r = (g ?? {}) as Record<string, unknown>;
+		if (typeof r.id !== 'string' || !r.id || groups.some(x => x.id === r.id) || !Array.isArray(r.sizeIds)) continue;
+		// A size is in one group only.
+		const sizeIds = r.sizeIds.filter((id): id is string => typeof id === 'string' && !used.has(id));
+		for (const id of sizeIds) used.add(id);
+		const offsets: Record<string, { x: number; y: number }> = {};
+		for (const [id, o] of Object.entries(r.offsets && typeof r.offsets === 'object' ? r.offsets : {})) {
+			const q = (o ?? {}) as Record<string, unknown>;
+			if (sizeIds.includes(id) && Number.isFinite(q.x) && Number.isFinite(q.y)) {
+				offsets[id] = { x: q.x as number, y: q.y as number };
+			}
+		}
+		groups.push({ id: r.id, sizeIds, ...(Object.keys(offsets).length && { offsets }) });
+	}
+	return groups;
 }
 
 function readGhosts(raw: unknown[]): PieceGhost[] {

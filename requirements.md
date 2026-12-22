@@ -331,6 +331,16 @@ bounding boxes.
   example to line up matching seams. A piece can have several ghosts. Ghosts follow later changes
   to the piece they show, are saved in the file's metadata with the piece being edited, and are
   never part of any output (SVG artwork, PDF). Deleting a piece removes its ghosts.
+- **PCE-11 Size groups in print layouts.** In a project with sizes, the pieces panel sets how the
+  active piece's sizes print as layout elements: all sizes as one element, nested (the default);
+  each size as its own element; or groups of sizes the user makes, each one element (a size in one
+  group only; a new size joins the first group). Each element is placed in print layouts like a
+  piece, and the first keeps the piece's existing places. For every group of two or more sizes an
+  Arrange editor shows its sizes overlaid, in their colors, and the user drags a size to place it
+  against the others: it snaps vertex to vertex, or else a straight edge onto the line of a
+  parallel edge of another size (co-linear), with a guide showing the snap. Nest all puts them
+  back. The arrangement is saved with the piece and printed. Not yet: rotating a size within its
+  group.
 
 ## Sizes
 

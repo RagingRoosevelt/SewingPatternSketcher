@@ -9,12 +9,14 @@ import {
 import type { SketchSnapshot } from './history';
 import { entitySizes } from './sizes';
 import {
+	layoutGroups,
 	newPieceId,
 	pieceSheetBounds,
 	pieceSnapshot,
 	placementMatrix,
 	type PieceGhost,
 	type PieceRecord,
+	type SizeGroup,
 	type PieceView,
 	type Placement,
 } from './pieces';
@@ -110,7 +112,9 @@ export function gradedArtwork(
 	pieceSketch: SketchDocument,
 	sizeIds: readonly string[],
 	/** primary: the active size, or the first when the active one is not drawn; it carries the dimensions. */
-	build: (sizeSketch: SketchDocument, hiddenIds: ReadonlySet<string>, primary: boolean) => SketchArtwork
+	build: (sizeSketch: SketchDocument, hiddenIds: ReadonlySet<string>, primary: boolean) => SketchArtwork,
+	/** Each size's shift from its nested place, mm (PCE-11). */
+	offsets: SizeGroup['offsets'] = {}
 ): SketchArtwork {
 	const settings = pieceSketch.sizeSettings;
 	const sizes = settings.sizes.filter(size => sizeIds.includes(size.id));
@@ -150,14 +154,16 @@ export function gradedArtwork(
 		// shortcut: reference images come from the primary size only; draw each size's if images get sizes in print.
 		if (size.id === primaryId) images = art.images;
 		const [x, y, w, h] = art.bounds;
-		minX = Math.min(minX, x);
-		minY = Math.min(minY, y);
-		maxX = Math.max(maxX, x + w);
-		maxY = Math.max(maxY, y + h);
+		const shift = offsets[size.id] ?? { x: 0, y: 0 };
+		minX = Math.min(minX, x + shift.x);
+		minY = Math.min(minY, y + shift.y);
+		maxX = Math.max(maxX, x + w + shift.x);
+		maxY = Math.max(maxY, y + h + shift.y);
 		const dash = SIZE_PRINT_DASHES[i % SIZE_PRINT_DASHES.length];
 		const inner = art.groups.map(g => g.replace(/<g id="/g, `<g id="${size.id}-`)).join('\n    ');
+		const moved = shift.x || shift.y ? ` transform="translate(${shift.x} ${shift.y})"` : '';
 		groups.push(
-			`<g id="size-${size.id}" data-size-name="${escapeAttr(size.name)}" data-print-color="${size.color}"${dash.length ? ` data-print-dash="${dash.join(' ')}"` : ''}>\n    ${inner}\n  </g>`
+			`<g id="size-${size.id}"${moved} data-size-name="${escapeAttr(size.name)}" data-print-color="${size.color}"${dash.length ? ` data-print-dash="${dash.join(' ')}"` : ''}>\n    ${inner}\n  </g>`
 		);
 	});
 	return { bounds: [minX, minY, maxX - minX, maxY - minY], images, groups };
@@ -390,5 +396,63 @@ export function setPiecePlacement(sketch: SketchDocument, id: string, placement:
 	const piece = sketch.pieces.find(p => p.id === id);
 	if (!piece) return;
 	piece.placement = { ...placement };
+	sketch.notify();
+}
+
+/** The project's size ids, in order. */
+const allSizeIds = (sketch: SketchDocument) => sketch.sizeSettings.sizes.map(size => size.id);
+
+/**
+ * Prints all of a piece's sizes as one element, nested; each size as its own; or in groups the user
+ * makes, starting from one group of all sizes (PCE-11).
+ */
+export function setSizeGrouping(
+	sketch: SketchDocument,
+	pieceId: string,
+	mode: 'together' | 'separate' | 'custom'
+): void {
+	const piece = sketch.pieces.find(p => p.id === pieceId);
+	if (!piece) return;
+	if (mode === 'together') delete piece.sizeGroups;
+	else if (mode === 'separate') piece.sizeGroups = allSizeIds(sketch).map(id => ({ id: `group_${id}`, sizeIds: [id] }));
+	else piece.sizeGroups = [{ id: 'all', sizeIds: allSizeIds(sketch) }];
+	sketch.notify();
+}
+
+/** Moves a size to the piece's group at `index`; an index past the last starts a new group. */
+export function moveSizeToGroup(sketch: SketchDocument, pieceId: string, sizeId: string, index: number): void {
+	const piece = sketch.pieces.find(p => p.id === pieceId);
+	if (!piece) return;
+	const groups: SizeGroup[] = layoutGroups(piece, allSizeIds(sketch)).map(g => ({
+		...g,
+		sizeIds: g.sizeIds.filter(id => id !== sizeId),
+		...(g.offsets && { offsets: Object.fromEntries(Object.entries(g.offsets).filter(([id]) => id !== sizeId)) }),
+	}));
+	if (index >= groups.length) {
+		let n = groups.length + 1;
+		while (groups.some(g => g.id === `group_${n}`)) n++;
+		groups.push({ id: `group_${n}`, sizeIds: [] });
+	}
+	groups[Math.max(0, index)].sizeIds.push(sizeId);
+	piece.sizeGroups = groups.filter(g => g.sizeIds.length);
+	sketch.notify();
+}
+
+/** Sets a size's shift within its group, mm in the piece's frame. */
+export function setSizeOffset(
+	sketch: SketchDocument,
+	pieceId: string,
+	groupId: string,
+	sizeId: string,
+	offset: { x: number; y: number }
+): void {
+	const piece = sketch.pieces.find(p => p.id === pieceId);
+	if (!piece) return;
+	// The implicit all-sizes group becomes a real one once a size in it moves.
+	const groups = layoutGroups(piece, allSizeIds(sketch));
+	const group = groups.find(g => g.id === groupId);
+	if (!group?.sizeIds.includes(sizeId)) return;
+	group.offsets = { ...group.offsets, [sizeId]: offset };
+	piece.sizeGroups = groups;
 	sketch.notify();
 }
