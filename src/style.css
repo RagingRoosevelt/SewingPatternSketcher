@@ -3184,7 +3184,8 @@ textarea.pattern-num-input {
 }
 
 .help-body {
-	max-height: min(65dvh, 640px);
+	/* A fixed height, so switching tabs never resizes the dialog. */
+	height: min(65dvh, 640px);
 	overflow: auto;
 	padding: 4px 2px;
 	font-size: 13px;
