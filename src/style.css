@@ -677,9 +677,8 @@ body {
 }
 
 #cad-svg:not(.is-dragging) .constraint-badge.select-hover text,
-#cad-svg:not(.is-dragging) .constraint-badge.select-hover path {
+#cad-svg:not(.is-dragging) .constraint-badge.select-hover:not([data-badge="fixed"]) path {
 	fill: var(--canvas-primary) !important;
-	stroke: var(--canvas-primary) !important;
 }
 
 /* --- Delete Tool Hover Highlighting (Red) --- */
@@ -706,7 +705,6 @@ body {
 #cad-svg.tool-delete .constraint-badge.delete-hover text,
 #cad-svg.tool-delete .constraint-badge.delete-hover path {
 	fill: var(--canvas-delete) !important;
-	stroke: var(--canvas-delete) !important;
 }
 
 #cad-svg.tool-delete .dimension-item.delete-hover line,

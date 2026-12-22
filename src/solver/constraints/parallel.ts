@@ -46,7 +46,7 @@ export class ParallelConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		ctx.renderBadgeOnSegment(this.id, this.l1P1, this.l1P2, '//');
-		ctx.renderBadgeOnSegment(this.id, this.l2P1, this.l2P2, '//');
+		ctx.renderBadgeOnSegment(this.id, this.l1P1, this.l1P2, this.type);
+		ctx.renderBadgeOnSegment(this.id, this.l2P1, this.l2P2, this.type);
 	}
 }

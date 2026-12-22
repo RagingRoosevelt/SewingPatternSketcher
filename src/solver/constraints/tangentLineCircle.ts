@@ -1,3 +1,4 @@
+import { LineBadgeLayout } from '../../canvas/lineBadges';
 import { Vec2 } from '../../math/vector';
 import type { JacobianEntry } from '../types';
 import { BaseConstraint, computeNumericJacobianForEquation, readParamPoint } from './base';
@@ -116,12 +117,9 @@ export class TangentLineCircleConstraint extends BaseConstraint {
 		const isNear = distToSeg < 60 && distToCirc < 60 && isNearArc;
 
 		if (isNear) {
-			// The point-on-circle badge sits below a shared endpoint. Put the
-			// tangent badge on the upper half of the normal to keep both visible.
-			const atEndpoint = !isAxis && (tan.distanceTo(s1) < 1 || tan.distanceTo(s2) < 1);
-			const offset = atEndpoint ? (direction.y < 0 ? 18 : -18) : -14;
-			const badge = tan.clone().addScaledVector(direction, offset);
-			ctx.renderBadge(this.id, badge, 'tangent');
+			const layout = ctx.lineBadges ?? new LineBadgeLayout(ctx.sketch, ctx.viewport);
+			const badge = layout.place(this.lineP1Id, this.lineP2Id, tan);
+			if (badge) ctx.renderBadge(this.id, badge, 'tangent');
 			return;
 		}
 

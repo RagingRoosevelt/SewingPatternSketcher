@@ -12,7 +12,9 @@ import { findCurveRegions, regionsContainingPoint, type SketchRegion } from '../
 import { collectFilletPreviewTrims } from '../math/filletPreview';
 import type { ConstraintRenderContext } from '../solver/constraints';
 import { Vec2 } from '../math/vector';
-import { renderConstraintBadge, renderBadgeOnSegment, renderBadgeOnCircle } from './badgeIcons';
+import { getHighlightedBadgeIds } from '../model/selection';
+import { LineBadgeLayout } from './lineBadges';
+import { renderConstraintBadge, renderBadgeOnCircle } from './badgeIcons';
 import { getGridRenderKey, renderGridAndAxes } from './gridRenderer';
 import { renderDofOverlay } from './dofOverlay';
 
@@ -633,38 +635,30 @@ export class SVGRenderer {
 		dimensionsOnly = false
 	): void {
 		targetGroup.innerHTML = '';
-		const lineBadgeCounts = new Map<string, number>();
+		const lineBadges = dimensionsOnly ? undefined : new LineBadgeLayout(sketch, viewport);
+		if (lineBadges) viewport.pointBadgeOffsets = new Map();
+		const highlighted = dimensionsOnly ? new Set<string>() : getHighlightedBadgeIds(sketch);
+		const segments: { id: string; p1Id: string; p2Id: string; label: string }[] = [];
 
 		const ctx: ConstraintRenderContext = {
 			sketch,
 			viewport,
 			targetGroup,
 			isSelected: false,
-			lineBadgeCounts,
-			renderBadge: (id, position, label, color) => {
+			lineBadges,
+			renderBadge: (id, position, label) => {
 				renderConstraintBadge(
 					this.constraintGroup,
 					id,
 					position,
 					label,
-					ctx.isSelected,
-					this.constraintBadgesVisible,
-					color
+					highlighted.has(id),
+					this.constraintBadgesVisible
 				);
 			},
 			renderBadgeOnSegment: (id, p1Id, p2Id, label) => {
-				renderBadgeOnSegment(
-					this.constraintGroup,
-					id,
-					p1Id,
-					p2Id,
-					sketch,
-					viewport,
-					label,
-					ctx.isSelected,
-					this.constraintBadgesVisible,
-					lineBadgeCounts
-				);
+				// Place point-bound badges first so segment badges can move along the line.
+				segments.push({ id, p1Id, p2Id, label });
 			},
 			renderBadgeOnCircle: (id, circleId, label) => {
 				renderBadgeOnCircle(
@@ -674,7 +668,7 @@ export class SVGRenderer {
 					sketch,
 					viewport,
 					label,
-					ctx.isSelected,
+					highlighted.has(id),
 					this.constraintBadgesVisible
 				);
 			},
@@ -700,7 +694,11 @@ export class SVGRenderer {
 			ctx.isSelected = !dimensionsOnly && sketch.selection.constraintIds.has(constraint.id);
 			constraint.render?.(ctx);
 		}
-		if (!dimensionsOnly) {
+		if (lineBadges) {
+			for (const { id, p1Id, p2Id, label } of segments) {
+				const pos = lineBadges.place(p1Id, p2Id);
+				if (pos) ctx.renderBadge(id, pos, label);
+			}
 			this.setDimensionsVisible(this.dimensionsVisible);
 			this.setConstraintBadgesVisible(this.constraintBadgesVisible);
 		}

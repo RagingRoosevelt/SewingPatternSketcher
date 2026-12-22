@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LineBadgeLayout } from '../src/canvas/lineBadges';
 import { LineTool } from '../src/canvas/tools/primitives/line';
 import { commonTangents } from '../src/canvas/lineTangentSnap';
 import type { ToolContext, ToolMouseEvent } from '../src/canvas/tools/types';
@@ -119,8 +120,9 @@ test('point and tangent badges remain distinct at both ends of all four tangents
 			if (internal) click(84, 40 - side * 8);
 			else click(92, 40 + side * 10);
 			const badges: Vec2[] = [];
+			const lineBadges = new LineBadgeLayout(sketch, viewport);
 			for (const c of sketch.constraints.values()) {
-				c.render?.({ sketch, viewport, renderBadge: (_id: string, pos: Vec2) => badges.push(pos) });
+				c.render?.({ sketch, viewport, lineBadges, renderBadge: (_id: string, pos: Vec2) => badges.push(pos) });
 			}
 			assert.equal(badges.length, 4);
 			for (const [i, badge] of badges.entries()) {

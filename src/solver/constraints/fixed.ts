@@ -2,7 +2,6 @@ import { Vec2 } from '../../math/vector';
 import type { JacobianEntry } from '../types';
 import { BaseConstraint } from './base';
 import { renderPointBadge, type ConstraintRenderContext } from './renderContext';
-import { COLORS } from '../../canvas/styles';
 
 /**
  * Fixes a point to specific world coordinates (X0, Y0)
@@ -43,6 +42,6 @@ export class FixedConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		renderPointBadge(ctx, this.id, this.pointId, 'fixed', 12, -12, COLORS.fixed);
+		renderPointBadge(ctx, this.id, this.pointId, 'fixed', { dx: 12, dy: -12 });
 	}
 }

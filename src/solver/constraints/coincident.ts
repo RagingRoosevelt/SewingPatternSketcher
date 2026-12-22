@@ -51,11 +51,11 @@ export class CoincidentConstraint extends BaseConstraint {
 	}
 
 	override distanceTo(screen: Vec2, sketch: SketchDocument, viewport: Viewport): number | null {
-		const pos = pointBadgePos(sketch, viewport, this.p1Id, -12, -12);
+		const pos = pointBadgePos(sketch, viewport, this.id, this.p1Id, { dx: -12, dy: -12, otherId: this.p2Id });
 		return pos ? distanceToPoint(screen, pos) : null;
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		renderPointBadge(ctx, this.id, this.p1Id, '●', -12, -12);
+		renderPointBadge(ctx, this.id, this.p1Id, this.type, { dx: -12, dy: -12, otherId: this.p2Id });
 	}
 }

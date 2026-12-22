@@ -2,7 +2,7 @@ import { Vec2 } from '../../math/vector';
 import type { JacobianEntry } from '../types';
 import { BaseConstraint, computeNumericJacobianForEquation, readParamPoint } from './base';
 import type { ConstraintRenderContext } from './renderContext';
-import { COLORS, SYMMETRY_CHORD_ATTRS } from '../../canvas/styles';
+import { SYMMETRY_CHORD_ATTRS } from '../../canvas/styles';
 import { createSvgLine } from '../../canvas/svg';
 import { distanceToPoint } from '../../math/hitTest';
 
@@ -100,8 +100,8 @@ export class SymmetryConstraint extends BaseConstraint {
 		const g = this.getBadgeGeometry(ctx.sketch, ctx.viewport);
 		if (!g) return;
 		if (ctx.isSelected) createSvgLine(g.s1, g.s2, SYMMETRY_CHORD_ATTRS, ctx.targetGroup);
-		ctx.renderBadge(this.id, g.b1, 'symmetry', COLORS.primary);
-		ctx.renderBadge(this.id, g.b2, 'symmetry', COLORS.primary);
+		ctx.renderBadge(this.id, g.b1, 'symmetry');
+		ctx.renderBadge(this.id, g.b2, 'symmetry');
 	}
 
 	override distanceTo(screen: any, sketch: any, viewport: any, _thresholdPx?: number): number | null {

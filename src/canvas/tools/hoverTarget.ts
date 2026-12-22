@@ -53,7 +53,8 @@ export function findHoverTarget(
 
 	// 2. Proximity check on constraint badges in SVG DOM
 	if (ctx.svg && typeof ctx.svg.querySelectorAll === 'function') {
-		for (const badge of Array.from(ctx.svg.querySelectorAll('.constraint-badge[data-id]'))) {
+		for (const badge of Array.from(ctx.svg.querySelectorAll<SVGGElement>('.constraint-badge[data-id]'))) {
+			if (badge.style?.display === 'none') continue;
 			const rect = badge.querySelector('rect');
 			if (!rect) continue;
 			const pos = new Vec2(parseFloat(rect.getAttribute('x') || '0'), parseFloat(rect.getAttribute('y') || '0'));

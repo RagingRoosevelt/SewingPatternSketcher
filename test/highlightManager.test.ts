@@ -49,6 +49,8 @@ function createMockSvgElement(tagName = 'g', attrs: Record<string, string> = {})
 			const res: any[] = [];
 			function collect(node: any) {
 				for (const c of node.children) {
+					if (sel === '.constraint-badge' && c.classList.contains('constraint-badge')) res.push(c);
+					if (sel === '[data-id]' && c.getAttribute('data-id')) res.push(c);
 					if (sel.startsWith('[data-id="')) {
 						const match = sel.match(/\[data-id="([^"]+)"\]/);
 						if (match && c.getAttribute('data-id') === match[1]) {
@@ -146,6 +148,91 @@ class TestCustomTool extends BaseTool {
 }
 
 describe('HighlightManager centralized highlighting', () => {
+	it('highlights both primitives of a badge across redraws and clears them on target change', () => {
+		const sketch = new SketchDocument();
+		const center = sketch.addPoint({ x: 50, y: 50 });
+		const circle = sketch.addCircle(center.id, 20);
+		const point = sketch.addPoint({ x: 70, y: 50 });
+		const constraint = sketch.addPointOnCircleConstraint(point.id, circle.id)!;
+		const root = createMockSvgElement('svg');
+		const draw = () => {
+			root.children.length = 0;
+			const badge = root.appendChild(
+				createMockSvgElement('g', {
+					'data-id': constraint.id,
+					'data-type': 'constraint',
+					class: 'constraint-badge',
+				})
+			);
+			badge.closest = () => badge;
+			const nodes = [point, circle, center].map(item =>
+				root.appendChild(createMockSvgElement('g', { 'data-id': item.id }))
+			);
+			return { badge, highlights: () => nodes.map(node => node.classList.contains('select-hover')) };
+		};
+		const ctx = createMockContext(sketch, root);
+		const manager = new HighlightManager(root, () => ctx);
+		const tool = new SelectTool();
+		const first = draw();
+		const target = manager.update(tool, new Vec2(70, 64), first.badge);
+		assert.deepEqual(target, { type: 'constraint', id: constraint.id });
+		assert.deepEqual(first.highlights(), [true, true, false]);
+		assert.equal(sketch.getSelectedPrimitives().length, 0);
+		assert.equal(sketch.selection.constraintIds.size, 0);
+
+		const second = draw();
+		manager.refresh(tool);
+		assert.deepEqual(second.highlights(), [true, true, false]);
+		manager.update(tool, new Vec2(50, 50));
+		assert.deepEqual(second.highlights(), [false, false, true]);
+		manager.update(tool, new Vec2(70, 64), second.badge);
+		manager.clearCanvasHover();
+		assert.deepEqual(second.highlights(), [false, false, false]);
+	});
+
+	it('highlights all visible badges of the hovered line without highlighting the other linked line', () => {
+		const sketch = new SketchDocument();
+		const lineAt = (y: number) => {
+			const a = sketch.addPoint({ x: 0, y });
+			const b = sketch.addPoint({ x: 100, y });
+			return sketch.addLine(a.id, b.id);
+		};
+		const first = lineAt(20);
+		const second = lineAt(80);
+		const horizontal = sketch.addHorizontalConstraint(first.p1Id, first.p2Id)!;
+		const parallel = sketch.addParallelConstraint(first.id, second.id)!;
+		const root = createMockSvgElement('svg');
+		const append = (id: string, cls = 'constraint-badge') =>
+			root.appendChild(createMockSvgElement('g', { 'data-id': id, class: cls }));
+		const otherLine = append(second.id, 'sketch-entity');
+		const hidden = append(horizontal.id);
+		hidden.style.display = 'none';
+		const nodes = [
+			append(horizontal.id),
+			append(parallel.id),
+			append(parallel.id),
+			append('unrelated'),
+			append(horizontal.id, 'dimension-item'),
+			hidden,
+			otherLine,
+		];
+		const highlighted = () => nodes.map(node => node.classList.contains('select-hover'));
+		const ctx = createMockContext(sketch, root);
+		const manager = new HighlightManager(root, () => ctx);
+		const tool = new SelectTool();
+		assert.deepEqual(manager.update(tool, new Vec2(50, 20)), { type: 'line', id: first.id });
+		assert.deepEqual(highlighted(), [true, true, true, false, false, false, false]);
+		nodes[0] = append(horizontal.id);
+		manager.refresh(tool);
+		assert.equal(nodes[0].classList.contains('select-hover'), true);
+		manager.update(tool, new Vec2(50, 80));
+		assert.deepEqual(highlighted(), [false, true, true, false, false, false, true]);
+		manager.clearCanvasHover();
+		assert.ok(highlighted().every(value => !value));
+		assert.equal(sketch.selection.constraintIds.size, 0);
+		assert.equal(sketch.selection.lineIds.size, 0);
+	});
+
 	it('does not highlight when tool has isHighlightEnabled() = false', () => {
 		const sketch = new SketchDocument();
 		const p1 = sketch.addPoint({ x: 0, y: 0 });

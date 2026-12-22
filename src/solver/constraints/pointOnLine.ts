@@ -72,11 +72,11 @@ export class PointOnLineConstraint extends BaseConstraint {
 	}
 
 	override distanceTo(screen: Vec2, sketch: SketchDocument, viewport: Viewport): number | null {
-		const pos = pointBadgePos(sketch, viewport, this.pointId);
+		const pos = pointBadgePos(sketch, viewport, this.id, this.pointId, { p1Id: this.lineP1Id, p2Id: this.lineP2Id });
 		return pos ? distanceToPoint(screen, pos) : null;
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		renderPointBadge(ctx, this.id, this.pointId, '⚲');
+		renderPointBadge(ctx, this.id, this.pointId, this.type, { p1Id: this.lineP1Id, p2Id: this.lineP2Id });
 	}
 }

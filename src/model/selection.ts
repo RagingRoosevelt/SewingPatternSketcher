@@ -101,6 +101,17 @@ export function clearSelection(sketch: SketchDocument): void {
 	sketch.notify();
 }
 
+/** Include linked constraints for badge highlighting without changing the actual selection. */
+export function getHighlightedBadgeIds(sketch: SketchDocument): Set<string> {
+	const ids = new Set(sketch.selection.constraintIds);
+	for (const { type, selectionKey } of sketch.getPrimitiveCollections()) {
+		for (const id of sketch.selection[selectionKey]) {
+			for (const constraint of sketch.getConstraintsForEntity(type, id)) ids.add(constraint.id);
+		}
+	}
+	return ids;
+}
+
 export function getSelectedPrimitives(sketch: SketchDocument): ISketchPrimitive[] {
 	const list: ISketchPrimitive[] = [];
 	for (const col of sketch.getPrimitiveCollections()) {

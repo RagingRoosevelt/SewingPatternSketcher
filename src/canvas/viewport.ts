@@ -4,6 +4,8 @@ import { getGridStep } from './gridSpacing';
 import type { AABB } from '../math/aabb';
 
 export class Viewport {
+	// Screen offsets from the last badge layout, including collision adjustments.
+	pointBadgeOffsets?: Map<string, Vec2>;
 	width: number;
 	height: number;
 	panX = 0; // World origin X on screen

@@ -19,6 +19,8 @@ export class HighlightManager implements IHighlightManager {
 	private externalTarget: HoverTarget | null = null;
 	private currentClass: string | null = null;
 	private currentColor: string | null = null;
+	private linkedIds: Set<string> | null = null;
+	private linkedElements: Element[] = [];
 
 	constructor(svg: SVGSVGElement, getToolContext: () => ToolContext) {
 		this.svg = svg;
@@ -81,7 +83,42 @@ export class HighlightManager implements IHighlightManager {
 		this.currentClass = highlightClass;
 		this.currentColor = highlightColor;
 
-		this.applyHighlightToElements(target.id, highlightClass, highlightColor, true);
+		this.showCurrentHighlight();
+	}
+
+	private showCurrentHighlight(): void {
+		if (!this.currentTarget) return;
+		const { id, type } = this.currentTarget;
+		const elements = this.applyHighlightToElements(id, this.currentClass, this.currentColor, true);
+		this.clearLinkedElements();
+		if (type === 'text' || !this.svg?.querySelectorAll) return;
+
+		const { sketch } = this.getToolContext();
+		if (type === 'constraint') {
+			if (!elements.some(el => el.classList.contains('constraint-badge') && el.style.display !== 'none')) return;
+			// Resolve the full set of pattern copies only once per hover.
+			if (!this.linkedIds) {
+				const constraint = sketch.constraints.get(id);
+				if (!constraint) return;
+				this.linkedIds = new Set(sketch.getEntitiesForConstraint(constraint).map(entity => entity.id));
+			}
+		} else {
+			this.linkedIds = new Set(sketch.getConstraintsForEntity(type, id).map(constraint => constraint.id));
+		}
+		if (!this.linkedIds.size) return;
+
+		// Highlight only the direct links. A related badge is never a new hover target.
+		const selector = type === 'constraint' ? '[data-id]' : '.constraint-badge';
+		for (const el of Array.from(this.svg.querySelectorAll<SVGElement>(selector))) {
+			if (el.style.display === 'none' || !this.linkedIds.has(el.getAttribute('data-id')!)) continue;
+			el.classList.add('select-hover');
+			this.linkedElements.push(el);
+		}
+	}
+
+	private clearLinkedElements(): void {
+		for (const el of this.linkedElements) el.classList.remove('select-hover');
+		this.linkedElements = [];
 	}
 
 	private applyHighlightToElements(
@@ -89,20 +126,21 @@ export class HighlightManager implements IHighlightManager {
 		classStr: string | null,
 		color: string | null,
 		add: boolean
-	): void {
-		if (!this.svg || typeof this.svg.querySelectorAll !== 'function') return;
+	): SVGElement[] {
+		if (!this.svg || typeof this.svg.querySelectorAll !== 'function') return [];
 		const escapedId = targetId.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-		const elements = this.svg.querySelectorAll(`[data-id="${escapedId}"]`);
+		const elements = Array.from(this.svg.querySelectorAll<SVGElement>(`[data-id="${escapedId}"]`));
 		const classes = classStr ? classStr.split(/\s+/).filter(Boolean) : [];
-		for (const el of Array.from(elements)) {
+		for (const el of elements) {
 			for (const cls of classes) {
 				add ? el.classList?.add?.(cls) : el.classList?.remove?.(cls);
 			}
 			if (color) {
-				const style = (el as HTMLElement).style;
+				const style = el.style;
 				add ? style?.setProperty?.('--custom-hover-color', color) : style?.removeProperty?.('--custom-hover-color');
 			}
 		}
+		return elements;
 	}
 
 	private clearHighlightElements(): void {
@@ -110,6 +148,8 @@ export class HighlightManager implements IHighlightManager {
 
 		this.applyHighlightToElements(this.currentTarget.id, this.currentClass, this.currentColor, false);
 
+		this.clearLinkedElements();
+		this.linkedIds = null;
 		this.currentTarget = null;
 		this.currentClass = null;
 		this.currentColor = null;
@@ -157,7 +197,7 @@ export class HighlightManager implements IHighlightManager {
 			}
 		}
 
-		this.applyHighlightToElements(this.currentTarget.id, this.currentClass, this.currentColor, true);
+		this.showCurrentHighlight();
 	}
 
 	getHoveredTarget(): HoverTarget | null {

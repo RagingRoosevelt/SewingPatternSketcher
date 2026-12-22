@@ -68,11 +68,11 @@ export class MidpointConstraint extends BaseConstraint {
 
 	override render(ctx: ConstraintRenderContext): void {
 		if (this.isInternalConstraint(ctx.sketch)) return;
-		renderPointBadge(ctx, this.id, this.midId, 'M', 0, -14);
+		renderPointBadge(ctx, this.id, this.midId, this.type, this);
 	}
 
 	override distanceTo(screen: any, sketch: any, viewport: any, _thresholdPx?: number): number | null {
-		const pos = pointBadgePos(sketch, viewport, this.midId, 0, -14);
+		const pos = pointBadgePos(sketch, viewport, this.id, this.midId, this);
 		return pos ? distanceToPoint(screen, pos) : null;
 	}
 }

@@ -2,6 +2,7 @@ import type { SketchDocument } from '../../model/sketch';
 import type { PreparedCopy } from '../../model/copyGeometry';
 import type { GeoCurve } from '../../math/intersection';
 import { getSelectionCount } from '../../model/selection';
+import { LineBadgeLayout } from '../../canvas/lineBadges';
 import type { Viewport } from '../../canvas/viewport';
 import type { LinearDimensionVisualOptions } from '../../canvas/dimensionGeometry';
 import { Vec2 } from '../../math/vector';
@@ -24,9 +25,9 @@ export interface ConstraintRenderContext {
 	readonly viewport: Viewport;
 	readonly targetGroup: SVGGElement;
 	isSelected: boolean;
-	readonly lineBadgeCounts?: Map<string, number>;
+	readonly lineBadges?: LineBadgeLayout;
 
-	renderBadge(id: string, position: Vec2, label: string, color?: string): void;
+	renderBadge(id: string, position: Vec2, label: string): void;
 	renderBadgeOnSegment(id: string, p1Id: string, p2Id: string, label: string): void;
 	renderBadgeOnCircle(id: string, circleId: string, label: string): void;
 	renderLinearDimensionVisual(opts: LinearDimensionVisualOptions): void;
@@ -160,15 +161,27 @@ export function renderPatternConstraintCopy(opts: {
 	}
 }
 
+type BadgeAnchor = { p1Id: string; p2Id: string } | { dx: number; dy: number; otherId?: string };
+
 export function pointBadgePos(
 	sketch: SketchDocument,
 	viewport: Viewport,
+	id: string,
 	pointId: string,
-	dx = 0,
-	dy = 14
+	anchor: BadgeAnchor,
+	layout?: LineBadgeLayout
 ): Vec2 | null {
 	const pt = sketch.points.get(pointId);
-	return pt ? viewport.worldToScreen(pt).add({ x: dx, y: dy }) : null;
+	if (!pt) return null;
+	const screen = viewport.worldToScreen(pt);
+	const offset = viewport.pointBadgeOffsets?.get(id);
+	if (!layout && offset) return screen.add(offset);
+	const badges = layout ?? new LineBadgeLayout(sketch, viewport);
+	const line =
+		'p1Id' in anchor ? anchor : (badges.endpoint(pointId) ?? (anchor.otherId ? badges.endpoint(anchor.otherId) : null));
+	const pos = line ? badges.place(line.p1Id, line.p2Id, screen) : null;
+	if (pos) return pos;
+	return 'dx' in anchor ? screen.add({ x: anchor.dx, y: anchor.dy }) : screen.add({ x: 0, y: -14 });
 }
 
 export function renderPointBadge(
@@ -176,12 +189,13 @@ export function renderPointBadge(
 	id: string,
 	pointId: string,
 	label: string,
-	dx = 0,
-	dy = 14,
-	color: string = COLORS.primary
+	anchor: BadgeAnchor = { dx: 0, dy: 14 }
 ): void {
-	const pos = pointBadgePos(ctx.sketch, ctx.viewport, pointId, dx, dy);
-	if (pos) ctx.renderBadge(id, pos, label, color);
+	const pos = pointBadgePos(ctx.sketch, ctx.viewport, id, pointId, anchor, ctx.lineBadges);
+	if (!pos) return;
+	const pt = ctx.sketch.points.get(pointId)!;
+	ctx.viewport.pointBadgeOffsets?.set(id, pos.clone().sub(ctx.viewport.worldToScreen(pt)));
+	ctx.renderBadge(id, pos, label);
 }
 
 export function isConstraintOnlySelected(constraintId: string, sketch: SketchDocument): boolean {

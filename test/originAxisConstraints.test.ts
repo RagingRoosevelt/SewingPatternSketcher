@@ -406,7 +406,7 @@ describe('Origin & Axis Constraints', () => {
 			};
 
 			c.render(mockRenderCtx);
-			assert.equal(renderedLabel, '●', 'Should render standard coincident badge ● instead of origin');
+			assert.equal(renderedLabel, 'coincident');
 			assert.equal(renderedX, -12);
 			assert.equal(renderedY, -12);
 
@@ -437,11 +437,11 @@ describe('Origin & Axis Constraints', () => {
 			};
 
 			c.render(mockRenderCtx);
-			assert.equal(renderedLabel, '⚲', 'Should render standard point-on-line badge ⚲ instead of on_x/on_y');
+			assert.equal(renderedLabel, 'point_on_line');
 			assert.equal(renderedX, 50);
-			assert.equal(renderedY, 14);
+			assert.equal(renderedY, -14);
 
-			const dist = c.distanceTo(new Vec2(50, 14), sketch, mockRenderCtx.viewport);
+			const dist = c.distanceTo(new Vec2(50, -14), sketch, mockRenderCtx.viewport);
 			assert.ok(dist !== null && dist < 1e-3);
 		});
 
@@ -1020,8 +1020,9 @@ describe('Origin & Axis Constraints', () => {
 				},
 			};
 			c.render(mockCtx);
-			assert.deepEqual(badgePos, new Vec2(0, -14));
-			assert.ok(c.distanceTo(new Vec2(0, -14), sketch, mockCtx.viewport)! < 1e-3);
+			const expected = new Vec2(-1, 2).normalize().multiplyScalar(14);
+			assert.ok(expected.distanceTo(badgePos!) < 1e-6);
+			assert.ok(c.distanceTo(expected, sketch, mockCtx.viewport)! < 1e-3);
 
 			assert.ok(sketch.getConstraintsForEntity('point', 'origin').some(sc => sc.id === c.id));
 			assert.ok(sketch.getEntitiesForConstraint(c).some(e => e.id === 'origin' && e.type === 'point'));

@@ -37,7 +37,7 @@ export class EqualRadiusConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		ctx.renderBadgeOnCircle(this.id, this.circle1Id, '=');
-		ctx.renderBadgeOnCircle(this.id, this.circle2Id, '=');
+		ctx.renderBadgeOnCircle(this.id, this.circle1Id, 'equal');
+		ctx.renderBadgeOnCircle(this.id, this.circle2Id, 'equal');
 	}
 }

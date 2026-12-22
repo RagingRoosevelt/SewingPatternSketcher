@@ -58,7 +58,7 @@ export class EqualLengthConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		ctx.renderBadgeOnSegment(this.id, this.line1P1, this.line1P2, '=');
-		ctx.renderBadgeOnSegment(this.id, this.line2P1, this.line2P2, '=');
+		ctx.renderBadgeOnSegment(this.id, this.line1P1, this.line1P2, 'equal');
+		ctx.renderBadgeOnSegment(this.id, this.line2P1, this.line2P2, 'equal');
 	}
 }

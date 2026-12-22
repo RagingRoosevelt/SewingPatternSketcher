@@ -92,12 +92,12 @@ export class PerpendicularConstraint extends BaseConstraint {
 
 			const offset = 18;
 			const badge = sCenter.clone().addScaledVector(dir, offset);
-			ctx.renderBadge(this.id, badge, '⊥');
+			ctx.renderBadge(this.id, badge, this.type);
 			return;
 		}
 
 		// Fallback if segments are completely disconnected and far apart
-		ctx.renderBadgeOnSegment(this.id, this.l1P1, this.l1P2, '⊥');
-		ctx.renderBadgeOnSegment(this.id, this.l2P1, this.l2P2, '⊥');
+		ctx.renderBadgeOnSegment(this.id, this.l1P1, this.l1P2, this.type);
+		ctx.renderBadgeOnSegment(this.id, this.l2P1, this.l2P2, this.type);
 	}
 }

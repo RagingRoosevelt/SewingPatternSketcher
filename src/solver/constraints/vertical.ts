@@ -37,6 +37,6 @@ export class VerticalConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		ctx.renderBadgeOnSegment(this.id, this.p1Id, this.p2Id, 'V');
+		ctx.renderBadgeOnSegment(this.id, this.p1Id, this.p2Id, this.type);
 	}
 }

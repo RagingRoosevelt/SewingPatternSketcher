@@ -41,6 +41,6 @@ export class ConcentricConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		renderPointBadge(ctx, this.id, this.c1CenterId, '◎', 12, 12);
+		renderPointBadge(ctx, this.id, this.c1CenterId, this.type, { dx: 12, dy: 12 });
 	}
 }

@@ -7,7 +7,6 @@ import {
 	renderPatternConstraintCopy,
 	type ConstraintRenderContext,
 } from './renderContext';
-import { COLORS } from '../../canvas/styles';
 import { ConstraintPanel } from '../../ui/panels/constraints/constraintPanel';
 import { parseNumericOrExpression, getExpressionIfValid } from '../../math/expression';
 import { Vec2 } from '../../math/vector';
@@ -307,7 +306,7 @@ export class CircularPatternConstraint extends BasePatternConstraint<PatternCopy
 			}
 		}
 
-		ctx.renderBadge(this.id, new Vec2(sCtr.x + 14, sCtr.y - 14), 'circular_pattern', COLORS.primary);
+		ctx.renderBadge(this.id, new Vec2(sCtr.x + 14, sCtr.y - 14), 'circular_pattern');
 	}
 
 	protected override createSidebarPanel(): ConstraintPanel {

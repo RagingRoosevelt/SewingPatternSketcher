@@ -37,6 +37,6 @@ export class HorizontalConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		ctx.renderBadgeOnSegment(this.id, this.p1Id, this.p2Id, 'H');
+		ctx.renderBadgeOnSegment(this.id, this.p1Id, this.p2Id, this.type);
 	}
 }

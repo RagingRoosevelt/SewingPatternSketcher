@@ -113,6 +113,6 @@ export class PointOnSplineConstraint extends BaseConstraint {
 	}
 
 	override render(ctx: ConstraintRenderContext): void {
-		renderPointBadge(ctx, this.id, this.pointId, '⚲');
+		renderPointBadge(ctx, this.id, this.pointId, this.type);
 	}
 }
