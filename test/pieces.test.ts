@@ -2,7 +2,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { SketchDocument } from '../src/model/sketch';
 import { overlappingPieces, placePoint, readPieces, relativePlacement } from '../src/model/pieces';
-import { addPiece, deletePiece, setPiecePlacement, switchPiece } from '../src/model/pieceOperations';
+import {
+	addGhost,
+	addPiece,
+	deletePiece,
+	pieceGhostMarkup,
+	setGhostPlacement,
+	setPiecePlacement,
+	switchPiece,
+} from '../src/model/pieceOperations';
+import { buildSketchArtwork } from '../src/model/io/svgIO';
 import { applySketchParameters } from '../src/model/parameterOperations';
 import { readExportedSvg } from '../src/model/print/pdf';
 
@@ -107,6 +116,32 @@ describe('pattern pieces', () => {
 		const [x, , w] = art.viewBox;
 		assert.ok(Math.abs(x - 0) < 0.5 && Math.abs(w - 110) < 0.5, `${x} ${w}`);
 		assert.ok(art.drawables.some(d => d.matrix && d.matrix[4] === 100));
+	});
+
+	it('shows ghosts only in the editor, saves them, drops them with their piece', () => {
+		const sketch = new SketchDocument();
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back');
+		switchPiece(sketch, back.id, view);
+		square(sketch, 10);
+		const ghost = addGhost(sketch, 'piece_1')!;
+		assert.equal(addGhost(sketch, back.id), undefined);
+		setGhostPlacement(sketch, ghost.id, { x: 5, y: 0, rotation: 0 });
+		const markup = pieceGhostMarkup(sketch, s => buildSketchArtwork(s, undefined, 1, { regions: false }));
+		assert.match(markup, /data-ghost-id="ghost_1" transform="matrix\(1 0 0 1 5 0\)"/);
+
+		const svg = sketch.exportSVG();
+		// Only the metadata knows the ghost; the artwork has one group per piece and no ghost.
+		const artwork = svg.slice(svg.indexOf('</metadata>'));
+		assert.doesNotMatch(artwork, /ghost/);
+		const reopened = new SketchDocument();
+		assert.equal(reopened.importSVG(svg).success, true);
+		assert.deepEqual(reopened.pieces.find(p => p.id === back.id)?.ghosts, [
+			{ id: 'ghost_1', pieceId: 'piece_1', placement: { x: 5, y: 0, rotation: 0 } },
+		]);
+
+		deletePiece(reopened, 'piece_1', view);
+		assert.equal(reopened.pieces[0].ghosts, undefined);
 	});
 
 	it('warns when pieces overlap and deletes all but the last piece', () => {

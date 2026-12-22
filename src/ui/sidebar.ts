@@ -102,7 +102,7 @@ export class Sidebar {
 
 		this.container.innerHTML = `
 			<div class="sidebar-content">
-				${this.pieceActions ? renderPiecesPanel(this.sketch, this.pieceActions.othersVisible()) : ''}
+				${this.pieceActions ? renderPiecesPanel(this.sketch) : ''}
 				<!-- Active Tool Panel (delegated to active tool) -->
 				${this.renderActiveToolCard()}
 

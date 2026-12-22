@@ -266,9 +266,7 @@ bounding boxes.
   to a piece shows it as it was last edited. A sheet view shows all pieces at once.
 - **PCE-5 Piece list.** A list in the sidebar shows the pieces; from it the user adds, renames,
   duplicates, deletes, reorders and switches pieces. Editing works on the active piece; the other
-  pieces are shown dimmed and cannot be selected.
-  A toggle in the list shows or hides the other pieces behind the one being edited; the choice is
-  the user's (stored in `localStorage`) and applies to every project.
+  pieces are not shown (to see one alongside, add a ghost, PCE-10).
 - **PCE-6 Parameters are shared.** Parameters (CON-6) belong to the project, so one measurement
   such as `waist` drives every piece. Constraints connect geometry within one piece only.
 - **PCE-7 Printing pieces.** The print dialog prints the pieces as the chosen page size's layout
@@ -284,6 +282,11 @@ bounding boxes.
   Open question, to be decided later: how to resolve differences between the two files' size
   ranges (SIZ-1) and parameters (PCE-6), such as a parameter both files define with different
   values or sizes only one file has.
+- **PCE-10 Ghost pieces.** While editing a piece the user can add a ghost of another piece: a
+  dimmed, unselectable copy of it, placed by X, Y and rotation in the edited piece's own frame, for
+  example to line up matching seams. A piece can have several ghosts. Ghosts follow later changes
+  to the piece they show, are saved in the file's metadata with the piece being edited, and are
+  never part of any output (SVG artwork, PDF). Deleting a piece removes its ghosts.
 
 ## Sizes
 

@@ -2070,6 +2070,49 @@
 				"snapshot": {
 					"description": "Geometry of an inactive piece, in the snapshot format without parameters (they are shared, PCE-6). Absent on the active piece.",
 					"$ref": "#/$defs/snapshot"
+				},
+				"ghosts": {
+					"description": "PCE-10. Other pieces shown faintly while this one is edited, placed in this piece's frame. Display only: never drawn in any output.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"id",
+							"pieceId",
+							"placement"
+						],
+						"properties": {
+							"id": {
+								"type": "string",
+								"minLength": 1
+							},
+							"pieceId": {
+								"description": "The piece shown; must be another piece of the file.",
+								"type": "string",
+								"minLength": 1
+							},
+							"placement": {
+								"description": "PCE-3. The piece's frame on the shared sheet: origin in mm, rotation in degrees counterclockwise.",
+								"type": "object",
+								"required": [
+									"x",
+									"y",
+									"rotation"
+								],
+								"properties": {
+									"x": {
+										"type": "number"
+									},
+									"y": {
+										"type": "number"
+									},
+									"rotation": {
+										"type": "number"
+									}
+								}
+							}
+						}
+					}
 				}
 			}
 		},

@@ -23,6 +23,15 @@ export interface PieceRecord {
 	view?: PieceView;
 	/** Geometry of an inactive piece, without parameters (they are shared, PCE-6). */
 	snapshot?: SketchSnapshot;
+	/** Other pieces shown faintly while this one is edited, in this piece's frame (PCE-10). */
+	ghosts?: PieceGhost[];
+}
+
+/** A display-only copy of another piece in the editor (PCE-10); never drawn in any output. */
+export interface PieceGhost {
+	id: string;
+	pieceId: string;
+	placement: Placement;
 }
 
 export const DEFAULT_PIECE_NAME = 'Piece 1';
@@ -56,13 +65,35 @@ export function readPieces(raw: unknown, activeId: unknown): { pieces: PieceReco
 					view: { panX: finite(view.panX), panY: finite(view.panY), zoom: finite(view.zoom) },
 				}),
 			...(r.snapshot && typeof r.snapshot === 'object' && { snapshot: r.snapshot as SketchSnapshot }),
+			...(Array.isArray(r.ghosts) && { ghosts: readGhosts(r.ghosts) }),
 		});
+	}
+	// A ghost shows another piece that exists.
+	for (const piece of pieces) {
+		if (!piece.ghosts) continue;
+		piece.ghosts = piece.ghosts.filter(g => g.pieceId !== piece.id && seen.has(g.pieceId));
+		if (!piece.ghosts.length) delete piece.ghosts;
 	}
 	if (!pieces.length) return defaultPieces();
 	const active = typeof activeId === 'string' && seen.has(activeId) ? activeId : pieces[0].id;
 	// The active piece's geometry is the file's sketch snapshot.
 	for (const piece of pieces) if (piece.id === active) delete piece.snapshot;
 	return { pieces, activeId: active };
+}
+
+function readGhosts(raw: unknown[]): PieceGhost[] {
+	const ghosts: PieceGhost[] = [];
+	for (const g of raw) {
+		const r = (g ?? {}) as Record<string, unknown>;
+		const p = (r.placement ?? {}) as Record<string, unknown>;
+		if (typeof r.id !== 'string' || typeof r.pieceId !== 'string' || ghosts.some(x => x.id === r.id)) continue;
+		ghosts.push({
+			id: r.id,
+			pieceId: r.pieceId,
+			placement: { x: finite(p.x), y: finite(p.y), rotation: finite(p.rotation) },
+		});
+	}
+	return ghosts;
 }
 
 export function newPieceId(pieces: readonly PieceRecord[]): string {

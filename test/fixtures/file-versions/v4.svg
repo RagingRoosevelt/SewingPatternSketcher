@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T12:38:48.089Z",
+  "createdAt": "2026-12-22T12:58:12.340Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -214,7 +214,18 @@
         "panX": 400,
         "panY": 300,
         "zoom": 2
-      }
+      },
+      "ghosts": [
+        {
+          "id": "ghost_1",
+          "pieceId": "piece_2",
+          "placement": {
+            "x": 840,
+            "y": 0,
+            "rotation": 0
+          }
+        }
+      ]
     },
     {
       "id": "piece_2",

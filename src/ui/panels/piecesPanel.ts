@@ -1,6 +1,13 @@
 import type { SketchDocument } from '../../model/sketch';
 import { overlappingPieces } from '../../model/pieces';
-import { movePieceInList, renamePiece, setPiecePlacement } from '../../model/pieceOperations';
+import {
+	addGhost,
+	movePieceInList,
+	removeGhost,
+	renamePiece,
+	setGhostPlacement,
+	setPiecePlacement,
+} from '../../model/pieceOperations';
 import { formatLength, lengthSuffix } from '../../model/units';
 import { escapeHtml } from './inspector/inlineValueControl';
 
@@ -9,28 +16,18 @@ export interface PieceActions {
 	switchTo(id: string): void;
 	add(copyOf?: string): void;
 	remove(id: string): void;
-	showAll(): void;
-	/** Shows or hides the other pieces behind the one being edited (PCE-5). */
-	toggleOthers(): void;
-	othersVisible(): boolean;
 }
 
 /** Sidebar list of pattern pieces (PCE-5) with the active piece's place on the sheet (PCE-3). */
-export function renderPiecesPanel(sketch: SketchDocument, othersVisible = true): string {
+export function renderPiecesPanel(sketch: SketchDocument): string {
 	const overlaps = overlappingPieces(sketch);
 	const name = (id: string) => sketch.pieces.find(p => p.id === id)?.name ?? id;
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
-	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string) =>
-		`<label class="piece-place-field">${label}<input type="text" data-place="${key}"${key === 'rotation' ? '' : ' data-expression'} value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
+	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string, ghost = '') =>
+		`<label class="piece-place-field">${label}<input type="text" data-place="${key}"${ghost ? ` data-ghost="${escapeHtml(ghost)}" aria-label="${label} of ghost"` : ''}${key === 'rotation' ? '' : ' data-expression'} value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
 	return `
 		<div class="tree-group pieces-panel" id="pieces-panel">
 			<div class="tree-header"><span class="tree-title">Pieces (${sketch.pieces.length})</span>
-				${
-					sketch.pieces.length > 1
-						? `<button type="button" class="btn-header btn-icon" data-piece-action="toggle-others" aria-pressed="${othersVisible}" title="${othersVisible ? 'Hide' : 'Show'} other pieces" aria-label="Show other pieces">${othersVisible ? '◉' : '○'}</button>`
-						: ''
-				}
-				<button type="button" class="btn-header btn-icon" data-piece-action="show-all" title="Show all pieces" aria-label="Show all pieces">⤢</button>
 				<button type="button" class="btn-header btn-icon" data-piece-action="add" title="Add piece" aria-label="Add piece">+</button>
 			</div>
 			<ol class="piece-list">
@@ -60,6 +57,34 @@ export function renderPiecesPanel(sketch: SketchDocument, othersVisible = true):
 			</div>`
 					: ''
 			}
+			${
+				active && sketch.pieces.length > 1
+					? `<div class="piece-ghosts">
+				<label class="piece-ghost-add">Ghost of
+					<select data-ghost-add aria-label="Show a ghost of another piece">
+						<option value="">Add…</option>
+						${sketch.pieces
+							.filter(p => p.id !== active.id)
+							.map(p => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`)
+							.join('')}
+					</select>
+				</label>
+				${(active.ghosts ?? [])
+					.map(
+						g => `<div class="piece-ghost" data-ghost-row="${escapeHtml(g.id)}">
+					<span class="piece-ghost-name">${escapeHtml(name(g.pieceId))}</span>
+					<button type="button" class="btn-header btn-icon" data-ghost-remove="${escapeHtml(g.id)}" aria-label="Remove ghost of ${escapeHtml(name(g.pieceId))}" title="Remove">×</button>
+					<div class="piece-place">
+						${field('x', 'X', g.placement.x, lengthSuffix(), g.id)}
+						${field('y', 'Y', g.placement.y, lengthSuffix(), g.id)}
+						${field('rotation', 'Rotation', g.placement.rotation, '°', g.id)}
+					</div>
+				</div>`
+					)
+					.join('')}
+			</div>`
+					: ''
+			}
 			${overlaps.map(([a, b]) => `<p class="piece-warning" role="alert">${escapeHtml(name(a))} and ${escapeHtml(name(b))} overlap on the sheet.</p>`).join('')}
 		</div>`;
 }
@@ -72,13 +97,13 @@ export function bindPiecesPanel(
 	const panel = container.querySelector<HTMLElement>('#pieces-panel');
 	if (!panel || !actions) return;
 	panel.addEventListener('click', e => {
+		const ghost = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ghost-remove]');
+		if (ghost) return removeGhost(sketch, ghost.dataset.ghostRemove!);
 		const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-piece-action]');
 		if (!button) return;
 		const id = button.closest<HTMLElement>('[data-piece-id]')?.dataset.pieceId;
 		const action = button.dataset.pieceAction;
 		if (action === 'add') return actions.add();
-		if (action === 'show-all') return actions.showAll();
-		if (action === 'toggle-others') return actions.toggleOthers();
 		if (!id) return;
 		if (action === 'switch') actions.switchTo(id);
 		else if (action === 'duplicate') actions.add(id);
@@ -90,6 +115,10 @@ export function bindPiecesPanel(
 		const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 		if (!active) return;
 		input.blur();
+		if (input.matches('[data-ghost-add]')) {
+			if (input.value) addGhost(sketch, input.value);
+			return;
+		}
 		if (input.classList.contains('piece-name')) {
 			renamePiece(sketch, active.id, input.value);
 			return;
@@ -103,7 +132,10 @@ export function bindPiecesPanel(
 			input.reportValidity();
 			return;
 		}
-		setPiecePlacement(sketch, active.id, { ...active.placement, [key]: value });
+		const ghostId = input.dataset.ghost;
+		const ghost = ghostId && active.ghosts?.find(g => g.id === ghostId);
+		if (ghost) setGhostPlacement(sketch, ghost.id, { ...ghost.placement, [key]: value });
+		else setPiecePlacement(sketch, active.id, { ...active.placement, [key]: value });
 	});
 	panel.addEventListener('keydown', e => {
 		if ((e.target as HTMLElement).matches('input')) e.stopPropagation();

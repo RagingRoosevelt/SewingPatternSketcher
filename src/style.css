@@ -3527,3 +3527,30 @@ input.parameter-name-fixed {
 	cursor: default;
 	pointer-events: none;
 }
+
+/* --- GHOST PIECES (PCE-10) --- */
+.piece-ghosts {
+	display: grid;
+	gap: 4px;
+	padding: 0 8px 8px;
+	font-size: 11px;
+}
+
+.piece-ghost-add {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.piece-ghost {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	border-top: 1px solid var(--border-color);
+	padding-top: 4px;
+}
+
+.piece-ghost .piece-place {
+	grid-column: 1 / -1;
+	padding: 4px 0 0;
+}

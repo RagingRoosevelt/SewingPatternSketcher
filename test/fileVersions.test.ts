@@ -146,6 +146,7 @@ describe('file versions', () => {
 		assert.deepEqual(sketch.symbolSettings, data.symbolSettings);
 		assert.equal(sketch.symbols.size, 9);
 		assert.deepEqual(sketch.customSymbols, data.customSymbols);
+		assert.equal(sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts?.length, 1);
 	});
 
 	it('loads version 2 as version 1', () => {

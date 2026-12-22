@@ -7,7 +7,7 @@ import {
 	pieceSheetBounds,
 	pieceSnapshot,
 	placementMatrix,
-	relativePlacement,
+	type PieceGhost,
 	type PieceRecord,
 	type PieceView,
 	type Placement,
@@ -165,25 +165,55 @@ export function sizeLegend(pieceSketch: SketchDocument, sizeIds: readonly string
 	return sizes.length > 1 ? `Sizes: ${sizes.map((size, i) => `${size.name} ${style(i)}`).join(', ')}` : '';
 }
 
-/**
- * Every inactive piece drawn in the active piece's frame, for the canvas (PCE-5). Coordinates are
- * millimeters, y down.
- */
-export function pieceBackdropMarkup(
+/** The active piece's ghosts (PCE-10), in its frame: millimeters, y down. Display only. */
+export function pieceGhostMarkup(
 	sketch: SketchDocument,
 	build: (pieceSketch: SketchDocument) => SketchArtwork
 ): string {
-	const base = sketch.pieces.find(p => p.id === sketch.activePieceId)?.placement ?? { x: 0, y: 0, rotation: 0 };
+	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 	const parts: string[] = [];
-	for (const piece of sketch.pieces) {
-		if (piece.id === sketch.activePieceId) continue;
-		const art = withPieceSketch(sketch, piece.id, build);
+	for (const ghost of active?.ghosts ?? []) {
+		if (ghost.pieceId === sketch.activePieceId) continue;
+		const art = withPieceSketch(sketch, ghost.pieceId, build);
 		if (!art) continue;
 		parts.push(
-			`<g data-piece-id="${escapeAttr(piece.id)}" transform="${placementMatrix(relativePlacement(base, piece.placement))}">${[...art.images, ...art.groups].join('')}</g>`
+			`<g data-ghost-id="${escapeAttr(ghost.id)}" transform="${placementMatrix(ghost.placement)}">${[...art.images, ...art.groups].join('')}</g>`
 		);
 	}
 	return parts.join('');
+}
+
+/** Adds a ghost of another piece to the active one, beside the active piece's geometry. */
+export function addGhost(sketch: SketchDocument, pieceId: string): PieceGhost | undefined {
+	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
+	if (!active || pieceId === active.id || !sketch.pieces.some(p => p.id === pieceId)) return undefined;
+	const here = sketch.getBoundingBox();
+	const ghosts = (active.ghosts ??= []);
+	let n = ghosts.length + 1;
+	while (ghosts.some(g => g.id === `ghost_${n}`)) n++;
+	const ghost: PieceGhost = {
+		id: `ghost_${n}`,
+		pieceId,
+		placement: { x: here ? here.max.x + 50 : 0, y: 0, rotation: 0 },
+	};
+	ghosts.push(ghost);
+	sketch.notify();
+	return ghost;
+}
+
+export function setGhostPlacement(sketch: SketchDocument, ghostId: string, placement: Placement): void {
+	const ghost = sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts?.find(g => g.id === ghostId);
+	if (!ghost) return;
+	ghost.placement = { ...placement };
+	sketch.notify();
+}
+
+export function removeGhost(sketch: SketchDocument, ghostId: string): void {
+	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
+	if (!active?.ghosts) return;
+	active.ghosts = active.ghosts.filter(g => g.id !== ghostId);
+	if (!active.ghosts.length) delete active.ghosts;
+	sketch.notify();
 }
 
 /** Stores the active piece and makes another one active, keeping parameters shared (PCE-5, PCE-6). */
@@ -236,6 +266,12 @@ export function deletePiece(sketch: SketchDocument, id: string, currentView: Pie
 		view = switchPiece(sketch, next.id, currentView);
 	}
 	sketch.pieces = sketch.pieces.filter(p => p.id !== id);
+	// Ghosts of the deleted piece go with it.
+	for (const piece of sketch.pieces) {
+		if (!piece.ghosts) continue;
+		piece.ghosts = piece.ghosts.filter(g => g.pieceId !== id);
+		if (!piece.ghosts.length) delete piece.ghosts;
+	}
 	sketch.notify();
 	return view;
 }

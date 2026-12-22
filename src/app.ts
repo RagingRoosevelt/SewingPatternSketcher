@@ -1,4 +1,3 @@
-import { AABB } from './math/aabb';
 import { Vec2, type XY } from './math/vector';
 import './style.css';
 import { DEFAULT_ZOOM } from './constants';
@@ -34,12 +33,12 @@ import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from
 import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
-import { defaultPieces, pieceSnapshot, placePoint, relativePlacement } from './model/pieces';
+import { defaultPieces } from './model/pieces';
 import {
 	addPiece,
 	deletePiece,
 	gradedArtwork,
-	pieceBackdropMarkup,
+	pieceGhostMarkup,
 	sizeLegend,
 	switchPiece,
 	withPieceSketch,
@@ -462,37 +461,28 @@ function initApp(options: SketcherOptions): void {
 	});
 	updateDofStatus();
 
-	// Inactive pieces drawn dimmed in the active piece's frame (PCE-5); rebuilt only when they change.
+	// The active piece's ghosts (PCE-10), drawn dimmed in its frame; rebuilt only when they change.
 	const snapshotIds = new WeakMap<object, number>();
 	let nextSnapshotId = 0;
 	let backdropKey = '';
-	// A view preference of the user, not of the project.
-	const OTHER_PIECES_KEY = 'sketcher.showOtherPieces';
-	let showOtherPieces = true;
-	try {
-		showOtherPieces = localStorage.getItem(OTHER_PIECES_KEY) !== 'false';
-	} catch {
-		// Storage can be off; show them.
-	}
 	const updatePieceBackdrop = () => {
+		const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
+		const ghosted = new Set(active?.ghosts?.map(g => g.pieceId));
 		const key = JSON.stringify([
-			showOtherPieces,
 			sketch.activePieceId,
-			sketch.pieces.map(p => [
-				p.id,
-				p.placement,
-				p.snapshot && (snapshotIds.get(p.snapshot) ?? snapshotIds.set(p.snapshot, ++nextSnapshotId).get(p.snapshot)),
-			]),
+			active?.ghosts,
+			sketch.pieces
+				.filter(p => ghosted.has(p.id))
+				.map(
+					p =>
+						p.snapshot && (snapshotIds.get(p.snapshot) ?? snapshotIds.set(p.snapshot, ++nextSnapshotId).get(p.snapshot))
+				),
 			sketch.getAllParameters().map(p => p.value),
 		]);
 		if (key === backdropKey) return;
 		backdropKey = key;
-		if (!showOtherPieces) {
-			renderer.setPieceBackdrop('');
-			return;
-		}
 		renderer.setPieceBackdrop(
-			pieceBackdropMarkup(sketch, pieceSketch =>
+			pieceGhostMarkup(sketch, pieceSketch =>
 				buildSketchArtwork(pieceSketch, undefined, 1, { regions: false, dimensions: false, images: false })
 			)
 		);
@@ -528,29 +518,6 @@ function initApp(options: SketcherOptions): void {
 			const view = deletePiece(sketch, id, currentView());
 			if (wasActive) showView(view);
 			updateUndoRedoButtons();
-		},
-		othersVisible: () => showOtherPieces,
-		toggleOthers: () => {
-			showOtherPieces = !showOtherPieces;
-			try {
-				localStorage.setItem(OTHER_PIECES_KEY, String(showOtherPieces));
-			} catch {
-				// Not kept for next time; still applies now.
-			}
-			sketch.notify();
-		},
-		showAll: () => {
-			const base = sketch.pieces.find(p => p.id === sketch.activePieceId)!.placement;
-			const bounds = new AABB();
-			for (const piece of sketch.pieces) {
-				const relative = relativePlacement(base, piece.placement);
-				for (const point of pieceSnapshot(sketch, piece.id)?.points ?? []) {
-					bounds.addPoint(placePoint(relative, point.x, point.y));
-				}
-			}
-			if (!Number.isFinite(bounds.min.x)) return;
-			const target = viewport.getTargetFit(bounds);
-			interaction.animateViewportTo(target.panX, target.panY, target.zoom);
 		},
 	};
 
