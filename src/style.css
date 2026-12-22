@@ -3660,3 +3660,42 @@ input.parameter-name-fixed {
 	color: var(--text-secondary);
 	text-align: center;
 }
+
+/* --- PARAMETER COMPLETION (CON-6) --- */
+.completion-list {
+	position: fixed;
+	z-index: 10000;
+	margin: 0;
+	padding: 3px;
+	max-height: 200px;
+	overflow-y: auto;
+	list-style: none;
+	background: var(--bg-surface-elevated);
+	border: 1px solid var(--border-strong);
+	border-radius: 6px;
+	box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+	font-family: monospace;
+	font-size: 12px;
+}
+
+.completion-list li {
+	padding: 3px 8px;
+	border-radius: 4px;
+	color: var(--text-primary);
+	cursor: pointer;
+}
+
+.completion-list li[aria-selected="true"] {
+	background: var(--cad-blue);
+	color: var(--text-on-accent);
+}
+
+.completion-ghost {
+	position: fixed;
+	z-index: 10000;
+	overflow: hidden;
+	white-space: pre;
+	color: var(--text-muted);
+	opacity: 0.8;
+	pointer-events: none;
+}
