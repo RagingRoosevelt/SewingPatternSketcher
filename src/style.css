@@ -2945,3 +2945,10 @@ textarea.pattern-num-input {
 	stroke-width: 3px;
 	stroke-linejoin: round;
 }
+
+.cad-toast.update-prompt {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	animation: none;
+}

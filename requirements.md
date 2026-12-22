@@ -190,7 +190,10 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   file's Sketcher metadata and restored when it is reopened. Files without them open with default
   print settings. The new field must be added to [file-schema.json](file-schema.json).
 
-## Offline and install (not yet implemented)
+## Offline and install
+
+Done except PWA-5: the app has no routes yet, and it is built with relative asset paths, so a deep
+link below the app's folder would not find its assets. Add routing and an absolute base together.
 
 - **PWA-1 Offline.** After the first visit the whole app (HTML, scripts, styles, WASM kernel,
   fonts, icons) is precached by a service worker and works with no network connection.

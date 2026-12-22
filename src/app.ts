@@ -342,6 +342,22 @@ function initApp(options: SketcherOptions): void {
 		zoomLevel.textContent = `${Math.round(viewport.zoom * 100)}%`;
 	});
 
+	// Unsaved work: the sketch differs from what was last opened, saved or started (PWA-6).
+	let savedSketch = '';
+	const markSaved = () => {
+		savedSketch = JSON.stringify(sketch.takeSnapshot());
+	};
+	const hasUnsavedWork = () => JSON.stringify(sketch.takeSnapshot()) !== savedSketch;
+	const confirmDiscard = (question: string) =>
+		!hasUnsavedWork() || window.confirm(`${question} Unsaved changes will be lost.`);
+	queueMicrotask(markSaved);
+	if (svgAction === 'save') {
+		// Embedded editors leave unsaved work to their host page.
+		window.addEventListener('beforeunload', e => {
+			if (hasUnsavedWork()) e.preventDefault();
+		});
+	}
+
 	function updateUndoRedoButtons(): void {
 		if (interaction.isDrawingSpline()) {
 			btnUndo.disabled = !interaction.canUndoSplinePoint();
@@ -638,14 +654,7 @@ function initApp(options: SketcherOptions): void {
 	}
 
 	function newSketch(): void {
-		const hasContent =
-			sketch.getPrimitiveCollections().some(({ map }) => map.size) ||
-			sketch.texts.size ||
-			sketch.images.size ||
-			sketch.parameters.size ||
-			sketch.constraints.size ||
-			sketch.canUndo();
-		if (hasContent && !window.confirm('Start a new sketch? Unsaved changes will be lost.')) return;
+		if (!confirmDiscard('Start a new sketch?')) return;
 		loadRequest++;
 		imageRequest++;
 		interaction.setTool('select');
@@ -656,6 +665,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
+		markSaved();
 		updateUndoRedoButtons();
 		setFile();
 	}
@@ -728,6 +738,7 @@ function initApp(options: SketcherOptions): void {
 			layers.includes('dimensions') ? renderer.exportDimensions(sketch, viewport, strokeWidth) : undefined
 		);
 		downloadSvg(svgData, downloadName);
+		markSaved();
 		setFile(downloadName);
 		exportDialog.close();
 		showToast(svgAction === 'save' ? 'SVG download started' : 'SVG exported successfully');
@@ -739,6 +750,7 @@ function initApp(options: SketcherOptions): void {
 			return;
 		}
 
+		if (!confirmDiscard(`Open ${file.name}?`)) return;
 		const request = ++loadRequest;
 		const reader = new FileReader();
 		reader.onload = e => {
@@ -749,6 +761,7 @@ function initApp(options: SketcherOptions): void {
 			const result = sketch.importSVG(content);
 			if (result.success) {
 				applyDisplaySettings({ ...sketch.displaySettings });
+				markSaved();
 				setFile(file.name);
 				updateUndoRedoButtons();
 				if (result.exportSettings) {

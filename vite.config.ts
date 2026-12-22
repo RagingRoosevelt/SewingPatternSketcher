@@ -1,5 +1,33 @@
 import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  plugins: [
+    VitePWA({
+      // The app asks before reloading into a new version (PWA-4).
+      registerType: 'prompt',
+      injectRegister: false,
+      manifest: {
+        name: 'SVG Sketcher',
+        short_name: 'Sketcher',
+        description: '2D parametric CAD sketcher',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        theme_color: '#0284c7',
+        background_color: '#ffffff',
+        icons: [
+          { src: 'pwa/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{html,js,css,svg,png,wasm,ttf,json}'],
+        // Fonts and the geometry kernel are over Workbox's 2 MiB default.
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
+        navigateFallback: 'index.html',
+      },
+    }),
+  ],
 });
