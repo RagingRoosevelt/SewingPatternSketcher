@@ -3730,6 +3730,12 @@ input.parameter-name-fixed {
 	vector-effect: non-scaling-stroke;
 }
 
+.print-map-scale rect.print-map-scale-alt {
+	fill: none;
+	stroke-dasharray: 4 3;
+	stroke-width: 1;
+}
+
 .print-map-scale text {
 	fill: var(--cad-blue);
 	font-size: 14px;
