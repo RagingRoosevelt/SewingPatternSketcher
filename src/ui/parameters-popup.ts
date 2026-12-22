@@ -150,7 +150,13 @@ export class ParametersPopup {
 		}
 		this.rows.clear();
 		this.table.replaceChildren();
-		for (const parameter of this.sketch.getAllParameters()) this.addRow(parameter);
+		// The built-in seam allowance (PRJ-3) comes first.
+		const parameters = this.sketch.getAllParameters();
+		const ordered = [
+			...parameters.filter(p => p.name === SEAM_ALLOWANCE),
+			...parameters.filter(p => p.name !== SEAM_ALLOWANCE),
+		];
+		for (const parameter of ordered) this.addRow(parameter);
 		this.preview();
 		this.container.showModal();
 	}
@@ -209,7 +215,10 @@ export class ParametersPopup {
 		if (parameter?.name === SEAM_ALLOWANCE) {
 			// Built-in (PRJ-3): its value can change here, but not its name, and it cannot be removed.
 			name.readOnly = true;
-			name.title = 'Set in Project Settings';
+			name.tabIndex = -1;
+			name.classList.add('parameter-name-fixed');
+			name.title = 'Built-in; set it here or in Project Settings';
+			row.classList.add('parameter-row-builtin');
 		} else {
 			action.append(remove);
 		}

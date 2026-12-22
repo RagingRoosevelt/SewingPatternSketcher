@@ -3517,3 +3517,13 @@ textarea.pattern-num-input {
 	overflow: hidden;
 	clip-path: inset(50%);
 }
+
+/* The built-in seam allowance's name reads as a label, not a field (PRJ-3). */
+input.parameter-name-fixed {
+	border-color: transparent;
+	background: none;
+	box-shadow: none;
+	font-weight: 600;
+	cursor: default;
+	pointer-events: none;
+}
