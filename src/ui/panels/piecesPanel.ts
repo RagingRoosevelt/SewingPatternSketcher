@@ -10,10 +10,13 @@ export interface PieceActions {
 	add(copyOf?: string): void;
 	remove(id: string): void;
 	showAll(): void;
+	/** Shows or hides the other pieces behind the one being edited (PCE-5). */
+	toggleOthers(): void;
+	othersVisible(): boolean;
 }
 
 /** Sidebar list of pattern pieces (PCE-5) with the active piece's place on the sheet (PCE-3). */
-export function renderPiecesPanel(sketch: SketchDocument): string {
+export function renderPiecesPanel(sketch: SketchDocument, othersVisible = true): string {
 	const overlaps = overlappingPieces(sketch);
 	const name = (id: string) => sketch.pieces.find(p => p.id === id)?.name ?? id;
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
@@ -22,6 +25,11 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 	return `
 		<div class="tree-group pieces-panel" id="pieces-panel">
 			<div class="tree-header"><span class="tree-title">Pieces (${sketch.pieces.length})</span>
+				${
+					sketch.pieces.length > 1
+						? `<button type="button" class="btn-header btn-icon" data-piece-action="toggle-others" aria-pressed="${othersVisible}" title="${othersVisible ? 'Hide' : 'Show'} other pieces" aria-label="Show other pieces">${othersVisible ? '◉' : '○'}</button>`
+						: ''
+				}
 				<button type="button" class="btn-header btn-icon" data-piece-action="show-all" title="Show all pieces" aria-label="Show all pieces">⤢</button>
 				<button type="button" class="btn-header btn-icon" data-piece-action="add" title="Add piece" aria-label="Add piece">+</button>
 			</div>
@@ -70,6 +78,7 @@ export function bindPiecesPanel(
 		const action = button.dataset.pieceAction;
 		if (action === 'add') return actions.add();
 		if (action === 'show-all') return actions.showAll();
+		if (action === 'toggle-others') return actions.toggleOthers();
 		if (!id) return;
 		if (action === 'switch') actions.switchTo(id);
 		else if (action === 'duplicate') actions.add(id);

@@ -247,7 +247,7 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 ## Pattern pieces
 
-Done. Switching pieces starts a new undo history. The overlap warning compares
+Done except PCE-9. Switching pieces starts a new undo history. The overlap warning compares
 bounding boxes.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
@@ -263,6 +263,8 @@ bounding boxes.
 - **PCE-5 Piece list.** A list in the sidebar shows the pieces; from it the user adds, renames,
   duplicates, deletes, reorders and switches pieces. Editing works on the active piece; the other
   pieces are shown dimmed and cannot be selected.
+  A toggle in the list shows or hides the other pieces behind the one being edited; the choice is
+  the user's (stored in `localStorage`) and applies to every project.
 - **PCE-6 Parameters are shared.** Parameters (CON-6) belong to the project, so one measurement
   such as `waist` drives every piece. Constraints connect geometry within one piece only.
 - **PCE-7 Printing pieces.** The print dialog prints the pieces as the chosen page size's layout
@@ -270,6 +272,14 @@ bounding boxes.
 - **PCE-8 File version.** Pieces, sizes and pattern symbols (SYM) change the file payload: they
   need file version 4 and [file-schema.json](file-schema.json) updates. The upgrade from version 3 puts the whole sketch in
   one piece named "Piece 1", on all sizes, with no size range defined.
+- **PCE-9 Import pieces from another file (not yet implemented).** The user can import pattern
+  pieces from another project file. The app lists every piece in that file (a file from before
+  pieces, version 3 or earlier, counts as one piece), and the user picks which ones to bring in.
+  Each chosen piece is added to the current project as a new piece with its geometry, symbols and
+  saved view, placed on the sheet clear of the existing pieces, and the import is one undoable step.
+  Open question, to be decided later: how to resolve differences between the two files' size
+  ranges (SIZ-1) and parameters (PCE-6), such as a parameter both files define with different
+  values or sizes only one file has.
 
 ## Sizes
 

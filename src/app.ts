@@ -465,8 +465,17 @@ function initApp(options: SketcherOptions): void {
 	const snapshotIds = new WeakMap<object, number>();
 	let nextSnapshotId = 0;
 	let backdropKey = '';
+	// A view preference of the user, not of the project.
+	const OTHER_PIECES_KEY = 'sketcher.showOtherPieces';
+	let showOtherPieces = true;
+	try {
+		showOtherPieces = localStorage.getItem(OTHER_PIECES_KEY) !== 'false';
+	} catch {
+		// Storage can be off; show them.
+	}
 	const updatePieceBackdrop = () => {
 		const key = JSON.stringify([
+			showOtherPieces,
 			sketch.activePieceId,
 			sketch.pieces.map(p => [
 				p.id,
@@ -477,6 +486,10 @@ function initApp(options: SketcherOptions): void {
 		]);
 		if (key === backdropKey) return;
 		backdropKey = key;
+		if (!showOtherPieces) {
+			renderer.setPieceBackdrop('');
+			return;
+		}
 		renderer.setPieceBackdrop(
 			pieceBackdropMarkup(sketch, pieceSketch =>
 				buildSketchArtwork(pieceSketch, undefined, 1, { regions: false, dimensions: false, images: false })
@@ -514,6 +527,16 @@ function initApp(options: SketcherOptions): void {
 			const view = deletePiece(sketch, id, currentView());
 			if (wasActive) showView(view);
 			updateUndoRedoButtons();
+		},
+		othersVisible: () => showOtherPieces,
+		toggleOthers: () => {
+			showOtherPieces = !showOtherPieces;
+			try {
+				localStorage.setItem(OTHER_PIECES_KEY, String(showOtherPieces));
+			} catch {
+				// Not kept for next time; still applies now.
+			}
+			sketch.notify();
 		},
 		showAll: () => {
 			const base = sketch.pieces.find(p => p.id === sketch.activePieceId)!.placement;
