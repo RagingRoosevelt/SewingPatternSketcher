@@ -44,6 +44,8 @@ export const DRAWING_LINE_STYLES = {
 	hidden: { layer: 'hidden-lines', dash: [5, 3], canvasWidthFactor: 1, exportWidthFactor: 0.5 },
 	phantom: { layer: 'phantom-lines', dash: [12, 4, 2, 4, 2, 4], canvasWidthFactor: 1, exportWidthFactor: 0.5 },
 	cutting_plane: { layer: 'cutting-planes', dash: [9, 5, 1, 5], canvasWidthFactor: 2, exportWidthFactor: 1 },
+	fold: { layer: 'fold-lines', dash: [10, 3, 2, 3], canvasWidthFactor: 1, exportWidthFactor: 0.75 },
+	stitch: { layer: 'stitch-lines', dash: [3, 2], canvasWidthFactor: 1, exportWidthFactor: 0.5 },
 } as const satisfies Record<
 	DrawingLineType,
 	{ layer: string; dash: readonly number[]; canvasWidthFactor: number; exportWidthFactor: number }

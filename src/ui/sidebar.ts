@@ -1,3 +1,4 @@
+import { bindSymbolCard, renderSymbolCard } from './panels/symbolCard';
 import { bindPiecesPanel, renderPiecesPanel, type PieceActions } from './panels/piecesPanel';
 import { bindSizeMembershipCard, renderSizeMembershipCard } from './panels/sizeMembership';
 import { formatLengthWithUnit } from '../model/units';
@@ -107,6 +108,7 @@ export class Sidebar {
 
 				<!-- Selected item(s) inspector -->
 				${this.renderInspector(handlePointIds)}
+				${renderSymbolCard(this.sketch)}
 				${renderSizeMembershipCard(this.sketch)}
 
 				<!-- Primitives Tree (collapsed by default to save resources) -->
@@ -139,6 +141,7 @@ export class Sidebar {
 
 		this.bindEvents();
 		bindSizeMembershipCard(this.container, this.sketch);
+		bindSymbolCard(this.container, this.sketch);
 		bindPiecesPanel(this.container, this.sketch, this.pieceActions);
 	}
 

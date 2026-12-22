@@ -17,6 +17,8 @@ import {
 	EllipseTool,
 	SplineTool,
 	TextTool,
+	SymbolTool,
+	DartTool,
 } from './primitives';
 import {
 	TrimTool,
@@ -49,6 +51,9 @@ export function createToolMap(onReplaceImage?: (id: string) => void): Map<ToolTy
 		['ellipse', new EllipseTool('ellipse')],
 		['spline', new SplineTool('fit')],
 		['text', new TextTool()],
+		['symbol', new SymbolTool()],
+		['dart', new DartTool(false)],
+		['dart_double', new DartTool(true)],
 
 		// Modify
 		['trim', new TrimTool()],

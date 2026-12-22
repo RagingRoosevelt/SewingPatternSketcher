@@ -1,4 +1,5 @@
-export const DRAWING_LINE_TYPES = ['centerline', 'hidden', 'phantom', 'cutting_plane'] as const;
+// fold and stitch are sewing lines (SYM-10, SYM-11).
+export const DRAWING_LINE_TYPES = ['centerline', 'hidden', 'phantom', 'cutting_plane', 'fold', 'stitch'] as const;
 
 export type DrawingLineType = (typeof DRAWING_LINE_TYPES)[number];
 export type AuxiliaryLineType = 'construction' | DrawingLineType;

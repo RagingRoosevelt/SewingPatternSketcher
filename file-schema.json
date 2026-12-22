@@ -74,6 +74,19 @@
 			"$ref": "#/$defs/printLayouts",
 			"x-since": 4
 		},
+		"symbolSettings": {
+			"description": "SYM-6. Project symbol settings. Absent: the user's saved default.",
+			"type": "object",
+			"properties": {
+				"buttonStyle": {
+					"enum": [
+						"dots",
+						"x"
+					]
+				}
+			},
+			"x-since": 4
+		},
 		"sizeSettings": {
 			"$ref": "#/$defs/sizeSettings",
 			"x-since": 4
@@ -128,8 +141,11 @@
 				"hidden",
 				"phantom",
 				"cutting_plane",
+				"fold",
+				"stitch",
 				"spline_handle"
-			]
+			],
+			"description": "fold and stitch since version 4 (SYM-10, SYM-11)."
 		},
 		"roundCurveLineType": {
 			"enum": [
@@ -137,8 +153,11 @@
 				"construction",
 				"centerline",
 				"hidden",
-				"phantom"
-			]
+				"phantom",
+				"fold",
+				"stitch"
+			],
+			"description": "fold and stitch since version 4 (SYM-10, SYM-11)."
 		},
 		"entityType": {
 			"enum": [
@@ -239,6 +258,14 @@
 				},
 				"idCounter": {
 					"type": "integer"
+				},
+				"symbols": {
+					"description": "SYM-1. Pattern symbols, drawn from the points and lines they hold; a symbol whose geometry is missing is dropped.",
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/symbol"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -2196,6 +2223,198 @@
 					"type": "string"
 				}
 			}
+		},
+		"symbol": {
+			"oneOf": [
+				{
+					"description": "SYM-3, SYM-4, SYM-7, SYM-8. Drawn along a construction line.",
+					"type": "object",
+					"required": [
+						"id",
+						"type",
+						"lineId"
+					],
+					"properties": {
+						"id": {
+							"type": "string",
+							"minLength": 1
+						},
+						"type": {
+							"enum": [
+								"grainline",
+								"place_on_fold",
+								"buttonhole",
+								"lengthen"
+							]
+						},
+						"lineId": {
+							"type": "string",
+							"minLength": 1
+						},
+						"label": {
+							"description": "Printed along the symbol; place on fold and lengthen/shorten have default labels.",
+							"type": "string"
+						},
+						"keyhole": {
+							"description": "Buttonhole with a bar at the first end only.",
+							"type": "boolean"
+						},
+						"side": {
+							"description": "Place on fold: the bracket's side, 1 left of the line's direction, -1 right.",
+							"enum": [
+								1,
+								-1
+							]
+						}
+					}
+				},
+				{
+					"description": "SYM-5, SYM-6, SYM-12. Drawn at a point, squared to or along the curve it sits on.",
+					"type": "object",
+					"required": [
+						"id",
+						"type",
+						"pointId"
+					],
+					"properties": {
+						"id": {
+							"type": "string",
+							"minLength": 1
+						},
+						"type": {
+							"enum": [
+								"notch",
+								"button",
+								"scissors"
+							]
+						},
+						"pointId": {
+							"type": "string",
+							"minLength": 1
+						},
+						"curveId": {
+							"description": "The edge the point is on; gives the direction.",
+							"type": "string"
+						},
+						"count": {
+							"enum": [
+								1,
+								2,
+								3
+							]
+						},
+						"notchStyle": {
+							"enum": [
+								"triangle_out",
+								"triangle_in",
+								"slit"
+							]
+						},
+						"side": {
+							"description": "Notches: the side of the edge out of the piece, 1 left of its direction, -1 right.",
+							"enum": [
+								1,
+								-1
+							]
+						},
+						"diameter": {
+							"description": "Buttons, mm.",
+							"type": "number",
+							"exclusiveMinimum": 0
+						},
+						"flip": {
+							"description": "Scissors point the other way.",
+							"type": "boolean"
+						}
+					}
+				},
+				{
+					"description": "SYM-9. A dart template: the points of the geometry it made.",
+					"type": "object",
+					"required": [
+						"id",
+						"type",
+						"double",
+						"points",
+						"fold"
+					],
+					"properties": {
+						"id": {
+							"type": "string",
+							"minLength": 1
+						},
+						"type": {
+							"const": "dart"
+						},
+						"double": {
+							"description": "SYM-9c. Double-pointed: e1, e2 are the middle's sides, with a second apex and dart point.",
+							"type": "boolean"
+						},
+						"points": {
+							"type": "object",
+							"required": [
+								"e1",
+								"e2",
+								"mid",
+								"apex",
+								"point"
+							],
+							"properties": {
+								"e1": {
+									"type": "string",
+									"minLength": 1
+								},
+								"e2": {
+									"type": "string",
+									"minLength": 1
+								},
+								"mid": {
+									"type": "string",
+									"minLength": 1
+								},
+								"apex": {
+									"type": "string",
+									"minLength": 1
+								},
+								"point": {
+									"type": "string",
+									"minLength": 1
+								},
+								"apex2": {
+									"type": "string",
+									"minLength": 1
+								},
+								"point2": {
+									"type": "string",
+									"minLength": 1
+								}
+							}
+						},
+						"edges": {
+							"description": "The edge lines either side of the opening when the dart split a line.",
+							"type": "object",
+							"properties": {
+								"a": {
+									"type": "string",
+									"minLength": 1
+								},
+								"b": {
+									"type": "string",
+									"minLength": 1
+								}
+							}
+						},
+						"fold": {
+							"description": "SYM-9a. a: pressed toward e1's side, b: toward e2's, split: pressed open. The cap follows from it (SYM-9b).",
+							"enum": [
+								"a",
+								"b",
+								"split"
+							]
+						}
+					}
+				}
+			]
 		}
 	}
 }

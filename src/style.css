@@ -3389,3 +3389,17 @@ textarea.pattern-num-input {
 	color: var(--conflict-color, #dc2626);
 	font-size: 11px;
 }
+
+/* --- PATTERN SYMBOLS (SYM-1) --- */
+.symbol-layer {
+	color: var(--text-primary);
+}
+
+.symbol-layer path[stroke] {
+	stroke-width: 1.5px;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-layer .is-selected {
+	color: var(--cad-blue);
+}

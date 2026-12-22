@@ -8,3 +8,4 @@ export * from './polygon';
 export * from './ellipse';
 export * from './spline';
 export * from './text';
+export { SymbolTool, DartTool } from './symbol';

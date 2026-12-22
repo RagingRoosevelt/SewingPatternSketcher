@@ -21,6 +21,8 @@ import { bindPrintLayoutsDialog, printLayoutsDialogMarkup, type LayoutPiece } fr
 import { readExportedSvg } from './model/print/pdf';
 import { readPrintSettings } from './model/print/layout';
 import { defaultPrintLayouts } from './model/print/printLayouts';
+import { loadPreferredSymbolSettings } from './model/symbols';
+import { symbolSettingsSection } from './ui/symbolSettings';
 import {
 	bindUnitsSection,
 	loadPreferredDisplaySettings,
@@ -69,6 +71,8 @@ const LINE_TYPE_OPTIONS = [
 	{ type: 'hidden', label: 'Hidden Line' },
 	{ type: 'phantom', label: 'Phantom Line' },
 	{ type: 'cutting_plane', label: 'Cutting Plane' },
+	{ type: 'fold', label: 'Fold Line' },
+	{ type: 'stitch', label: 'Stitch Line' },
 ] as const;
 
 export interface SketcherApp {
@@ -124,6 +128,7 @@ function initApp(options: SketcherOptions): void {
 				),
 		},
 		seamAllowanceSection(() => sketch),
+		symbolSettingsSection(() => sketch),
 		sizesSection(() => sketch),
 	];
 
@@ -393,6 +398,7 @@ function initApp(options: SketcherOptions): void {
 			sketch.displaySettings,
 			sketch.printSettings,
 			sketch.printLayouts,
+			sketch.symbolSettings,
 			sketch.pieces,
 			sketch.activePieceId,
 		]);
@@ -831,6 +837,7 @@ function initApp(options: SketcherOptions): void {
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
 		sketch.printLayouts = defaultPrintLayouts();
+		sketch.symbolSettings = loadPreferredSymbolSettings();
 		const fresh = defaultPieces();
 		sketch.pieces = fresh.pieces;
 		sketch.activePieceId = fresh.activeId;

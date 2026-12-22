@@ -1,3 +1,10 @@
+import {
+	loadPreferredSymbolSettings,
+	readSymbols,
+	symbolAnchorsExist,
+	type PatternSymbol,
+	type SymbolSettings,
+} from './symbols';
 import type { CircleDistanceMode } from '../math/circleDistance';
 import { readPrintSettings, type PrintSettings } from './print/layout';
 import { defaultPieces, type PieceRecord } from './pieces';
@@ -264,6 +271,10 @@ export class SketchDocument {
 	splines = new ReferenceMap<SketchSpline>();
 	texts = new Map<string, SketchText>();
 	images = new Map<string, SketchImage>();
+	/** Pattern symbols (SYM-1): plain records drawn from the points and lines they hold. */
+	symbols = new Map<string, PatternSymbol>();
+	/** Project symbol settings (SYM-6), outside undo history. */
+	symbolSettings: SymbolSettings = loadPreferredSymbolSettings();
 	readonly externalReferences = new Map<string, ExternalReference>();
 	/** The host supplies geometry for the current external references here, before the sketch is solved again. */
 	onExternalReferencesChange?: () => void;
@@ -387,6 +398,10 @@ export class SketchDocument {
 
 	notify(): void {
 		this.hiddenBySizeCache = null;
+		// A symbol goes with the geometry it is drawn from.
+		for (const [id, symbol] of this.symbols) {
+			if (!symbolAnchorsExist(this, symbol)) this.symbols.delete(id);
+		}
 		if (this.updatingOffsets || this.solverCoordinator.isSolveDeferred) return;
 		this.solverCoordinator.refreshReferenceDimensions();
 		for (const listener of this.changeListeners) {
@@ -401,6 +416,7 @@ export class SketchDocument {
 			this.primitiveCollections.some(col => col.map.has(id)) ||
 			this.texts.has(id) ||
 			this.images.has(id) ||
+			this.symbols.has(id) ||
 			this.externalReferences.has(id) ||
 			this.constraints.has(id);
 
@@ -537,6 +553,11 @@ export class SketchDocument {
 			splines: [...this.splines.values()].map(spline => serializePrimitive(spline)),
 			texts: [...this.texts.values()].map(text => text.serialize()),
 			images: [...this.images.values()].map(image => ({ ...image })),
+			...(this.symbols.size && {
+				symbols: [...this.symbols.values()]
+					.filter(symbol => symbolAnchorsExist(this, symbol))
+					.map(symbol => structuredClone(symbol)),
+			}),
 			...(this.externalReferences.size && {
 				externalReferences: [...this.externalReferences.values()].map(reference => ({ ...reference })),
 			}),
@@ -561,6 +582,11 @@ export class SketchDocument {
 			this.images.set(image.id, { ...image });
 		}
 
+		this.symbols.clear();
+		for (const symbol of readSymbols(snapshot.symbols)) {
+			this.symbols.set(symbol.id, structuredClone(symbol));
+		}
+
 		this.externalReferences.clear();
 		for (const reference of snapshot.externalReferences ?? []) {
 			this.externalReferences.set(reference.id, { ...reference });
@@ -579,6 +605,7 @@ export class SketchDocument {
 			...this.primitiveCollections.map(col => col.map),
 			this.texts,
 			this.images,
+			this.symbols,
 			this.externalReferences,
 			this.constraints,
 		];

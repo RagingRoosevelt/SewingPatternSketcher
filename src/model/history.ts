@@ -1,3 +1,4 @@
+import type { PatternSymbol } from './symbols';
 import type { SketchImage } from './image';
 import type { ConstraintSnapshot } from '../solver/constraints/serialization';
 import type { SketchParameter } from '../math/expression';
@@ -30,6 +31,8 @@ export interface SketchSnapshot {
 	splines?: SplineSnapshot[];
 	texts?: TextSnapshot[];
 	images?: SketchImage[];
+	/** Since version 4 (SYM-1). */
+	symbols?: PatternSymbol[];
 	externalReferences?: ExternalReference[];
 	constraints: ConstraintSnapshot[];
 	parameters?: SketchParameter[];
@@ -49,6 +52,7 @@ type SnapshotCollection =
 	| 'splines'
 	| 'texts'
 	| 'images'
+	| 'symbols'
 	| 'externalReferences'
 	| 'constraints';
 type HistoryPatch = {
@@ -69,6 +73,7 @@ const SNAPSHOT_COLLECTIONS: readonly SnapshotCollection[] = [
 	'splines',
 	'texts',
 	'images',
+	'symbols',
 	'externalReferences',
 	'constraints',
 ];

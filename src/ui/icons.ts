@@ -1,3 +1,12 @@
+import symbolGrainline from '../assets/icons/symbol-grainline.svg?raw';
+import symbolFold from '../assets/icons/symbol-fold.svg?raw';
+import symbolNotch from '../assets/icons/symbol-notch.svg?raw';
+import symbolButton from '../assets/icons/symbol-button.svg?raw';
+import symbolButtonhole from '../assets/icons/symbol-buttonhole.svg?raw';
+import symbolLengthen from '../assets/icons/symbol-lengthen.svg?raw';
+import symbolScissors from '../assets/icons/symbol-scissors.svg?raw';
+import dartIcon from '../assets/icons/dart.svg?raw';
+import dartDouble from '../assets/icons/dart-double.svg?raw';
 import select from '../assets/icons/select.svg?raw';
 import pan from '../assets/icons/pan.svg?raw';
 import point from '../assets/icons/point.svg?raw';
@@ -215,4 +224,13 @@ export const ICONS = {
 	export: exportIcon,
 	open: openIcon,
 	parameters,
+	grainline: symbolGrainline,
+	place_on_fold: symbolFold,
+	notch: symbolNotch,
+	button: symbolButton,
+	buttonhole: symbolButtonhole,
+	lengthen: symbolLengthen,
+	scissors: symbolScissors,
+	dart: dartIcon,
+	dart_double: dartDouble,
 };

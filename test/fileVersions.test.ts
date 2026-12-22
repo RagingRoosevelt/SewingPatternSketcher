@@ -69,7 +69,9 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 	for (const [key, def] of Object.entries<{ 'x-since'?: number }>(schema.properties)) {
 		if ((def['x-since'] ?? 1) <= version) need(key, key in metadata);
 	}
-	for (const key of Object.keys(defs.snapshot.properties)) need(`snapshot.${key}`, key in snapshot);
+	for (const [key, def] of Object.entries<{ 'x-since'?: number }>(defs.snapshot.properties)) {
+		need(`snapshot.${key}`, key in snapshot, def);
+	}
 	for (const [collection, def] of Object.entries(COLLECTIONS)) {
 		for (const [key, keyDef] of Object.entries<{ 'x-since'?: number }>(defs[def].properties)) {
 			need(
@@ -141,6 +143,8 @@ describe('file versions', () => {
 		assertClose(sketch.pieces, data.pieces, 'pieces');
 		assert.ok(sketch.getAllParameters().some(p => p.sizeExpressions));
 		assert.deepEqual(sketch.printLayouts, data.printLayouts);
+		assert.deepEqual(sketch.symbolSettings, data.symbolSettings);
+		assert.equal(sketch.symbols.size, 9);
 	});
 
 	it('loads version 2 as version 1', () => {

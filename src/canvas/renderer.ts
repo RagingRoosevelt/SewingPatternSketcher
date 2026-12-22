@@ -1,3 +1,4 @@
+import { symbolsMarkup } from '../model/symbols';
 import { entitySizes, type SizedEntity } from '../model/sizes';
 import type { SnapIndicator } from './tools/types';
 import type { SvgExportDimensions } from '../model/io/svgIO';
@@ -86,6 +87,8 @@ export class SVGRenderer {
 	/** Inactive pattern pieces, dimmed and not pickable (PCE-5). */
 	private pieceGroup: SVGGElement;
 	private pieceMarkup = '';
+	/** Pattern symbols (SYM-1), drawn from their geometry in mm. */
+	private symbolGroup: SVGGElement;
 	private originAxisGroup: SVGGElement;
 	private referenceGeometryGroup: SVGGElement;
 	private geometryGroup: SVGGElement;
@@ -148,6 +151,7 @@ export class SVGRenderer {
 		this.referenceGeometryGroup = this.createGroup('reference-layer reference-geometry-layer', true);
 		this.geometryGroup = this.createGroup('geometry-layer');
 		this.textGroup = this.createGroup('text-layer');
+		this.symbolGroup = this.createGroup('symbol-layer', true);
 		this.regionHoverGroup = this.createGroup('region-hover-layer', true);
 		this.constraintGroup = this.createGroup('constraint-layer');
 		this.referencePointGroup = this.createGroup('reference-layer reference-point-layer', true);
@@ -215,6 +219,14 @@ export class SVGRenderer {
 		this.pieceGroup.setAttribute('transform', `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.zoom})`);
 		this.renderRegions(sketch, viewport, options.regionHoverPoint ?? null);
 		this.renderGeometry(sketch, viewport, options);
+		this.symbolGroup.setAttribute('transform', `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.zoom})`);
+		this.symbolGroup.innerHTML = symbolsMarkup(sketch, {
+			buttonStyle: sketch.symbolSettings.buttonStyle,
+			hiddenIds: options.hiddenEntityIds,
+			stroke: 'currentColor',
+			strokeWidth: 0.3,
+			selectedClass: 'is-selected',
+		}).markup;
 		this.textRotationGizmo = null;
 		this.textDragGizmo = null;
 		this.textGroup.innerHTML = '';

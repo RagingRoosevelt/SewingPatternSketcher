@@ -1,3 +1,4 @@
+import { readSymbolSettings, symbolsMarkup, type SymbolSettings } from '../symbols';
 import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
 import { readPieces, type PieceRecord } from '../pieces';
 import { composePieceArtwork, gradedArtwork } from '../pieceOperations';
@@ -39,6 +40,8 @@ export interface SketchFileMetadata {
 	printSettings?: PrintSettings;
 	/** Since version 4. */
 	printLayouts?: PrintLayouts;
+	/** Since version 4 (SYM-6). */
+	symbolSettings?: SymbolSettings;
 	/** Since version 4. */
 	sizeSettings?: SizeSettings;
 	/** Since version 4: every piece; the active one's geometry is snapshot. */
@@ -1034,6 +1037,20 @@ export function buildSketchArtwork(
 		}
 	}
 
+	// Pattern symbols (SYM-1) draw their own graphic; the points they sit on are not isolated points.
+	const symbols = includeSolid
+		? symbolsMarkup(sketch, {
+				buttonStyle: sketch.symbolSettings.buttonStyle,
+				hiddenIds: hidden,
+				stroke: SVG_EXPORT_STYLE.geometryStroke,
+				strokeWidth,
+			})
+		: null;
+	for (const [x, y] of symbols?.extent ?? []) bbox.addPoint({ x, y: -y });
+	for (const symbol of sketch.symbols.values()) {
+		if ('pointId' in symbol) usedPoints.add(symbol.pointId);
+	}
+
 	// Export isolated points
 	for (const pt of includeSolid ? sketch.points.values() : []) {
 		if (hidden.has(pt.id)) continue;
@@ -1076,6 +1093,8 @@ export function buildSketchArtwork(
 		const content = shapes.map(element => `    ${element}\n`).join('');
 		groups.push(`<g id="${layer}" transform="${scaleTransform}" stroke-dasharray="${pattern}">\n${content}  </g>`);
 	}
+
+	if (symbols?.markup) groups.push(`<g id="symbols" transform="${scaleTransform}">${symbols.markup}</g>`);
 
 	if (layers.dimensions && dimensions) {
 		groups.push(`<g id="dimensions" transform="${scaleTransform}">${dimensions.svg}</g>`);
@@ -1128,6 +1147,7 @@ export function exportSketchToSVG(
 		displaySettings: { ...sketch.displaySettings },
 		printSettings: sketch.printSettings,
 		printLayouts: sketch.printLayouts,
+		symbolSettings: sketch.symbolSettings,
 		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
 		pieces: sketch.pieces.map(piece => ({
 			...piece,
@@ -1161,6 +1181,7 @@ export function importSketchFromSVG(
 		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
 		sketch.printSettings = readPrintSettings(data.printSettings);
 		sketch.printLayouts = readPrintLayouts(data.printLayouts);
+		sketch.symbolSettings = readSymbolSettings(data.symbolSettings);
 		sketch.setSizeSettings(readSizeSettings(data.sizeSettings));
 		const { pieces, activeId } = readPieces(data.pieces, data.activePiece);
 		sketch.pieces = pieces;

@@ -76,6 +76,25 @@ const TOOLBAR_SECTIONS: ReadonlyArray<{
 		],
 	},
 	{
+		title: 'Pattern',
+		attr: 'data-tool',
+		items: [
+			{
+				key: 'symbol',
+				icon: ICONS.grainline,
+				title: 'Pattern Symbol: grainline, fold, notch, button…',
+				tooltip: 'Symbol',
+			},
+			{ key: 'dart', icon: ICONS.dart, title: 'Dart (click an edge, then the apex)', tooltip: 'Dart' },
+			{
+				key: 'dart_double',
+				icon: ICONS.dart_double,
+				title: 'Double-Pointed Dart (click both apexes)',
+				tooltip: 'Fisheye Dart',
+			},
+		],
+	},
+	{
 		title: 'Constraints',
 		attr: 'data-constraint',
 		items: [

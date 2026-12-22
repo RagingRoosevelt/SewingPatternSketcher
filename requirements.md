@@ -311,7 +311,13 @@ images come from one size only.
   draws each size's geometry in its own style (SIZ-5) and group (SIZ-6), so the sizes nest on one
   page.
 
-## Pattern symbols (not yet implemented)
+## Pattern symbols
+
+SYM-1 to SYM-12 are done, except: copying geometry does not copy its symbols, curved dart legs
+(contour darts, SYM-9) and moving a dart (SYM-9d) are not built, and a dart cap on a curved edge
+or on a dart not split from a line takes the edge as straight across the opening. Darts split
+lines only; constraints on the split line are dropped. Fold and stitch lines are line types (the
+line-type menu); a fold line's label is a text element. SYM-13 to SYM-15 are not yet implemented.
 
 - **SYM-1 Symbols are sketch elements.** Pattern symbols are elements of a pattern piece. They can
   be selected, moved, copied and deleted like other elements, can be put on chosen sizes (SIZ-2),

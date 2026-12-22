@@ -80,6 +80,9 @@ export type ToolType =
 	| 'transform'
 	| 'image'
 	| 'project'
+	| 'symbol'
+	| 'dart'
+	| 'dart_double'
 	| DrawingPrimitiveToolType
 	| ConstraintToolType;
 
