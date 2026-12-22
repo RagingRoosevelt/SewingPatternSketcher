@@ -301,7 +301,7 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 ## Pattern pieces
 
-Done. Switching pieces starts a new undo history.
+Done except PCE-12. Switching pieces starts a new undo history.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
   Front, Back, Sleeve, Facing). A new sketch starts with one piece.
@@ -349,6 +349,10 @@ Done. Switching pieces starts a new undo history.
   parallel edge of another size (co-linear), with a guide showing the snap. Nest all puts them
   back. The arrangement is saved with the piece and printed. Not yet: rotating a size within its
   group.
+- **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
+  to the project instead of one piece, and any piece's sketch can show them. They come in through
+  an import wizard with tools to set the image's orientation (for example a line that should be
+  level or plumb) and its scale (a known length on the image).
 
 ## Sizes
 

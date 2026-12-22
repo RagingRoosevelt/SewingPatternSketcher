@@ -5,7 +5,9 @@ here may move to another version, arrive in a different form, or not at all.
 
 ## Next version
 
-- Choices when importing pieces whose sizes or parameters differ from the project's.
+- Managing parameters and sizing when importing pattern pieces from other projects.
+- Project reference images, brought in with an import wizard for setting their orientation and
+  scale, and available in every piece's sketch.
 - Sizes turned, as well as moved, within a size group.
 - Reference pictures in printed PDFs.
 
