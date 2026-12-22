@@ -765,15 +765,9 @@ export class SolveCoordinator {
 	}
 
 	dragPoint(pointId: string, targetX: number, targetY: number): SolverResult {
-		const pt = this.sketch.points.get(pointId);
-		if (!pt || this.sketch.isPointFixed(pointId)) {
-			return this.solve();
-		}
-
 		// Apply axis locks before automatic spline tangents are seeded for the solve.
 		const target = this.getPointDragTarget(pointId, new Vec2(targetX, targetY));
-		pt.x = target.x;
-		pt.y = target.y;
+		if (!this.sketch.positionDraggedPoint(pointId, target)) return this.solve();
 
 		// Soft spring constraint pulls point to mouse position while preserving hard constraints.
 		const dragConstraint = new DragPointConstraint(pointId, target.x, target.y, 0.005);

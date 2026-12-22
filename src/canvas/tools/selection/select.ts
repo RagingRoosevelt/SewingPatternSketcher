@@ -627,10 +627,7 @@ export class SelectTool extends BaseTool {
 					if (snap && target && (host.sketch.isSplineHandlePoint(draggedPtId) || !target.equals(snap.worldPos))) {
 						host.sketch.dragPoint(draggedPtId, target.x, target.y);
 					} else if (snap && snap.id && (snap.type !== 'point' || snap.id !== draggedPtId)) {
-						const pt = host.sketch.getPoint(draggedPtId);
-						if (pt) {
-							pt.copy(snap.worldPos);
-						}
+						host.sketch.positionDraggedPoint(draggedPtId, snap.worldPos);
 						if (host.preDragSnapshot) {
 							host.sketch.beginTransactionWithSnapshot(host.preDragSnapshot);
 							host.preDragSnapshot = null;
@@ -642,10 +639,7 @@ export class SelectTool extends BaseTool {
 						host.sketch.commitTransaction();
 						solvedInTransaction = true;
 					} else if (snap?.type === 'grid') {
-						const pt = host.sketch.getPoint(draggedPtId);
-						if (pt && !host.sketch.isPointFixed(draggedPtId)) {
-							pt.copy(snap.worldPos);
-						}
+						host.sketch.positionDraggedPoint(draggedPtId, snap.worldPos);
 					}
 				}
 				if (!solvedInTransaction) host.sketch.solve();

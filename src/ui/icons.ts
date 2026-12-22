@@ -1,6 +1,7 @@
 import select from '../assets/icons/select.svg?raw';
 import pan from '../assets/icons/pan.svg?raw';
 import point from '../assets/icons/point.svg?raw';
+import lineMidpoint from '../assets/icons/line-midpoint.svg?raw';
 import line from '../assets/icons/line.svg?raw';
 import circle from '../assets/icons/circle.svg?raw';
 import circleCenter from '../assets/icons/circle-center.svg?raw';
@@ -107,6 +108,7 @@ export const ICONS = {
 	pan,
 	point,
 	line,
+	line_midpoint: lineMidpoint,
 	circle,
 	circle_center: circleCenter,
 	circle_2point: circle2Point,

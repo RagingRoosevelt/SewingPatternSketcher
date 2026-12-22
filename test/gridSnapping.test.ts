@@ -62,6 +62,75 @@ describe('Grid Snapping & Drag Precision', () => {
 		assert.equal(pt.y, 10, 'pt.y should be exactly 10');
 	});
 
+	it('dragging either endpoint moves the midpoint without shifting the other endpoint', () => {
+		const sketch = new SketchDocument();
+		const a = sketch.addPoint({ x: 0, y: 0 });
+		const b = sketch.addPoint({ x: 40, y: 0 });
+		const mid = sketch.addPoint({ x: 20, y: 0 });
+		const line = sketch.addLine(a.id, b.id);
+		sketch.addMidpointConstraint(mid.id, line.id);
+
+		for (const [moving, other] of [
+			[a, b],
+			[b, a],
+		]) {
+			const anchor = other.clone();
+			for (const target of [new Vec2(60, 30), new Vec2(15, -10), new Vec2(anchor.x - 5, anchor.y + 8)]) {
+				sketch.dragPoint(moving.id, target.x, target.y);
+				assert.ok(other.equals(anchor));
+				assert.ok(moving.equals(target));
+				assert.ok(mid.equals(new Vec2().midpoint(anchor, target)));
+			}
+			sketch.solve();
+			assert.ok(other.equals(anchor));
+		}
+		assert.equal(sketch.constraints.size, 1);
+	});
+
+	it('dragging a midpoint translates the whole line without snapping to its own geometry', () => {
+		const sketch = new SketchDocument();
+		const viewport = new Viewport(800, 600);
+		viewport.zoom = 4;
+		const a = sketch.addPoint({ x: 10, y: 12 });
+		const b = sketch.addPoint({ x: 30, y: 28 });
+		const mid = sketch.addPoint({ x: 20, y: 20 });
+		const line = sketch.addLine(a.id, b.id);
+		sketch.addMidpointConstraint(mid.id, line.id);
+
+		for (const p of [mid, a, b]) {
+			const snap = findSnapTarget(sketch, viewport, viewport.worldToScreen(p), {
+				activeTool: 'select',
+				isSnappingEnabled: true,
+				isSnapModifierPressed: false,
+				excludePointId: mid.id,
+				allowGrid: false,
+			});
+			assert.equal(snap, null);
+		}
+
+		for (const target of [new Vec2(20.5, 21), new Vec2(-10, 35), new Vec2(24, -17)]) {
+			sketch.dragPoint(mid.id, target.x, target.y);
+			assert.ok(mid.equals(target));
+			assert.ok(a.equals(new Vec2(target.x - 10, target.y - 8)));
+			assert.ok(b.equals(new Vec2(target.x + 10, target.y + 8)));
+		}
+		sketch.solve();
+		assert.ok(b.clone().sub(a).equals(new Vec2(20, 16)));
+		assert.equal(sketch.constraints.size, 1);
+	});
+
+	it('dragging an endpoint still mirrors the opposite end about a fixed midpoint', () => {
+		const sketch = new SketchDocument();
+		const a = sketch.addPoint({ x: -20, y: 0 });
+		const b = sketch.addPoint({ x: 20, y: 0 });
+		const line = sketch.addLine(a.id, b.id);
+		sketch.addMidpointConstraint('origin', line.id);
+		sketch.dragPoint(b.id, 30, 10);
+		sketch.solve();
+		assert.ok(b.distanceTo(new Vec2(30, 10)) < 1e-3);
+		assert.ok(a.distanceTo(new Vec2(-30, -10)) < 1e-3);
+	});
+
 	it('dragLine moves line endpoints exactly to target coordinates', () => {
 		const sketch = new SketchDocument();
 		const p1 = sketch.addPoint({ x: 0, y: 0 });
@@ -164,6 +233,9 @@ describe('Grid Snapping & Drag Precision', () => {
 			const interaction = new CanvasInteraction(fakeSvg, sketch, viewport, renderer);
 
 			const pt = sketch.addPoint({ x: 12.34, y: 15.67 });
+			const other = sketch.addPoint({ x: -25, y: 0 });
+			const mid = sketch.addPoint(new Vec2().midpoint(pt, other));
+			sketch.addMidpointConstraint(mid.id, sketch.addLine(pt.id, other.id).id);
 
 			// Simulate point drag
 			(interaction as any).isDraggingPoint = true;
@@ -181,6 +253,18 @@ describe('Grid Snapping & Drag Precision', () => {
 
 			assert.equal(pt.x, 25, 'Point X should snap exactly to grid 25');
 			assert.equal(pt.y, 20, 'Point Y should snap exactly to grid 20');
+			assert.ok(other.equals(new Vec2(-25, 0)));
+			assert.ok(mid.equals(new Vec2(0, 10)));
+
+			interaction.isDraggingPoint = true;
+			interaction.draggedPointId = mid.id;
+			interaction.dragPointStartWorld = mid.clone();
+			interaction.hasDragged = true;
+			const midScreen = viewport.worldToScreen({ x: 10, y: 15 });
+			(interaction as any).handleMouseUp({ clientX: midScreen.x + 1, clientY: midScreen.y, button: 0 });
+			assert.ok(mid.equals(new Vec2(10, 15)));
+			assert.ok(pt.equals(new Vec2(35, 25)));
+			assert.ok(other.equals(new Vec2(-15, 5)));
 
 			const points = [new Vec2(15, 40), new Vec2(30, 40), new Vec2(45, 55)].map(point => sketch.addPoint(point));
 			const spline = sketch.addFitSpline(points.map(point => point.id));
@@ -195,7 +279,7 @@ describe('Grid Snapping & Drag Precision', () => {
 			(interaction as any).hasDragged = true;
 			(interaction as any).handleMouseUp({ clientX: nearGrid.x + 1, clientY: nearGrid.y, button: 0 });
 			assert.deepEqual(new Vec2(points[1].x, points[1].y), new Vec2(20, 40));
-			assert.equal(sketch.constraints.size, 3);
+			assert.equal(sketch.constraints.size, 4);
 
 			const checkHandles = () => {
 				const expected = computeNaturalFitHandles(points);
@@ -221,7 +305,7 @@ describe('Grid Snapping & Drag Precision', () => {
 			(interaction as any).handleMouseUp({ clientX: handleTarget.x + 1, clientY: handleTarget.y, button: 0 });
 			assert.deepEqual(new Vec2(handle.x, handle.y), new Vec2(25, 50));
 			assert.deepEqual(new Vec2(points[1].x, points[1].y), new Vec2(20, 40));
-			assert.equal(sketch.constraints.size, 3);
+			assert.equal(sketch.constraints.size, 4);
 		} finally {
 			cleanupDoc();
 		}

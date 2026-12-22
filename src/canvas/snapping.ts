@@ -168,11 +168,17 @@ export function findSnapTarget(
 	let closestPointDist = pointSnapDistPx;
 	let foundPoint: SnapResult | null = null;
 
-	// A dragged spline point can move its own handles, so they cannot be snap targets.
+	// Geometry that moves with the dragged point cannot be a snap target.
 	const excludedSplineIds = new Set<string>();
-	const excludedHandleLineIds = new Set<string>();
-	const excludedHandlePointIds = new Set<string>();
+	const excludedLineIds = new Set<string>();
+	const excludedPointIds = new Set<string>();
 	if (excludePointId) {
+		for (const { line, midId } of sketch.getDragMidpointLines(excludePointId)) {
+			if (midId !== excludePointId) continue;
+			excludedLineIds.add(line.id);
+			excludedPointIds.add(line.p1Id);
+			excludedPointIds.add(line.p2Id);
+		}
 		for (const spline of sketch.splines.values()) {
 			const handles = (spline.tangentLineIds ?? []).map(id => sketch.lines.get(id));
 			if (
@@ -184,10 +190,10 @@ export function findSnapTarget(
 			excludedSplineIds.add(spline.id);
 			for (const line of handles) {
 				if (!line) continue;
-				excludedHandleLineIds.add(line.id);
+				excludedLineIds.add(line.id);
 				if (spline.splineType === 'fit') {
-					excludedHandlePointIds.add(line.p1Id);
-					excludedHandlePointIds.add(line.p2Id);
+					excludedPointIds.add(line.p1Id);
+					excludedPointIds.add(line.p2Id);
 				}
 			}
 		}
@@ -198,7 +204,7 @@ export function findSnapTarget(
 		isSnappingEnabled && alignment && !excludePointId ? alignmentSearch(viewport, screenPos, alignment) : undefined;
 
 	for (const pt of sketch.points.values()) {
-		if (pt.id === excludePointId || excludedHandlePointIds.has(pt.id)) continue;
+		if (pt.id === excludePointId || excludedPointIds.has(pt.id)) continue;
 		// If point belongs to a spline handle or control polygon, only snap if spline is selected or constraint tool active
 		let isHiddenSplinePoint = false;
 		if (!isConstraintTool(activeTool)) {
@@ -286,7 +292,7 @@ export function findSnapTarget(
 		}
 		if (prim.type === 'line') {
 			const line = prim as SketchLine;
-			if (excludedHandleLineIds.has(line.id)) continue;
+			if (excludedLineIds.has(line.id)) continue;
 			if (!isSplineHandleLineVisible(sketch, line, activeTool, selectedSplineIds)) continue;
 		}
 

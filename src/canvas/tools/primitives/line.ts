@@ -10,7 +10,10 @@ import { findLineDirectionSnap, type LineDirectionSnap } from '../../lineDirecti
 import { findLineGuides, type EqualLengthSnap, type LineSnap } from '../../lineGuideSnap';
 import { findCommonTangent, tangentOrigins, type CommonTangentSnap, type TangentSnap } from '../../lineTangentSnap';
 import { renderCuttingPlaneMarks } from '../../cuttingPlane';
+import { VariationToolPanel } from '../../../ui/panels/tools';
+import { dispatchToolModeChange } from '../modeChangeEvent';
 
+export type LineMode = 'two_point' | 'midpoint';
 type LineField = 'length' | 'angle';
 type LinePointer = Pick<ToolMouseEvent, 'world' | 'snap' | 'client'>;
 type LineGeometry = {
@@ -26,13 +29,57 @@ type LineGeometry = {
 export class LineTool extends BaseTool {
 	readonly id = 'line' as const;
 	readonly rendersSnapIndicator = true;
+	private _mode: LineMode;
+	onModeChange?: (mode: LineMode) => void;
+	onStateChange?: () => void;
+
+	constructor(initialMode: LineMode = 'two_point') {
+		super();
+		this._mode = initialMode;
+	}
+
+	get mode(): LineMode {
+		return this._mode;
+	}
+
+	setMode(mode: LineMode): void {
+		if (mode === this.mode) return;
+		this.cancel();
+		this._mode = mode;
+		dispatchToolModeChange('line', mode);
+		this.onModeChange?.(mode);
+		this.onStateChange?.();
+		this.ctx?.requestRender();
+	}
+
+	override readonly sidebarPanel = new VariationToolPanel<LineMode>({
+		title: 'Line Tool',
+		description: 'Select line creation method:',
+		dataAttribute: 'data-line-mode',
+		cancelButtonId: 'btn-line-cancel-icon',
+		modes: [
+			{ id: 'two_point', label: '2-Point', title: '2-Point Line (Alt+1)', iconName: 'line' },
+			{ id: 'midpoint', label: 'Midpoint', title: 'Midpoint Line (Alt+2)', iconName: 'line_midpoint' },
+		],
+		getCurrentMode: () => this.mode,
+		onSelectMode: mode => this.setMode(mode),
+		onCancel: () => this.ctx?.setTool('select'),
+		getHint: () => {
+			if (this.start) return '2. Click to place endpoint';
+			return this.mode === 'midpoint' ? '1. Click to place midpoint' : '1. Click to place start point';
+		},
+		bindStateChange: cb => {
+			this.onStateChange = cb;
+		},
+	});
+
 	readonly popup = new ToolPopup<LineField>({
 		className: 'line-popup',
 		fields: [
 			{ id: 'length', label: 'Length', type: 'dimension', unit: 'mm', lockable: true, defaultValue: 0 },
 			{ id: 'angle', label: 'Angle', type: 'dimension', unit: '°', lockable: true, defaultValue: 0 },
 		],
-		onKeyDown: e => this.onKeyDown(e),
+		onKeyDown: e => this.sidebarPanel.handleKeyDown(e) || this.onKeyDown(e),
 	});
 
 	// A new point picked on a round curve can slide to a common contact.
@@ -64,7 +111,12 @@ export class LineTool extends BaseTool {
 		const { world } = e;
 		const snap = this.initialSnap(world, e.snap);
 		sketch.beginTransaction();
-		if (snap?.type === 'circle' && snap.id && (!snap.feature || snap.feature.kind === 'quadrant')) {
+		if (
+			this.mode === 'two_point' &&
+			snap?.type === 'circle' &&
+			snap.id &&
+			(!snap.feature || snap.feature.kind === 'quadrant')
+		) {
 			this.startSegment(snap, e.client, !!(snap.reference || snap.feature));
 			return;
 		}
@@ -223,6 +275,9 @@ export class LineTool extends BaseTool {
 		if (this.ctx.isSnapModifierPressed) snap = null;
 		const length = this.popup.isLocked('length') ? this.popup.getNumericValue('length') : undefined;
 		const angle = this.popup.isLocked('angle') ? this.popup.getNumericValue('angle') : undefined;
+		// Snapping works from the first click to the cursor. Dimensions describe the whole line.
+		const lengthScale = this.mode === 'midpoint' ? 2 : 1;
+		const reach = length === undefined ? undefined : length / lengthScale;
 		const snapping = this.ctx.isSnappingEnabled !== false && !this.ctx.isSnapModifierPressed;
 		const canInfer = angle === undefined && snapping;
 		// A guide must not mask a tangent, extension, direction or equal-length inference.
@@ -234,11 +289,11 @@ export class LineTool extends BaseTool {
 		}
 		const guides =
 			snapping && length === undefined && (!snap || snap.type === 'grid')
-				? findLineGuides(this.ctx.sketch, this.ctx.viewport, world, start)
+				? findLineGuides(this.ctx.sketch, this.ctx.viewport, world, start, lengthScale)
 				: undefined;
 		if (guides?.extension && canInfer) snap = guides.extension;
 		const inference = canInfer
-			? findLineDirectionSnap(this.ctx.sketch, this.ctx.viewport, start, world, snap, length, this.origins)
+			? findLineDirectionSnap(this.ctx.sketch, this.ctx.viewport, start, world, snap, reach, this.origins)
 			: null;
 		let end: Vec2;
 		if (inference) {
@@ -247,7 +302,7 @@ export class LineTool extends BaseTool {
 		} else {
 			if (guides?.equal && snap?.type === 'grid') snap = null;
 			if (!snap && !guides?.equal) snap = aligned;
-			end = this.resolveEnd(start, world, snap, length, angle);
+			end = this.resolveEnd(start, world, snap, reach, angle);
 			if (snap && end.distanceTo(snap.worldPos) >= 1e-6) snap = null;
 		}
 		let equal = inference?.kind === 'tangent' ? undefined : guides?.equal;
@@ -256,12 +311,13 @@ export class LineTool extends BaseTool {
 			const axis = snap?.extensionFrom && end.clone().sub(snap.extensionFrom).normalize();
 			// Rescaling may slide along an extension, but must never pull a point off it.
 			if (direction && (!axis || Math.abs(direction.cross(axis)) < 1e-9)) {
-				end = start.clone().addScaledVector(direction, equal.length);
+				end = start.clone().addScaledVector(direction, equal.length / lengthScale);
 			} else equal = undefined;
 		}
 		if (snap && snap.worldPos !== end)
 			snap = { ...snap, worldPos: end, screenPos: this.ctx.viewport.worldToScreen(end) };
-		return { start, end, length, angle, inference, snap, equal };
+		const from = this.mode === 'midpoint' ? start.clone().multiplyScalar(2).sub(end) : start;
+		return { start: from, end, length, angle, inference, snap, equal };
 	}
 
 	private resolveEnd(start: Vec2, world: Vec2, snap: SnapResult | null, length?: number, angle?: number) {
@@ -285,7 +341,8 @@ export class LineTool extends BaseTool {
 		this.start = point;
 		this.startOnTarget = onTarget;
 		this.lastPointer = { world: this.getStartPoint()!, snap: null, client };
-		this.origins = tangentOrigins(this.ctx.sketch, this.lastPointer.world);
+		this.onStateChange?.();
+		this.origins = this.mode === 'midpoint' ? [] : tangentOrigins(this.ctx.sketch, this.lastPointer.world);
 		this.popup.resetField('length', 0);
 		this.popup.resetField('angle', 0);
 		if (this.popup.isOpen()) {
@@ -327,8 +384,9 @@ export class LineTool extends BaseTool {
 			this.ctx.requestRender();
 			return true;
 		}
-		const startId = typeof this.start === 'string' ? this.start : sketch.addPoint(start).id;
-		if (typeof this.start !== 'string') this.ctx.applySnapConstraintIfNeeded?.(startId, this.start);
+		const anchorId = typeof this.start === 'string' ? this.start : sketch.addPoint(start).id;
+		if (typeof this.start !== 'string') this.ctx.applySnapConstraintIfNeeded?.(anchorId, this.start);
+		const startId = this.mode === 'midpoint' ? sketch.addPoint(start).id : anchorId;
 		const hitAxis = snap?.type === 'line' && (snap.id === 'axis_x' || snap.id === 'axis_y');
 		const hitPrimitive =
 			snap?.type === 'point'
@@ -344,6 +402,7 @@ export class LineTool extends BaseTool {
 		}
 
 		const line = sketch.addLine(startId, endId, this.ctx.lineType);
+		if (this.mode === 'midpoint') sketch.addMidpointConstraint(anchorId, line.id);
 		if (angle !== undefined) {
 			this.constrainAngle(line.id, angle);
 		} else if (inference) {
@@ -370,7 +429,7 @@ export class LineTool extends BaseTool {
 		}
 		sketch.commitTransaction();
 
-		if (hitPrimitive || (inference?.kind === 'tangent' && inference.contact === 'end')) {
+		if (this.mode === 'midpoint' || hitPrimitive || (inference?.kind === 'tangent' && inference.contact === 'end')) {
 			this.resetDrawing();
 		} else {
 			sketch.beginTransaction();
@@ -394,6 +453,7 @@ export class LineTool extends BaseTool {
 
 	private resetDrawing(): void {
 		this.start = null;
+		this.onStateChange?.();
 		this.origins = [];
 		this.lastPointer = null;
 		this.popup.hide();

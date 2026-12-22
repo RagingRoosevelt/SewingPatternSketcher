@@ -350,6 +350,16 @@ describe('Line direction and length snaps', () => {
 		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['angle', 'equal_length']);
 	});
 
+	it('matches the full midpoint line length to a guide', () => {
+		const { sketch, tool } = scene();
+		tool.setMode('midpoint');
+		tool.onMouseDown(makeMouseEvent(-55, -45));
+		tool.onMouseMove(makeMouseEvent(-24.7, -4.6));
+		assert.equal(tool.popup.getNumericValue('length'), 100);
+		tool.onMouseDown(makeMouseEvent(-24.7, -4.6));
+		assert.deepEqual([...sketch.constraints.values()].map(c => c.type).sort(), ['equal_length', 'midpoint']);
+	});
+
 	it('respects the global toggle and Cmd/Ctrl at either end', () => {
 		for (const modifier of [false, true]) {
 			const { sketch, tool, ctx, event } = scene();
@@ -683,6 +693,97 @@ describe('Primitive Tools Creation', () => {
 		assert.equal(sketch.lines.size, 1);
 		assert.equal(sketch.points.size, 2);
 		assert.equal(lineTool.popup.getNumericValue('length'), 0);
+	});
+
+	it('LineTool switches modes cleanly and draws a single symmetric segment from an existing point', () => {
+		const sketch = new SketchDocument();
+		const center = sketch.addPoint(new Vec2(10, 20));
+		const tool = new LineTool();
+		tool.activate(createMockContext(sketch).ctx);
+		assert.equal(tool.mode, 'two_point');
+		tool.onMouseDown(makeMouseEvent(50, 60));
+		tool.setMode('midpoint');
+		assert.equal(sketch.points.size, 1);
+		assert.equal(tool.popup.isOpen(), false);
+
+		tool.onMouseDown(makeMouseEvent(10, 20, { type: 'point', id: center.id, worldPos: center, screenPos: center }));
+		tool.onMouseMove(makeMouseEvent(13, 24));
+		assert.equal(tool.popup.getNumericValue('length'), 10);
+		tool.onMouseDown(makeMouseEvent(13, 24));
+		const [line] = sketch.lines.values();
+		assert.equal(sketch.points.size, 3);
+		assert.ok(sketch.getPoint(line.p1Id)!.distanceTo(new Vec2(7, 16)) < 1e-6);
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(new Vec2(13, 24)) < 1e-6);
+		assert.ok([...sketch.constraints.values()].some(c => c instanceof MidpointConstraint));
+		assert.equal(tool.popup.isOpen(), false);
+		assert.equal(sketch.undo(), true);
+		assert.equal(sketch.points.size, 1);
+		assert.equal(sketch.lines.size, 0);
+	});
+
+	it('deletes a midpoint line and its unused center in one undo step', () => {
+		for (const method of ['selection', 'withConstraint', 'line', 'endpoint']) {
+			const sketch = new SketchDocument();
+			const tool = new LineTool('midpoint');
+			tool.activate(createMockContext(sketch).ctx);
+			tool.onMouseDown(makeMouseEvent(10, 20));
+			tool.onMouseDown(makeMouseEvent(13, 24));
+			const [line] = sketch.lines.values();
+			if (method === 'selection' || method === 'withConstraint') {
+				sketch.selectEntity(line.id, 'line');
+				if (method === 'withConstraint') {
+					const mid = [...sketch.constraints.values()].find(c => c instanceof MidpointConstraint)!;
+					sketch.selectEntity(mid.id, 'constraint', true);
+				}
+				sketch.deleteSelected();
+			} else {
+				sketch.removeEntity(method === 'line' ? line.id : line.p1Id);
+			}
+			assert.equal(sketch.lines.size, 0);
+			assert.equal(sketch.points.size, 0);
+			assert.equal(sketch.constraints.size, 0);
+			assert.ok(sketch.undo());
+			assert.equal(sketch.lines.size, 1);
+			assert.equal(sketch.points.size, 3);
+			assert.ok([...sketch.constraints.values()].some(c => c instanceof MidpointConstraint));
+			assert.ok(sketch.redo());
+			assert.equal(sketch.points.size, 0);
+		}
+	});
+
+	it('keeps a shared midpoint when either of two lines is deleted', () => {
+		for (const removeFirst of [true, false]) {
+			const sketch = new SketchDocument();
+			const tool = new LineTool('midpoint');
+			tool.activate(createMockContext(sketch).ctx);
+			tool.onMouseDown(makeMouseEvent(10, 20));
+			tool.onMouseDown(makeMouseEvent(13, 24));
+			const [line] = sketch.lines.values();
+			const mid = [...sketch.constraints.values()].find(c => c instanceof MidpointConstraint)!;
+			const branch = sketch.addLine(mid.midId, sketch.addPoint(new Vec2(30, 30)).id);
+			sketch.selectEntity(removeFirst ? line.id : branch.id, 'line');
+			sketch.deleteSelected();
+			assert.ok(sketch.points.has(mid.midId));
+			assert.equal(sketch.constraints.has(mid.id), !removeFirst);
+			assert.equal(sketch.lines.size, 1);
+		}
+	});
+
+	it('LineTool applies typed length and angle to the full midpoint line', () => {
+		const sketch = new SketchDocument();
+		const tool = new LineTool('midpoint');
+		tool.activate(createMockContext(sketch).ctx);
+		tool.onMouseDown(makeMouseEvent(10, 20));
+		tool.popup.setValue('length', '60 / 2');
+		tool.popup.setLocked('length', true, true);
+		tool.popup.setValue('angle', '-90');
+		tool.popup.setLocked('angle', true, true);
+		tool.popup.onKeyDown?.({ key: 'Enter', preventDefault() {}, stopPropagation() {} } as KeyboardEvent);
+
+		const [line] = sketch.lines.values();
+		assert.ok(sketch.getPoint(line.p1Id)!.distanceTo(new Vec2(10, 35)) < 1e-6);
+		assert.ok(sketch.getPoint(line.p2Id)!.distanceTo(new Vec2(10, 5)) < 1e-6);
+		assert.equal(sketch.getDistanceConstraint(line.p1Id, line.p2Id)?.expression, '60 / 2');
 	});
 
 	it('LineTool continues through axes and standalone points and stops at attached geometry', () => {

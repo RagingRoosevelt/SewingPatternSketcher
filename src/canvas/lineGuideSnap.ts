@@ -8,7 +8,13 @@ export type LineSnap = SnapResult & { extensionFrom?: Vec2 };
 export type EqualLengthSnap = { lineId: string; length: number };
 
 /** Search visible lines once. Before the first click only extensions are available. */
-export function findLineGuides(sketch: SketchDocument, viewport: Viewport, cursor: Vec2, start?: Vec2) {
+export function findLineGuides(
+	sketch: SketchDocument,
+	viewport: Viewport,
+	cursor: Vec2,
+	start?: Vec2,
+	lengthScale = 1
+) {
 	const { zoom } = viewport;
 	const min = viewport.screenToWorld({ x: 0, y: viewport.height });
 	const max = viewport.screenToWorld({ x: viewport.width, y: 0 });
@@ -27,7 +33,7 @@ export function findLineGuides(sketch: SketchDocument, viewport: Viewport, curso
 			if (!a || !b) continue;
 			const length = a.distanceTo(b);
 			if (length < 1e-9) continue;
-			const error = Math.abs(length - span);
+			const error = Math.abs(length / lengthScale - span);
 			const matchLength = start && span * zoom > SNAP_POINT_DISTANCE_PX && error <= lengthError + 1e-9;
 			const foot = projectPointOntoLine(cursor, a, b);
 			const from = foot.t < 0 ? a : foot.t > 1 ? b : undefined;

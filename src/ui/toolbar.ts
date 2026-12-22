@@ -117,6 +117,10 @@ const TOOLBAR_SECTIONS: ReadonlyArray<{
 ];
 
 const TOOL_MODE_BUTTONS: Readonly<Record<string, Readonly<Record<string, ToolModeButtonMeta>>>> = {
+	line: {
+		two_point: { icon: ICONS.line, title: 'Line (L)' },
+		midpoint: { icon: ICONS.line_midpoint, title: 'Midpoint Line (L)' },
+	},
 	arc: {
 		center: { icon: ICONS.arc_center, title: 'Centerpoint Arc (A)', tooltip: 'Center Arc (A)' },
 		three_point: { icon: ICONS.arc, title: '3-Point Arc (A)' },

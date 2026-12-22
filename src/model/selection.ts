@@ -216,13 +216,19 @@ export function deleteSelected(sketch: SketchDocument, options?: { deleteConstra
 		sketch.constraints.delete(jId);
 		sketch.selection.constraintIds.delete(jId);
 	}
-	for (const id of selectedConstraints) sketch.removeConstraint(id);
+	// Line deletion needs its midpoint relation to find the center even when both are selected.
+	const selectedMidpoints: string[] = [];
+	for (const id of selectedConstraints) {
+		if (sketch.constraints.get(id)?.type === 'midpoint') selectedMidpoints.push(id);
+		else sketch.removeConstraint(id);
+	}
 	for (const group of [...curveSelectionGroups, selectedTexts, filteredPoints]) {
 		for (const id of group) sketch.removeEntity(id);
 	}
 	for (const id of extraCreatedEntityIds) {
 		if (sketch.hasOwnPrimitive(id)) sketch.removeEntity(id);
 	}
+	for (const id of selectedMidpoints) sketch.removeConstraint(id);
 
 	sketch.resetFitSplineTangents(selectedLines, selectedPoints);
 

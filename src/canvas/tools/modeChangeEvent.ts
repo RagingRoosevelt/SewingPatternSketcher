@@ -1,4 +1,5 @@
 export type ModeAwareToolId =
+	| 'line'
 	| 'arc'
 	| 'polygon'
 	| 'circle'

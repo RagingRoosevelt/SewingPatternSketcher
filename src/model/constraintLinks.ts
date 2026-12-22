@@ -277,6 +277,10 @@ export function isPointUsed(sketch: SketchDocument, pointId: string): boolean {
 	for (const prim of sketch.getCurvePrimitives()) {
 		if (prim.getPointIds(sketch).includes(pointId)) return true;
 	}
+	// A line stores only its endpoints. Its midpoint can also be another curve's endpoint.
+	for (const c of sketch.constraints.values()) {
+		if (c instanceof MidpointConstraint && c.midId === pointId && sketch.getLineBetween(c.p1Id, c.p2Id)) return true;
+	}
 	return false;
 }
 
@@ -296,7 +300,6 @@ export function isPointAttachedToCurve(sketch: SketchDocument, pointId: string):
 	return sketch.getConstraintsForEntity('point', pointId).some(c => {
 		if (c instanceof PointOnLineConstraint) return !!sketch.getLineBetween(c.lineP1Id, c.lineP2Id);
 		if (isPointOnCurveConstraint(c)) return true;
-		if (c instanceof MidpointConstraint) return c.midId === pointId && !!sketch.getLineBetween(c.p1Id, c.p2Id);
 		if (c instanceof CoincidentConstraint) return sketch.isPointUsed(c.p1Id === pointId ? c.p2Id : c.p1Id);
 		return false;
 	});

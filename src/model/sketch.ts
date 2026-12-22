@@ -25,7 +25,7 @@ import {
 	type TangentLineCircleConstraint,
 	type TangentCircleCircleConstraint,
 	type ConcentricConstraint,
-	type MidpointConstraint,
+	MidpointConstraint,
 	type AngleConstraint,
 	type PointToLineDistanceConstraint,
 	type SymmetryConstraint,
@@ -1381,6 +1381,18 @@ export class SketchDocument {
 	}
 
 	// --- Deletion with cascade ---
+	private detachLineMidpoints(line: SketchLine, candidates: Set<string>): void {
+		if (line.isSplineHandle) return;
+		for (const c of this.constraints.values()) {
+			if (!(c instanceof MidpointConstraint) || !matchesEndpoints(c.p1Id, c.p2Id, line.p1Id, line.p2Id)) continue;
+			// The constraint stores endpoint IDs, so another line may still use it.
+			if (this.getLineBetween(line.p1Id, line.p2Id)) return;
+			this.constraints.delete(c.id);
+			this.selection.constraintIds.delete(c.id);
+			candidates.add(c.midId);
+		}
+	}
+
 	removeEntity(id: string, keepPointIds?: ReadonlySet<string>): void {
 		const reference = this.getExternalReference(id);
 		if (reference) {
@@ -1426,6 +1438,7 @@ export class SketchDocument {
 					if (ptIds.includes(id)) {
 						for (const ptId of ptIds) candidatePointIds.add(ptId);
 						col.map.delete(primId);
+						if (prim instanceof SketchLine) this.detachLineMidpoints(prim, candidatePointIds);
 						this.selection[col.selectionKey].delete(primId);
 					}
 				}
@@ -1440,6 +1453,7 @@ export class SketchDocument {
 				candidatePointIds.add(ptId);
 			}
 			targetCol.map.delete(id);
+			if (prim instanceof SketchLine) this.detachLineMidpoints(prim, candidatePointIds);
 			this.selection[targetCol.selectionKey].delete(id);
 		}
 
@@ -1523,6 +1537,36 @@ export class SketchDocument {
 
 	getPointDragTarget(pointId: string, target: Vec2): Vec2 {
 		return this.solverCoordinator.getPointDragTarget(pointId, target);
+	}
+
+	*getDragMidpointLines(pointId: string): IterableIterator<{ line: SketchLine; midId: string }> {
+		for (const c of this.constraints.values()) {
+			if (!(c instanceof MidpointConstraint) || c.isReference || c.ratio !== 0.5) continue;
+			if (c.midId !== pointId && c.p1Id !== pointId && c.p2Id !== pointId) continue;
+			const line = this.getLineBetween(c.p1Id, c.p2Id);
+			if (line && !line.isSplineHandle) yield { line, midId: c.midId };
+		}
+	}
+
+	/** Seed the same geometry for interactive dragging and the final snap before solving. */
+	positionDraggedPoint(pointId: string, target: Vec2): boolean {
+		const point = this.points.get(pointId);
+		if (!point || this.isPointFixed(pointId)) return false;
+		point.copy(target);
+		for (const { line, midId } of this.getDragMidpointLines(pointId)) {
+			const a = this.points.get(line.p1Id);
+			const b = this.points.get(line.p2Id);
+			if (!a || !b) continue;
+			if (midId === pointId) {
+				if (this.isPointFixed(a.id) || this.isPointFixed(b.id)) continue;
+				const half = b.clone().sub(a).multiplyScalar(0.5);
+				a.copy(point).sub(half);
+				b.copy(point).add(half);
+			} else if (!this.isPointFixed(midId)) {
+				this.points.get(midId)?.midpoint(a, b);
+			}
+		}
+		return true;
 	}
 
 	dragPoint(pointId: string, targetX: number, targetY: number): SolverResult {
