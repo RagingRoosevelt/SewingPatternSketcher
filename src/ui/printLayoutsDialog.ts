@@ -1,4 +1,4 @@
-import { PAPERS, POINTS_PER_MM, readPrintSettings, type PrintSettings } from '../model/print/layout';
+import { PAPERS, POINTS_PER_MM, readPrintSettings, type PageLayout, type PrintSettings } from '../model/print/layout';
 import { planPrint, type PrintArtwork } from '../model/print/pdf';
 import {
 	completePlacements,
@@ -160,6 +160,7 @@ export function bindPrintLayoutsDialog(
 		return node;
 	};
 
+	let drag: { id: string; x: number; y: number; start: LayoutPlacement; moved: boolean } | null = null;
 	const render = () => {
 		const l = layout();
 		const s = l.settings;
@@ -174,17 +175,26 @@ export function bindPrintLayoutsDialog(
 			b.disabled = !piece;
 		});
 		map.replaceChildren();
-		const size = pageSize(layouts, l.pageId);
-		const art = composeLayoutArtwork(l, pieces);
-		const plan = size && planPrint(art, layoutPrintSettings(l, readPrintSettings(getSettings())), size);
-		if (!plan) {
-			caption.textContent = 'The margins leave no room on the page.';
-			return;
+		// While a piece is dragged the pages and the map's scale hold still; they follow on release.
+		let grid = drag ? frozenGrid : null;
+		if (!grid) {
+			const size = pageSize(layouts, l.pageId);
+			const art = composeLayoutArtwork(l, pieces);
+			const plan = size && planPrint(art, layoutPrintSettings(l, readPrintSettings(getSettings())), size);
+			if (!plan) {
+				caption.textContent = 'The margins leave no room on the page.';
+				return;
+			}
+			const P = plan.layout;
+			grid = {
+				L: P,
+				width: Math.max((P.cols - 1) * P.step[0] + P.cw, plan.width),
+				height: Math.max((P.rows - 1) * P.step[1] + P.ch, plan.height),
+			};
+			frozenGrid = grid;
 		}
-		const L = plan.layout;
+		const { L, width, height } = grid;
 		const k = POINTS_PER_MM;
-		const width = Math.max((L.cols - 1) * L.step[0] + L.cw, plan.width);
-		const height = Math.max((L.rows - 1) * L.step[1] + L.ch, plan.height);
 		map.setAttribute('viewBox', `-8 -8 ${width + 16} ${height + 16}`);
 		for (let r = 0; r < L.rows; r++) {
 			for (let c = 0; c < L.cols; c++) {
@@ -348,7 +358,7 @@ export function bindPrintLayoutsDialog(
 		b.addEventListener('click', () => rotateSelected(Number(b.dataset.rotate)));
 	});
 
-	let drag: { id: string; x: number; y: number; start: LayoutPlacement; moved: boolean } | null = null;
+	let frozenGrid: { L: PageLayout; width: number; height: number } | null = null;
 	const toMap = (e: PointerEvent) => {
 		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
 		return { x: point.x, y: point.y };
