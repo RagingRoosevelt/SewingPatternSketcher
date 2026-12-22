@@ -1,3 +1,4 @@
+import { dartParts, type DartSymbol } from '../model/symbols';
 import { bindSymbolCard, renderSymbolCard } from './panels/symbolCard';
 import { bindPiecesPanel, renderPiecesPanel, type PieceActions } from './panels/piecesPanel';
 import { bindSizeMembershipCard, renderSizeMembershipCard } from './panels/sizeMembership';
@@ -62,6 +63,8 @@ export class Sidebar {
 	private interaction?: CanvasInteraction;
 	private isPrimitivesExpanded = false;
 	private isConstraintsExpanded = false;
+	/** Points and lines that belong to a dart, listed as the dart (SYM-9). */
+	private dartPartIds = new Set<string>();
 	private hoveredSelectedTargetId: string | null = null;
 	private suppressRender = false;
 
@@ -98,6 +101,7 @@ export class Sidebar {
 		}
 
 		const handlePointIds = this.getSplineHandlePointIds();
+		this.dartPartIds = this.getDartPartIds();
 		const images = [...this.sketch.images.values()];
 		const totalPrimitives = this.getPrimitivesCount(handlePointIds);
 
@@ -163,6 +167,19 @@ export class Sidebar {
 		return handleIds;
 	}
 
+	private darts(): DartSymbol[] {
+		return [...this.sketch.symbols.values()].filter((s): s is DartSymbol => s.type === 'dart');
+	}
+
+	private getDartPartIds(): Set<string> {
+		const ids = new Set<string>();
+		for (const dart of this.darts()) {
+			const { pointIds, lineIds } = dartParts(this.sketch, dart);
+			for (const id of [...pointIds, ...lineIds]) ids.add(id);
+		}
+		return ids;
+	}
+
 	private getPrimitivesCount(handlePointIds: Set<string>): number {
 		let splineHandleLines = 0;
 		if (this.sketch.splines.size > 0) {
@@ -171,6 +188,8 @@ export class Sidebar {
 			}
 		}
 		return (
+			this.darts().length -
+			this.dartPartIds.size +
 			this.sketch.points.size -
 			handlePointIds.size +
 			(this.sketch.lines.size - splineHandleLines) +
@@ -208,8 +227,10 @@ export class Sidebar {
 	}
 
 	private renderPrimitivesTreeList(handlePointIds: Set<string>, totalPrimitives: number, imagesCount: number): string {
-		const points = [...this.sketch.points.values()].filter(p => !handlePointIds.has(p.id));
-		const lines = [...this.sketch.lines.values()].filter(l => !l.isSplineHandle);
+		const points = [...this.sketch.points.values()].filter(
+			p => !handlePointIds.has(p.id) && !this.dartPartIds.has(p.id)
+		);
+		const lines = [...this.sketch.lines.values()].filter(l => !l.isSplineHandle && !this.dartPartIds.has(l.id));
 		const circles = [...this.sketch.circles.values()];
 		const arcs = [...this.sketch.arcs.values()];
 		const ellipses = [...this.sketch.ellipses.values()];
@@ -219,6 +240,18 @@ export class Sidebar {
 
 		return `
 			<div class="tree-list">
+				${this.darts()
+					.map(
+						d => `
+				<div class="tree-item" data-dart-id="${d.id}">
+					<div class="tree-item-info">
+						<span class="tree-icon">${d.double ? ICONS.dart_double : ICONS.dart}</span>
+						<span class="tree-name">${d.id}</span>
+						<span class="tree-meta">${d.double ? 'Double-pointed dart' : 'Dart'}</span>
+					</div>
+				</div>`
+					)
+					.join('')}
 				${texts.map(t => this.renderTextItem(t)).join('')}
 				${splines.map(s => this.renderSplineItem(s)).join('')}
 				${lines.map(l => this.renderLineItem(l)).join('')}
@@ -792,6 +825,20 @@ export class Sidebar {
 					this.sketch.selectEntity(entityId, entityType, false);
 				}
 			});
+		});
+
+		// A dart is one entry that selects all its parts; they stay separate elements for constraints.
+		// shortcut: no delete button, since deleting its corner points would take the split edge with them.
+		const dartSelection = (id: string) => {
+			const dart = this.sketch.symbols.get(id);
+			if (dart?.type !== 'dart') return;
+			const { pointIds, lineIds } = dartParts(this.sketch, dart);
+			this.sketch.clearSelection();
+			for (const p of pointIds) this.sketch.selectEntity(p, 'point', true);
+			for (const l of lineIds) this.sketch.selectEntity(l, 'line', true);
+		};
+		this.container.querySelectorAll<HTMLElement>('.tree-item[data-dart-id]').forEach(item => {
+			item.addEventListener('click', () => dartSelection(item.getAttribute('data-dart-id')!));
 		});
 
 		// Delete buttons

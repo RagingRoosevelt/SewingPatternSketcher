@@ -81,7 +81,9 @@ marked "not yet implemented".
   (purple for point motion, orange for adjustable radii).
 - **CON-9 Inspector.** A sidebar inspector edits properties of the selected entity or constraint.
   Below it, collapsible lists (closed by default) show every primitive and every constraint, with
-  their values; clicking an entry selects it, and each has a delete button.
+  their values; clicking an entry selects it, and each has a delete button. A dart (SYM-9) is listed
+  as one primitive, not as its points and lines; clicking it selects all its parts, which stay
+  separate elements that can be constrained and dimensioned one by one. It has no delete button.
 
 ## Snapping and inference
 

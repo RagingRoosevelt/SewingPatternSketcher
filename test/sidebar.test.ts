@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { register } from 'node:module';
+import { addDart } from '../src/model/symbols';
 import { SketchDocument } from '../src/model/sketch';
 import { OffsetConstraint } from '../src/solver/constraints';
 
@@ -170,6 +171,28 @@ describe('Sidebar', () => {
 		container.querySelector('#primitives-tree-toggle')!.click();
 		assert.ok(container.innerHTML.includes('aria-expanded="false"'));
 		assert.equal(container.querySelectorAll('.tree-item[data-type]').length, 0);
+	});
+
+	it('lists a dart as one primitive that selects all its parts', () => {
+		const sketch = new SketchDocument();
+		const p1 = sketch.addPoint({ x: 0, y: 0 });
+		const p2 = sketch.addPoint({ x: 200, y: 0 });
+		const edge = sketch.addLine(p1.id, p2.id);
+		const dart = addDart(sketch, { x: 90, y: 0 }, { x: 100, y: -80 }, 20, edge.id)!;
+
+		const container = createSidebarContainer();
+		new Sidebar(container, sketch);
+		// Two corners, the two edge parts and the dart.
+		assert.ok(container.innerHTML.includes('Primitives (5)'));
+		container.querySelector('#primitives-tree-toggle')!.click();
+		assert.equal(container.querySelectorAll('.tree-item[data-dart-id]').length, 1);
+		assert.equal(container.querySelector(`.tree-item[data-id="${dart.points.point}"]`), null);
+
+		container.querySelector<HTMLElement>(`.tree-item[data-dart-id="${dart.id}"]`)!.click();
+		assert.ok(sketch.selection.pointIds.has(dart.points.apex));
+		assert.ok(sketch.selection.lineIds.size >= 5);
+		// The parts stay their own elements: still constrainable one by one.
+		assert.ok(sketch.points.has(dart.points.point));
 	});
 
 	it('lists every constraint in a collapsed Constraints tree', () => {

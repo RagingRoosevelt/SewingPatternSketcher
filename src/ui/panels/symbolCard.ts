@@ -55,7 +55,7 @@ export function renderSymbolCard(sketch: SketchDocument): string {
 export function bindSymbolCard(container: HTMLElement, sketch: SketchDocument): void {
 	const card = container.querySelector<HTMLElement>('#symbol-card');
 	if (!card) return;
-	const id = card.dataset.symbolId!;
+	const id = card.getAttribute('data-symbol-id')!;
 	card.addEventListener('keydown', e => e.stopPropagation());
 	card.addEventListener('change', e => {
 		const target = e.target as HTMLInputElement | HTMLSelectElement;
