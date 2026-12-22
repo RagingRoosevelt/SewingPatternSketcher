@@ -91,7 +91,7 @@ export class ConstraintPanel implements ISidebarPanel {
 			<div class="pattern-param-row">
 				<label class="pattern-param-label" for="${f.id}">${f.label}</label>
 				<div class="pattern-input-suffix-wrapper">
-					<input type="${type}" id="${f.id}" value="${val}" ${minAttr} ${maxAttr} ${stepAttr} class="pattern-num-input" />
+					<input type="${type}" id="${f.id}" value="${val}" ${minAttr} ${maxAttr} ${stepAttr} class="pattern-num-input"${type === 'text' ? ' data-expression autocomplete="off" spellcheck="false"' : ''} />
 					${f.unit ? `<span class="pattern-input-suffix">${isLengthField(f.unit) ? lengthSuffix() : f.unit}</span>` : ''}
 				</div>
 			</div>
