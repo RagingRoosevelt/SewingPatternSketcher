@@ -2320,9 +2320,9 @@ textarea.pattern-num-input {
 
 /* --- PRINT DIALOG --- */
 .svg-export-dialog.print-dialog {
-	width: 980px;
-	/* At least 80% of the window, so the preview has room. */
-	min-height: 80dvh;
+	/* 90% of the window, up to 1000 × 800, so the preview has room. */
+	width: min(90vw, 1000px);
+	height: min(90dvh, 800px);
 }
 
 .print-dialog[open] {
@@ -2336,7 +2336,8 @@ textarea.pattern-num-input {
 }
 
 .print-dialog .print-pages {
-	grid-template-rows: auto 1fr auto;
+	display: flex;
+	flex-direction: column;
 }
 
 .print-layout {
@@ -2375,7 +2376,7 @@ textarea.pattern-num-input {
 
 .print-preview {
 	width: 100%;
-	height: 100%;
+	flex: 1;
 	min-height: 340px;
 	border: 1px solid var(--border-color);
 	border-radius: 6px;
