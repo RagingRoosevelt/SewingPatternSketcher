@@ -61,6 +61,7 @@ export class Sidebar {
 	private sketch: SketchDocument;
 	private interaction?: CanvasInteraction;
 	private isPrimitivesExpanded = false;
+	private isConstraintsExpanded = false;
 	private hoveredSelectedTargetId: string | null = null;
 	private suppressRender = false;
 
@@ -126,6 +127,7 @@ export class Sidebar {
 					</button>
 					${this.isPrimitivesExpanded ? this.renderPrimitivesTreeList(handlePointIds, totalPrimitives, images.length) : ''}
 				</div>
+				${this.renderConstraintsTree()}
 				${
 					images.length
 						? `
@@ -179,6 +181,30 @@ export class Sidebar {
 			this.sketch.splines.size +
 			this.sketch.texts.size
 		);
+	}
+
+	/** Every user-facing constraint, collapsed by default like the primitives tree. */
+	private renderConstraintsTree(): string {
+		const constraints = [...this.sketch.constraints.values()].filter(
+			c => c.type !== 'arc_endpoints' && c.type !== 'elliptical_arc_endpoints' && !c.isInternalConstraint?.(this.sketch)
+		);
+		return `
+			<div class="tree-group ${this.isConstraintsExpanded ? 'is-expanded' : 'is-collapsed'}">
+				<button type="button" class="tree-header tree-toggle-btn" id="constraints-tree-toggle" aria-expanded="${this.isConstraintsExpanded}">
+					<span class="tree-title">
+						<span class="tree-chevron">${CHEVRON_DOWN_SVG}</span>
+						Constraints (${constraints.length})
+					</span>
+				</button>
+				${
+					this.isConstraintsExpanded
+						? `<div class="tree-list">${
+								constraints.map(c => this.renderConstraintItem(c)).join('') ||
+								'<div class="tree-empty">No constraints yet.</div>'
+							}</div>`
+						: ''
+				}
+			</div>`;
 	}
 
 	private renderPrimitivesTreeList(handlePointIds: Set<string>, totalPrimitives: number, imagesCount: number): string {
@@ -651,6 +677,10 @@ export class Sidebar {
 		// Collapsible Primitives tree toggle
 		this.container.querySelector<HTMLButtonElement>('#primitives-tree-toggle')?.addEventListener('click', () => {
 			this.isPrimitivesExpanded = !this.isPrimitivesExpanded;
+			this.render();
+		});
+		this.container.querySelector<HTMLButtonElement>('#constraints-tree-toggle')?.addEventListener('click', () => {
+			this.isConstraintsExpanded = !this.isConstraintsExpanded;
 			this.render();
 		});
 

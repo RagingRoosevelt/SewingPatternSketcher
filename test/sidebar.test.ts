@@ -172,6 +172,25 @@ describe('Sidebar', () => {
 		assert.equal(container.querySelectorAll('.tree-item[data-type]').length, 0);
 	});
 
+	it('lists every constraint in a collapsed Constraints tree', () => {
+		const sketch = new SketchDocument();
+		const p1 = sketch.addPoint({ x: 0, y: 0 });
+		const p2 = sketch.addPoint({ x: 50, y: 0 });
+		sketch.addLine(p1.id, p2.id);
+		sketch.addDistanceConstraint(p1.id, p2.id, 50);
+
+		const container = createSidebarContainer();
+		new Sidebar(container, sketch);
+
+		assert.ok(container.innerHTML.includes('Constraints (1)'));
+		assert.equal(container.querySelectorAll('.constraint-item').length, 0);
+		container.querySelector('#constraints-tree-toggle')!.click();
+		assert.equal(container.querySelectorAll('.constraint-item').length, 1);
+		assert.ok(container.innerHTML.includes('val-badge'));
+		container.querySelector('#constraints-tree-toggle')!.click();
+		assert.equal(container.querySelectorAll('.constraint-item').length, 0);
+	});
+
 	it('shows Selected Primitives list when multiple primitives are selected while Primitives tree stays collapsed', () => {
 		const sketch = new SketchDocument();
 		const p1 = sketch.addPoint({ x: 0, y: 0 });

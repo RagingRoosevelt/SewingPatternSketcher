@@ -80,6 +80,8 @@ marked "not yet implemented".
 - **CON-8 Degrees of freedom.** The footer shows remaining DoF; clicking it toggles motion arrows
   (purple for point motion, orange for adjustable radii).
 - **CON-9 Inspector.** A sidebar inspector edits properties of the selected entity or constraint.
+  Below it, collapsible lists (closed by default) show every primitive and every constraint, with
+  their values; clicking an entry selects it, and each has a delete button.
 
 ## Snapping and inference
 
