@@ -1,6 +1,12 @@
 import type { SketchArtwork } from './io/svgIO';
 import { SketchDocument } from './sketch';
-import { recomputeParametersAndConstraints, setActiveSize } from './parameterOperations';
+import {
+	applySketchParameters,
+	recomputeParametersAndConstraints,
+	setActiveSize,
+	type ParameterDefinition,
+} from './parameterOperations';
+import type { SketchSnapshot } from './history';
 import { entitySizes } from './sizes';
 import {
 	newPieceId,
@@ -256,6 +262,95 @@ export function addPiece(sketch: SketchDocument, name: string, copyOf?: string):
 	sketch.pieces.push(piece);
 	sketch.notify();
 	return piece;
+}
+
+/** What an import kept or changed, for telling the user (PCE-9). */
+export interface PieceImportResult {
+	added: PieceRecord[];
+	/** Parameters both files define differently: the project's definition is kept. */
+	keptParameters: string[];
+	/** Sizes the other file has and this project does not: their elements are put on all sizes. */
+	droppedSizes: string[];
+}
+
+/**
+ * Adds pieces of another project (PCE-9). Its parameters not in this project are added; one both
+ * define keeps this project's definition. Sizes are matched by name.
+ * shortcut: differing parameters and size ranges are resolved by these fixed rules; offer choices
+ * when PCE-9's open question is decided.
+ */
+export function importPieces(
+	sketch: SketchDocument,
+	source: SketchDocument,
+	pieceIds: readonly string[]
+): PieceImportResult {
+	const sizeIdByName = new Map(sketch.sizeSettings.sizes.map(size => [size.name, size.id]));
+	const sizeMap = new Map<string, string>();
+	const droppedSizes: string[] = [];
+	for (const size of source.sizeSettings.sizes) {
+		const id = sizeIdByName.get(size.name);
+		if (id) sizeMap.set(size.id, id);
+		else droppedSizes.push(size.name);
+	}
+	const remapSizes = (ids: readonly string[]) => ids.flatMap(id => (sizeMap.has(id) ? [sizeMap.get(id)!] : []));
+
+	const existing = sketch.getAllParameters();
+	const names = new Set(existing.map(p => p.name));
+	const keptParameters: string[] = [];
+	const added: ParameterDefinition[] = [];
+	for (const p of source.getAllParameters()) {
+		if (names.has(p.name)) {
+			const mine = existing.find(x => x.name === p.name)!;
+			if (mine.expression !== p.expression) keptParameters.push(p.name);
+			continue;
+		}
+		const sizeExpressions = p.sizeExpressions
+			? Object.fromEntries(
+					Object.entries(p.sizeExpressions).flatMap(([id, e]) => (sizeMap.has(id) ? [[sizeMap.get(id)!, e]] : []))
+				)
+			: undefined;
+		added.push({
+			name: p.name,
+			expression: p.expression,
+			...(p.comment && { comment: p.comment }),
+			...(sizeExpressions && Object.keys(sizeExpressions).length && { sizeExpressions }),
+		});
+	}
+	if (added.length) {
+		const result = applySketchParameters(sketch, [...existing.map(({ value: _value, ...d }) => d), ...added]);
+		if (!result.success) throw new Error(result.error ?? 'Could not add the parameters of the imported pieces');
+	}
+
+	const pieces: PieceRecord[] = [];
+	for (const id of pieceIds) {
+		const from = source.pieces.find(p => p.id === id);
+		const snapshot = from && pieceSnapshot(source, id);
+		if (!from || !snapshot) continue;
+		const copy = structuredClone({ ...snapshot, parameters: undefined }) as SketchSnapshot;
+		// Size memberships follow the sizes matched by name; none left means all sizes (SIZ-2).
+		for (const list of Object.values(copy)) {
+			if (!Array.isArray(list)) continue;
+			for (const item of list as Array<{ sizes?: string[] }>) {
+				if (!item || typeof item !== 'object' || !Array.isArray(item.sizes)) continue;
+				const sizes = remapSizes(item.sizes);
+				if (sizes.length) item.sizes = sizes;
+				else delete item.sizes;
+			}
+		}
+		const taken = new Set(sketch.pieces.map(p => p.name));
+		let name = from.name;
+		for (let n = 2; taken.has(name); n++) name = `${from.name} (${n})`;
+		const piece = addPiece(sketch, name);
+		piece.snapshot = copy;
+		if (from.view) piece.view = { ...from.view };
+		pieces.push(piece);
+	}
+	for (const [type, graphic] of Object.entries(source.customSymbols)) {
+		const key = type as keyof SketchDocument['customSymbols'];
+		if (graphic && !sketch.customSymbols[key]) sketch.customSymbols = { ...sketch.customSymbols, [key]: graphic };
+	}
+	sketch.notify();
+	return { added: pieces, keptParameters, droppedSizes };
 }
 
 export function deletePiece(sketch: SketchDocument, id: string, currentView: PieceView): PieceView | undefined {

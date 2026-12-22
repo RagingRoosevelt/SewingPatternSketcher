@@ -6,6 +6,7 @@ import {
 	addGhost,
 	addPiece,
 	deletePiece,
+	importPieces,
 	pieceGhostMarkup,
 	setGhostPlacement,
 	setPiecePlacement,
@@ -96,6 +97,59 @@ describe('pattern pieces', () => {
 		const dim = sketch.constraints.get(c.id) as unknown as { expression?: string; targetDistance: number };
 		assert.equal(dim.expression, 'width');
 		assert.ok(Math.abs(dim.targetDistance - 50) < 1e-6);
+	});
+
+	it('imports chosen pieces from another project, resolving parameters and sizes', () => {
+		const other = new SketchDocument();
+		other.setSizeSettings({
+			sizes: [
+				{ id: 'x1', name: 'M', color: '#2563eb' },
+				{ id: 'x2', name: 'XL', color: '#16a34a' },
+			],
+			active: 'x1',
+			hidden: [],
+		});
+		applySketchParameters(other, [
+			{ name: 'w', expression: '30' },
+			{ name: 'hem', expression: '5', sizeExpressions: { x1: '5', x2: '7' } },
+		]);
+		square(other, 30);
+		const line = [...other.lines.values()][0];
+		other.setEntitySizes([line.id], ['x2']);
+		const mark = [...other.lines.values()][1];
+		other.setEntitySizes([mark.id], ['x1']);
+		const sleeve = addPiece(other, 'Piece 1');
+		switchPiece(other, sleeve.id, view);
+		square(other, 12);
+		const svg = other.exportSVG();
+
+		const sketch = new SketchDocument();
+		sketch.setSizeSettings({ sizes: [{ id: 'm', name: 'M', color: '#e11d48' }], active: 'm', hidden: [] });
+		applySketchParameters(sketch, [{ name: 'w', expression: '40' }]);
+		square(sketch, 40);
+		const source = new SketchDocument();
+		assert.equal(source.importSVG(svg).success, true);
+		const result = importPieces(
+			sketch,
+			source,
+			source.pieces.map(p => p.id)
+		);
+
+		assert.deepEqual(
+			sketch.pieces.map(p => p.name),
+			['Piece 1', 'Piece 1 (2)', 'Piece 1 (3)']
+		);
+		assert.deepEqual(result.keptParameters, ['w']);
+		assert.deepEqual(result.droppedSizes, ['XL']);
+		assert.equal(sketch.parameters.get('w')!.expression, '40');
+		assert.deepEqual(sketch.parameters.get('hem')!.sizeExpressions, { m: '5' });
+		// On XL only (a size this project lacks): now on all sizes. On M: on this project's M.
+		const imported = sketch.pieces[1].snapshot!;
+		const lines = imported.lines as Array<{ id: string; sizes?: string[] }>;
+		assert.equal(lines.find(l => l.id === line.id)!.sizes, undefined);
+		assert.deepEqual(lines.find(l => l.id === mark.id)!.sizes, ['m']);
+		switchPiece(sketch, sketch.pieces[2].id, view);
+		assert.equal(sketch.points.size, 4);
 	});
 
 	it('saves every piece and reopens on the active one', () => {

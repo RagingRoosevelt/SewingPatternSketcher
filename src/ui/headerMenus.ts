@@ -29,7 +29,11 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 		</div>`;
 	return [
 		menu('File', [
-			[item('new', 'New', newDocument, 'N'), item('import', 'Open…', ICONS.open, 'O')],
+			[
+				item('new', 'New', newDocument, 'N'),
+				item('import', 'Open…', ICONS.open, 'O'),
+				item('import-pieces', 'Import Pieces…', ICONS.open),
+			],
 			[svgAction === 'save' ? item('save', 'Save…', save, 'S') : item('export', 'Export SVG…', ICONS.export, 'E')],
 			[item('print', 'Print PDF…', ICONS.export)],
 			[item('add-image', 'Add Image…', ICONS.image)],

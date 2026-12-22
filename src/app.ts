@@ -24,6 +24,7 @@ import { defaultPrintLayouts } from './model/print/printLayouts';
 import { loadPreferredSymbolSettings } from './model/symbols';
 import { symbolSettingsSection } from './ui/symbolSettings';
 import { bindSymbolEditorDialog, symbolEditorDialogMarkup } from './ui/symbolEditorDialog';
+import { bindImportPiecesDialog, importPiecesDialogMarkup } from './ui/importPiecesDialog';
 import {
 	bindUnitsSection,
 	loadPreferredDisplaySettings,
@@ -39,6 +40,7 @@ import {
 	addPiece,
 	deletePiece,
 	gradedArtwork,
+	importPieces,
 	pieceGhostMarkup,
 	sizeLegend,
 	switchPiece,
@@ -151,6 +153,7 @@ function initApp(options: SketcherOptions): void {
 				${headerMenus(isMac, svgAction)}
 				<input type="file" id="file-input-image" accept="image/*" hidden />
 				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
+				<input type="file" id="file-input-pieces" accept=".svg,image/svg+xml" hidden />
 			</div>
 
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
@@ -257,6 +260,7 @@ function initApp(options: SketcherOptions): void {
 		${printDialogMarkup()}
 		${printLayoutsDialogMarkup()}
 		${symbolEditorDialogMarkup()}
+		${importPiecesDialogMarkup()}
 	`;
 
 	// Elements
@@ -1033,6 +1037,41 @@ function initApp(options: SketcherOptions): void {
 		showToast(sketch.images.size ? `${opened}. Use Replace Image to relink local images.` : opened);
 		return true;
 	}
+
+	// Pieces from another project file (PCE-9), read here and never sent anywhere.
+	const fileInputPieces = document.getElementById('file-input-pieces') as HTMLInputElement;
+	const importPiecesDialog = bindImportPiecesDialog(
+		document.getElementById('import-pieces-dialog') as HTMLDialogElement,
+		(source, ids) => {
+			try {
+				const result = importPieces(sketch, source, ids);
+				const notes = [
+					result.keptParameters.length && `kept this project's ${result.keptParameters.join(', ')}`,
+					result.droppedSizes.length && `put elements on ${result.droppedSizes.join(', ')} on all sizes`,
+				].filter(Boolean);
+				showToast(`Imported ${result.added.map(p => p.name).join(', ')}${notes.length ? `; ${notes.join('; ')}` : ''}`);
+			} catch (error) {
+				showToast(error instanceof Error ? error.message : 'Could not import the pieces');
+			}
+		}
+	);
+	document.getElementById('btn-import-pieces')!.addEventListener('click', () => {
+		fileInputPieces.value = '';
+		fileInputPieces.click();
+	});
+	fileInputPieces.addEventListener('change', async () => {
+		const file = fileInputPieces.files?.[0];
+		if (!file) return;
+		const source = new SketchDocument();
+		const result = source.importSVG(await file.text());
+		// Reading another file must not change this project's units (a new sketch resets them).
+		sketch.setDisplaySettings(sketch.displaySettings);
+		if (!result.success) {
+			showToast(`Could not read ${file.name}: ${result.error ?? 'not a Sketcher file'}`);
+			return;
+		}
+		importPiecesDialog.open(source, file.name);
+	});
 
 	btnImport.addEventListener('click', () => {
 		fileInputSvg.value = '';

@@ -271,7 +271,7 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 ## Pattern pieces
 
-Done except PCE-9. Switching pieces starts a new undo history. The overlap warning compares
+Done. Switching pieces starts a new undo history. The overlap warning compares
 bounding boxes.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
@@ -295,14 +295,15 @@ bounding boxes.
 - **PCE-8 File version.** Pieces, sizes and pattern symbols (SYM) change the file payload: they
   need file version 4 and [file-schema.json](file-schema.json) updates. The upgrade from version 3 puts the whole sketch in
   one piece named "Piece 1", on all sizes, with no size range defined.
-- **PCE-9 Import pieces from another file (not yet implemented).** The user can import pattern
-  pieces from another project file. The app lists every piece in that file (a file from before
-  pieces, version 3 or earlier, counts as one piece), and the user picks which ones to bring in.
-  Each chosen piece is added to the current project as a new piece with its geometry, symbols and
-  saved view, placed on the sheet clear of the existing pieces, and the import is one undoable step.
-  Open question, to be decided later: how to resolve differences between the two files' size
-  ranges (SIZ-1) and parameters (PCE-6), such as a parameter both files define with different
-  values or sizes only one file has.
+- **PCE-9 Import pieces from another file.** File → Import Pieces… reads another project file and
+  lists every piece in it (a file from before pieces, version 3 or earlier, counts as one piece);
+  the user picks which to bring in. Each chosen piece is added as a new piece with its geometry,
+  symbols and saved view, placed on the sheet clear of the existing pieces, its name numbered if
+  taken. Like the other piece actions it is not undoable (pieces keep their own undo histories).
+  Differences are resolved by fixed rules for now: parameters the project lacks are added, and a
+  parameter both files define keeps the project's definition; sizes are matched by name, and
+  elements only on sizes the project lacks go on all sizes. The user is told what was kept or
+  changed. Open question: let the user choose instead of these rules.
 - **PCE-10 Ghost pieces.** While editing a piece the user can add a ghost of another piece: a
   dimmed, unselectable copy of it, placed by X, Y and rotation in the edited piece's own frame, for
   example to line up matching seams. A piece can have several ghosts. Ghosts follow later changes
