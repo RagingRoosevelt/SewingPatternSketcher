@@ -8,21 +8,24 @@
 // canvas (via presentation attributes such as `stroke="var(--canvas-primary)"`)
 // follow the active theme without re-rendering.
 //
+// The accent follows prunusdomestic.com's palette (Pico CSS purple); motion arrows use blue
+// so they stay apart from it.
+//
 // To add a theme: declare a `Theme` object below (TypeScript enforces that
 // every token is provided) and append it to `THEMES`.
 
 /** Colors of the drawing canvas, exposed as `--canvas-<kebab-case-key>`. */
 const LIGHT_CANVAS = {
-	primary: '#0284c7', // main active CAD color (selection, dimensions, rays)
-	selected: '#0ea5e9', // selected constraint/dimension/accent
-	selectedHover: '#38bdf8', // hovered selected entity / highlighted tangent targets
-	selectedBg: '#e0f2fe', // selected badge fill
+	primary: '#9236a4', // main active CAD color (selection, dimensions, rays)
+	selected: '#aa40bf', // selected constraint/dimension/accent
+	selectedHover: '#cd68e0', // hovered selected entity / highlighted tangent targets
+	selectedBg: '#f7e9fa', // selected badge fill
 	background: '#ffffff', // canvas background; also fill/halo of points, badges and gizmos
 	onAccent: '#ffffff', // marks drawn on top of accent fills (checkmarks)
 	unconstrained: '#1e293b', // normal unconstrained geometry
 	constrained: '#16a34a', // fully constrained geometry & vertices
 	conflict: '#dc2626', // overconstrained error
-	motion: '#7c3aed',
+	motion: '#0284c7',
 	radiusMotion: '#c2410c',
 	construction: '#64748b', // construction geometry & auxiliary rings
 	fixed: '#d97706', // fixed points / badges
@@ -32,12 +35,12 @@ const LIGHT_CANVAS = {
 	badgeText: '#475569', // default badge text
 	tooltipBg: '#0f172a', // pill background
 	labelSlate: '#f8fafc', // label text on pills
-	guideFaint: 'rgba(2, 132, 199, 0.25)',
-	guideStartEllipse: 'rgba(2, 132, 199, 0.3)',
-	extLineDim: 'rgba(2, 132, 199, 1)',
-	selectionBoxFill: 'rgba(14, 165, 233, 0.12)',
+	guideFaint: 'rgba(146, 54, 164, 0.25)',
+	guideStartEllipse: 'rgba(146, 54, 164, 0.3)',
+	extLineDim: 'rgba(146, 54, 164, 1)',
+	selectionBoxFill: 'rgba(170, 64, 191, 0.12)',
 	crossingSelectionBoxFill: 'rgba(22, 163, 74, 0.12)',
-	pointSnapFill: 'rgba(2, 132, 199, 0.2)',
+	pointSnapFill: 'rgba(146, 54, 164, 0.2)',
 	objectSnapFill: 'rgba(16, 185, 129, 0.25)',
 	objectSnapStroke: '#0e9c6d',
 	gridSnapFill: 'rgba(99, 102, 241, 0.15)',
@@ -50,12 +53,12 @@ const LIGHT_CANVAS = {
 	gridLabel: 'rgba(0, 0, 0, 0.6)',
 	trim: 'rgba(255, 0, 0, 0.75)',
 	regionFill: '#888888',
-	regionHoverFill: '#bae6fd',
+	regionHoverFill: '#efd1f4',
 
 	// Splines
 	splineHandle: '#84cc16', // tangent handle & control polygon idle stroke
 	splineHandleDotStroke: '#22c55e', // tangent handle endpoint outline
-	splineClosedFill: 'rgba(56, 189, 248, 0.12)', // closed spline fill
+	splineClosedFill: 'rgba(205, 104, 224, 0.12)', // closed spline fill
 	splinePreview: '#84cc16', // spline drawing preview stroke
 	splineCheckmarkFill: '#22c55e', // spline completion checkmark fill
 	splineCheckmarkStroke: '#16a34a', // spline completion checkmark border
@@ -72,7 +75,7 @@ const LIGHT_CANVAS = {
 	checkboxSuppressedDash: '#ef4444', // suppressed checkbox minus dash
 
 	// Fillet
-	filletWedgeFill: 'rgba(2, 132, 199, 0.16)', // corner wedge fill
+	filletWedgeFill: 'rgba(146, 54, 164, 0.16)', // corner wedge fill
 };
 
 export type CanvasColorToken = keyof typeof LIGHT_CANVAS;
@@ -93,14 +96,14 @@ const LIGHT_UI = {
 	'text-muted': '#94a3b8',
 	'text-on-accent': '#ffffff',
 
-	'cad-blue': '#0284c7',
-	'cad-blue-hover': '#0369a1',
-	'cad-blue-bright': '#0ea5e9',
-	'cad-blue-light': '#38bdf8',
-	'cad-blue-border': '#7dd3fc',
-	'cad-blue-soft': '#e0f2fe',
-	'cad-blue-soft-hover': '#bae6fd',
-	'cad-blue-subtle': '#f0f9ff',
+	'cad-blue': '#9236a4',
+	'cad-blue-hover': '#802e90',
+	'cad-blue-bright': '#aa40bf',
+	'cad-blue-light': '#cd68e0',
+	'cad-blue-border': '#e2a3eb',
+	'cad-blue-soft': '#f7e9fa',
+	'cad-blue-soft-hover': '#efd1f4',
+	'cad-blue-subtle': '#fcf5fd',
 	'cad-info': '#2563eb',
 
 	'cad-green': '#16a34a',
@@ -125,8 +128,8 @@ const LIGHT_UI = {
 	'tooltip-text': '#f8fafc',
 	'tooltip-border': '#1e293b',
 
-	'icon-accent': '#0284c7',
-	'icon-accent-light': '#38bdf8',
+	'icon-accent': '#9236a4',
+	'icon-accent-light': '#cd68e0',
 	'icon-outline': '#0f172a',
 	'icon-secondary': '#b45309',
 };
@@ -167,16 +170,16 @@ export const DARK_THEME: Theme = {
 		'text-primary': '#e2e8f0',
 		'text-secondary': '#a3b1c6',
 		'text-muted': '#6b7a90',
-		'text-on-accent': '#04131f',
+		'text-on-accent': '#1a0a1e',
 
-		'cad-blue': '#38bdf8',
-		'cad-blue-hover': '#7dd3fc',
-		'cad-blue-bright': '#7dd3fc',
-		'cad-blue-light': '#0ea5e9',
-		'cad-blue-border': '#0369a1',
-		'cad-blue-soft': 'rgba(56, 189, 248, 0.16)',
-		'cad-blue-soft-hover': 'rgba(56, 189, 248, 0.26)',
-		'cad-blue-subtle': 'rgba(56, 189, 248, 0.08)',
+		'cad-blue': '#d47de4',
+		'cad-blue-hover': '#e2a3eb',
+		'cad-blue-bright': '#e2a3eb',
+		'cad-blue-light': '#aa40bf',
+		'cad-blue-border': '#802e90',
+		'cad-blue-soft': 'rgba(212, 125, 228, 0.16)',
+		'cad-blue-soft-hover': 'rgba(212, 125, 228, 0.26)',
+		'cad-blue-subtle': 'rgba(212, 125, 228, 0.08)',
 		'cad-info': '#60a5fa',
 
 		'cad-green': '#4ade80',
@@ -201,22 +204,22 @@ export const DARK_THEME: Theme = {
 		'tooltip-text': '#f1f5f9',
 		'tooltip-border': '#3b4a61',
 
-		'icon-accent': '#38bdf8',
-		'icon-accent-light': '#7dd3fc',
+		'icon-accent': '#d47de4',
+		'icon-accent-light': '#e2a3eb',
 		'icon-outline': '#0b1120',
 		'icon-secondary': '#f59e0b',
 	},
 	canvas: {
-		primary: '#38bdf8',
-		selected: '#7dd3fc',
-		selectedHover: '#bae6fd',
-		selectedBg: '#0c4a6e',
+		primary: '#d47de4',
+		selected: '#e2a3eb',
+		selectedHover: '#f0c9f5',
+		selectedBg: '#4a1a55',
 		background: '#0b1120',
 		onAccent: '#ffffff',
 		unconstrained: '#e2e8f0',
 		constrained: '#4ade80',
 		conflict: '#f87171',
-		motion: '#c4b5fd',
+		motion: '#38bdf8',
 		radiusMotion: '#fdba74',
 		construction: '#8a99ad',
 		fixed: '#fbbf24',
@@ -226,12 +229,12 @@ export const DARK_THEME: Theme = {
 		badgeText: '#cbd5e1',
 		tooltipBg: '#334155',
 		labelSlate: '#f8fafc',
-		guideFaint: 'rgba(56, 189, 248, 0.3)',
-		guideStartEllipse: 'rgba(56, 189, 248, 0.35)',
-		extLineDim: 'rgba(56, 189, 248, 1)',
-		selectionBoxFill: 'rgba(125, 211, 252, 0.12)',
+		guideFaint: 'rgba(212, 125, 228, 0.3)',
+		guideStartEllipse: 'rgba(212, 125, 228, 0.35)',
+		extLineDim: 'rgba(212, 125, 228, 1)',
+		selectionBoxFill: 'rgba(226, 163, 235, 0.12)',
 		crossingSelectionBoxFill: 'rgba(74, 222, 128, 0.12)',
-		pointSnapFill: 'rgba(56, 189, 248, 0.25)',
+		pointSnapFill: 'rgba(212, 125, 228, 0.25)',
 		objectSnapFill: 'rgba(52, 211, 153, 0.25)',
 		objectSnapStroke: '#34d399',
 		gridSnapFill: 'rgba(129, 140, 248, 0.2)',
@@ -244,11 +247,11 @@ export const DARK_THEME: Theme = {
 		gridLabel: 'rgba(255, 255, 255, 0.6)',
 		trim: 'rgba(248, 113, 113, 0.9)',
 		regionFill: '#94a3b8',
-		regionHoverFill: '#0284c7',
+		regionHoverFill: '#802e90',
 
 		splineHandle: '#a3e635',
 		splineHandleDotStroke: '#4ade80',
-		splineClosedFill: 'rgba(56, 189, 248, 0.12)',
+		splineClosedFill: 'rgba(212, 125, 228, 0.12)',
 		splinePreview: '#a3e635',
 		splineCheckmarkFill: '#22c55e',
 		splineCheckmarkStroke: '#16a34a',
@@ -263,7 +266,7 @@ export const DARK_THEME: Theme = {
 		checkboxSuppressedStroke: '#64748b',
 		checkboxSuppressedDash: '#f87171',
 
-		filletWedgeFill: 'rgba(56, 189, 248, 0.18)',
+		filletWedgeFill: 'rgba(212, 125, 228, 0.18)',
 	},
 };
 
