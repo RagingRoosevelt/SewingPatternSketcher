@@ -371,6 +371,27 @@ describe('Sidebar', () => {
 		assert.equal(externalTargets.at(-1), null);
 	});
 
+	it('highlights a primitive on the canvas while its Primitives list entry is hovered', () => {
+		const sketch = new SketchDocument();
+		const p1 = sketch.addPoint({ x: 0, y: 0 });
+		const p2 = sketch.addPoint({ x: 50, y: 0 });
+		const line = sketch.addLine(p1.id, p2.id);
+		const externalTargets: Array<{ id: string; type: string } | null> = [];
+		const container = createSidebarContainer();
+		new Sidebar(container, sketch, {
+			activeTool: 'select',
+			highlightManager: { setExternalTarget: (t: { id: string; type: string } | null) => externalTargets.push(t) },
+			render: () => {},
+		} as any);
+		container.querySelector('#primitives-tree-toggle')!.trigger('click');
+		// Nothing is selected: the row is the Primitives list's.
+		const row = container.querySelectorAll('.tree-item[data-type]').find(r => r.getAttribute('data-id') === line.id)!;
+		row.trigger('mouseenter');
+		assert.deepEqual(externalTargets.at(-1), { id: line.id, type: 'line' });
+		row.trigger('mouseleave');
+		assert.equal(externalTargets.at(-1), null);
+	});
+
 	it('highlights a constraint element on the canvas while its chip is hovered', () => {
 		const sketch = new SketchDocument();
 		const p1 = sketch.addPoint({ x: 0, y: 0 });

@@ -724,32 +724,30 @@ export class Sidebar {
 			this.sketch.clearSelection();
 		});
 
-		// Hover highlight on canvas when hovering items in Selected Primitives
-		const selectedList = this.container.querySelector<HTMLElement>('.inspector-selected-list');
+		// Hovering a primitive's entry, in the selected list or the Primitives list, highlights it on the canvas.
 		const clearHoveredTarget = () => {
 			this.hoveredSelectedTargetId = null;
 			this.interaction?.highlightManager?.setExternalTarget(null);
 		};
+		const items = Array.from(this.container.querySelectorAll<HTMLElement>('.tree-item[data-type]')).filter(
+			item => item.getAttribute('data-type') !== 'constraint'
+		);
+		// The sidebar was redrawn: an entry hovered before may be gone.
 		if (
 			this.hoveredSelectedTargetId &&
-			!selectedList?.querySelector(`.tree-item[data-id="${this.hoveredSelectedTargetId}"]`)
+			!items.some(item => item.getAttribute('data-id') === this.hoveredSelectedTargetId)
 		) {
 			clearHoveredTarget();
 		}
-		if (selectedList) {
-			selectedList.querySelectorAll<HTMLElement>('.tree-item[data-type]').forEach(item => {
-				const id = item.getAttribute('data-id')!;
-				const type = item.getAttribute('data-type')! as HoverTarget['type'];
-				item.addEventListener('mouseenter', () => {
-					this.hoveredSelectedTargetId = id;
-					this.interaction?.highlightManager?.setExternalTarget({ id, type });
-				});
-				item.addEventListener('mouseleave', () => {
-					if (this.hoveredSelectedTargetId === id) clearHoveredTarget();
-				});
+		for (const item of items) {
+			const id = item.getAttribute('data-id')!;
+			const type = item.getAttribute('data-type')! as HoverTarget['type'];
+			item.addEventListener('mouseenter', () => {
+				this.hoveredSelectedTargetId = id;
+				this.interaction?.highlightManager?.setExternalTarget({ id, type });
 			});
-			selectedList.addEventListener('mouseleave', () => {
-				if (this.hoveredSelectedTargetId !== null) clearHoveredTarget();
+			item.addEventListener('mouseleave', () => {
+				if (this.hoveredSelectedTargetId === id) clearHoveredTarget();
 			});
 		}
 
