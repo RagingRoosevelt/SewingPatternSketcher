@@ -1,3 +1,4 @@
+import { ICONS } from './icons';
 import { PAPERS, POINTS_PER_MM, readPrintSettings, type PageLayout, type PrintSettings } from '../model/print/layout';
 import { planPrint, type PrintArtwork } from '../model/print/pdf';
 import {
@@ -71,7 +72,6 @@ export function printLayoutsDialogMarkup(): string {
 							</div>
 						</fieldset>
 						<button type="button" class="btn-header" id="btn-layout-row">Line up all pieces</button>
-						<button type="button" class="btn-header" id="btn-layout-remove">Remove this page size</button>
 						<p class="print-help">Drag pieces, or select one and use the arrow keys (Shift for bigger steps) and R to rotate.</p>
 					</aside>
 					<div class="layout-editor-main">
@@ -98,7 +98,6 @@ export function bindPrintLayoutsDialog(
 	const caption = dialog.querySelector<HTMLElement>('#layout-caption')!;
 	const selectedText = dialog.querySelector<HTMLElement>('#layout-selected')!;
 	const custom = dialog.querySelector<HTMLFieldSetElement>('#layout-custom')!;
-	const removeButton = dialog.querySelector<HTMLButtonElement>('#btn-layout-remove')!;
 	const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 	let pieces: LayoutPiece[] = [];
 	let layouts: PrintLayouts = getLayouts();
@@ -134,17 +133,30 @@ export function bindPrintLayoutsDialog(
 			field('customWidth').value = toLength(c.width, s.unit);
 			field('customHeight').value = toLength(c.height, s.unit);
 		}
-		removeButton.disabled = layouts.layouts.length === 1;
 		tabs.replaceChildren(
 			...layouts.layouts.map(x => {
+				// A chip per page size: select it, or remove it with the trash button (the last one stays).
+				const chip = document.createElement('span');
+				chip.className = `layout-chip${x.pageId === l.pageId ? ' is-active' : ''}`;
 				const tab = document.createElement('button');
 				tab.type = 'button';
 				tab.className = 'layout-tab';
 				tab.setAttribute('role', 'tab');
 				tab.setAttribute('aria-selected', String(x.pageId === l.pageId));
-				tab.dataset.page = x.pageId;
+				tab.setAttribute('data-page', x.pageId);
 				tab.textContent = pageLabel(layouts, x.pageId);
-				return tab;
+				chip.append(tab);
+				if (layouts.layouts.length > 1) {
+					const remove = document.createElement('button');
+					remove.type = 'button';
+					remove.className = 'layout-chip-remove';
+					remove.setAttribute('data-remove-page', x.pageId);
+					remove.setAttribute('aria-label', `Remove the ${pageLabel(layouts, x.pageId)} layout`);
+					remove.title = 'Remove';
+					remove.innerHTML = ICONS.delete;
+					chip.append(remove);
+				}
+				return chip;
 			})
 		);
 		const used = new Set(layouts.layouts.map(x => x.pageId));
@@ -308,7 +320,10 @@ export function bindPrintLayoutsDialog(
 	});
 
 	tabs.addEventListener('click', e => {
-		const page = (e.target as HTMLElement).closest<HTMLElement>('[data-page]')?.dataset.page;
+		const target = e.target as HTMLElement;
+		const remove = target.closest<HTMLElement>('[data-remove-page]')?.getAttribute('data-remove-page');
+		if (remove) return removeLayout(remove);
+		const page = target.closest<HTMLElement>('[data-page]')?.getAttribute('data-page');
 		if (!page) return;
 		layouts.activePage = page;
 		save();
@@ -337,17 +352,16 @@ export function bindPrintLayoutsDialog(
 		fill();
 		render();
 	});
-	removeButton.addEventListener('click', () => {
+	const removeLayout = (id: string) => {
 		if (layouts.layouts.length === 1) return;
-		const id = layout().pageId;
 		if (!window.confirm(`Remove the ${pageLabel(layouts, id)} layout?`)) return;
 		layouts.layouts = layouts.layouts.filter(l => l.pageId !== id);
 		layouts.customPageSizes = layouts.customPageSizes.filter(p => p.id !== id);
-		layouts.activePage = layouts.layouts[0].pageId;
+		if (!layouts.layouts.some(l => l.pageId === layouts.activePage)) layouts.activePage = layouts.layouts[0].pageId;
 		save();
 		fill();
 		render();
-	});
+	};
 	dialog.querySelector('#btn-layout-row')!.addEventListener('click', () => {
 		layout().pieces = {};
 		setPlacements(placements());
