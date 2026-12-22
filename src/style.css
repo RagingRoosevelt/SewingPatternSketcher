@@ -2581,10 +2581,10 @@ textarea.pattern-num-input {
 
 .layout-piece-name {
 	fill: var(--cad-blue);
-	font-size: 14px;
 	font-weight: 600;
 	text-anchor: middle;
-	pointer-events: none;
+	dominant-baseline: central;
+	cursor: move;
 }
 
 .layout-selected {

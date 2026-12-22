@@ -13,18 +13,22 @@ import {
 	type ScaleBoxSize,
 } from '../model/print/layout';
 import { showSelectMenu } from './selectOtherMenu';
-import { planPrint, type PrintArtwork } from '../model/print/pdf';
+import { planPrint, PRINT_FONTS, type PrintArtwork, type PrintFont } from '../model/print/pdf';
 import {
 	completePlacements,
 	composeLayoutArtwork,
 	layoutMatrix,
+	labelPoint,
 	layoutPrintSettings,
 	newCustomPageId,
+	nameStyle,
+	PIECE_NAME_SIZES,
 	newLayout,
 	pageLabel,
 	pageSize,
 	placedBox,
 	STANDARD_PAGE_IDS,
+	toPieceFrame,
 	type LayoutPlacement,
 	type PrintLayouts,
 } from '../model/print/printLayouts';
@@ -310,10 +314,20 @@ export function bindPrintLayoutsDialog(
 				const path = el('path', { d: d.d, class: d.kind === 'fill' ? 'layout-piece-fill' : 'layout-piece-line' }, g);
 				if (d.matrix) path.setAttribute('transform', `matrix(${d.matrix.join(' ')})`);
 			}
-			const box = placedBox(p.artwork.viewBox, all[p.id]);
+			// The name, at the size and spot it prints; drag it anywhere inside the piece's box.
+			const at = labelPoint(p.artwork.viewBox, all[p.id]);
+			const style = nameStyle(all[p.id]);
 			const name = el(
 				'text',
-				{ x: ((box.minX + box.maxX) / 2) * k, y: box.minY * k - 4, class: 'layout-piece-name' },
+				{
+					x: (m[0] * at.x + m[2] * at.y + m[4]) * k,
+					y: (m[1] * at.x + m[3] * at.y + m[5]) * k,
+					// Map units are points, so the size is the printed one.
+					'font-size': style.size,
+					'font-family': PRINT_FONTS[style.font].css,
+					class: 'layout-piece-name',
+					'data-piece-label': p.id,
+				},
 				map
 			);
 			name.textContent = p.name;
@@ -323,6 +337,7 @@ export function bindPrintLayoutsDialog(
 			for (let r = 0; r < L.rows; r++) {
 				for (let c = 0; c < L.cols; c++) {
 					const b = scaleBoxAt(l.scaleBoxes, r, c, L, s.unit);
+					if (!b) continue;
 					// Drawn at the size it prints; labeled with both sizes of its pair.
 					const { mm } = scaleBoxSide(b.size, s.unit);
 					const label = pairLabel(b.size);
@@ -477,6 +492,7 @@ export function bindPrintLayoutsDialog(
 	};
 	const pairLabel = (size: ScaleBoxSize) => `${SCALE_BOX_SIZES[size].in[1]} / ${SCALE_BOX_SIZES[size].mm[1]}`;
 	let boxDrag: { key: string; x: number; y: number; start: ScaleBox } | null = null;
+	let nameDrag: string | null = null;
 	const scaleBoxOf = (target: EventTarget | null) => {
 		const key = (target as Element | null)?.closest?.('[data-scale-box]')?.getAttribute('data-scale-box');
 		if (!key || !frozenGrid) return null;
@@ -492,31 +508,121 @@ export function bindPrintLayoutsDialog(
 	map.addEventListener(
 		'pointerdown',
 		e => {
+			if (e.button !== 0) return;
+			const nameOf = (e.target as Element).closest?.('[data-piece-label]')?.getAttribute('data-piece-label');
 			const hit = scaleBoxOf(e.target);
-			if (!hit || e.button !== 0) return;
+			if (nameOf) nameDrag = nameOf;
+			else if (hit?.box) boxDrag = { key: hit.key, ...toMap(e), start: hit.box };
+			else return;
 			e.stopImmediatePropagation();
-			boxDrag = { key: hit.key, ...toMap(e), start: hit.box };
 			map.setPointerCapture(e.pointerId);
 		},
 		true
 	);
+	const changed = () => {
+		save();
+		render();
+	};
 	map.addEventListener('contextmenu', e => {
-		const hit = scaleBoxOf(e.target);
-		if (!hit) return;
 		e.preventDefault();
+		// A piece's name: its font and size.
+		const named = (e.target as Element).closest?.('[data-piece-label]')?.getAttribute('data-piece-label');
+		if (named) {
+			const style = nameStyle(placements()[named]);
+			const restyle = (change: { font?: PrintFont; size?: number }) => {
+				const all = placements();
+				all[named] = { ...all[named], nameStyle: { ...all[named].nameStyle, ...change } };
+				layout().pieces = all;
+				changed();
+			};
+			showSelectMenu(
+				[
+					{
+						title: 'Font',
+						entries: (Object.keys(PRINT_FONTS) as PrintFont[]).map(font => ({
+							label: PRINT_FONTS[font].label,
+							checked: font === style.font,
+							run: () => restyle({ font }),
+						})),
+					},
+					{
+						title: 'Size',
+						entries: PIECE_NAME_SIZES.map(size => ({
+							label: `${size} pt`,
+							checked: size === style.size,
+							run: () => restyle({ size }),
+						})),
+					},
+				],
+				e.clientX,
+				e.clientY,
+				dialog
+			);
+			return;
+		}
+		const hit = scaleBoxOf(e.target);
+		if (hit?.box) {
+			const box = hit.box;
+			showSelectMenu(
+				[
+					{
+						title: 'Scale box size',
+						entries: (Object.keys(SCALE_BOX_SIZES) as ScaleBoxSize[]).map(size => ({
+							label: pairLabel(size),
+							checked: size === box.size,
+							run: () => {
+								setScaleBox(hit.key, { ...box, size });
+								changed();
+							},
+						})),
+					},
+					{
+						title: 'Scale box',
+						entries: [
+							{
+								label: 'Remove from this page',
+								run: () => {
+									layout().scaleBoxes = { ...layout().scaleBoxes, [hit.key]: null };
+									changed();
+								},
+							},
+						],
+					},
+				],
+				e.clientX,
+				e.clientY,
+				dialog
+			);
+			return;
+		}
+		// Space on a page without a scale box: add one there.
+		if (!frozenGrid || !layout().settings.scaleBar) return;
+		const { L } = frozenGrid;
+		const p = toMap(e);
+		const [c, r] = [Math.floor(p.x / L.step[0]), Math.floor(p.y / L.step[1])];
+		if (c < 0 || r < 0 || c >= L.cols || r >= L.rows) return;
+		const key = scaleBoxKey(r, c);
+		if (scaleBoxAt(layout().scaleBoxes, r, c, L, layout().settings.unit)) return;
+		const size = '2in';
+		const side = scaleBoxSide(size, layout().settings.unit).mm;
+		// Centered on the click, in the page's own millimeters.
+		const at = {
+			x: (p.x - c * L.step[0]) / POINTS_PER_MM - side / 2,
+			y: (p.y - r * L.step[1]) / POINTS_PER_MM - side / 2,
+		};
 		showSelectMenu(
 			[
 				{
-					title: 'Scale box size',
-					entries: (Object.keys(SCALE_BOX_SIZES) as ScaleBoxSize[]).map(size => ({
-						label: pairLabel(size),
-						checked: size === hit.box.size,
-						run: () => {
-							setScaleBox(hit.key, { ...hit.box, size });
-							save();
-							render();
+					title: `Page ${r * L.cols + c + 1}`,
+					entries: [
+						{
+							label: 'Add scale box here',
+							run: () => {
+								setScaleBox(key, { ...at, size });
+								changed();
+							},
 						},
-					})),
+					],
 				},
 			],
 			e.clientX,
@@ -535,6 +641,20 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointermove', e => {
+		if (nameDrag) {
+			const piece = pieces.find(q => q.id === nameDrag);
+			if (!piece) return;
+			const p = toMap(e);
+			const all = placements();
+			const frame = toPieceFrame(all[piece.id], p.x / POINTS_PER_MM, p.y / POINTS_PER_MM);
+			all[piece.id] = {
+				...all[piece.id],
+				label: labelPoint(piece.artwork.viewBox, { ...all[piece.id], label: frame }),
+			};
+			layout().pieces = all;
+			render();
+			return;
+		}
 		if (boxDrag) {
 			const p = toMap(e);
 			setScaleBox(boxDrag.key, {
@@ -558,8 +678,9 @@ export function bindPrintLayoutsDialog(
 		render();
 	});
 	map.addEventListener('pointerup', () => {
-		if (boxDrag) {
+		if (boxDrag || nameDrag) {
 			boxDrag = null;
+			nameDrag = null;
 			save();
 			return;
 		}

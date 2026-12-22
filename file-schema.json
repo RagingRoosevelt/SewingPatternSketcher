@@ -2280,42 +2280,85 @@
 										},
 										"rotation": {
 											"type": "number"
+										},
+										"label": {
+											"description": "PRJ-5. Where the piece's name prints, in the piece's own frame (mm, y down), kept inside its box. Absent: the box's center.",
+											"type": "object",
+											"required": [
+												"x",
+												"y"
+											],
+											"properties": {
+												"x": {
+													"type": "number"
+												},
+												"y": {
+													"type": "number"
+												}
+											},
+											"x-since": 4
+										},
+										"nameStyle": {
+											"description": "PRJ-5. How the piece's name prints; absent fields take the default, 18 pt Helvetica.",
+											"type": "object",
+											"properties": {
+												"font": {
+													"enum": [
+														"helvetica",
+														"times",
+														"courier"
+													]
+												},
+												"size": {
+													"description": "Points.",
+													"type": "number",
+													"exclusiveMinimum": 0
+												}
+											},
+											"x-since": 4
 										}
 									}
 								}
 							},
 							"scaleBoxes": {
-								"description": "PRT-7. Scale boxes moved or resized from their default (bottom left, 2 in / 5 cm), keyed \"row,column\" of the page, counted from 0.",
+								"description": "PRT-7. Scale boxes moved, resized or removed from their default (bottom left, 2 in / 5 cm), keyed \"row,column\" of the page, counted from 0. null removes the page's box.",
 								"type": "object",
 								"propertyNames": {
 									"pattern": "^\\d+,\\d+$"
 								},
 								"additionalProperties": {
-									"type": "object",
-									"required": [
-										"x",
-										"y",
-										"size"
-									],
-									"properties": {
-										"x": {
-											"description": "Box's left edge from the page's printable corner, mm.",
-											"type": "number"
-										},
-										"y": {
-											"description": "Box's top edge from the page's printable corner, mm (down).",
-											"type": "number"
-										},
-										"size": {
-											"enum": [
-												"1in",
-												"1.5in",
-												"2in",
-												"4in"
+									"oneOf": [
+										{
+											"type": "object",
+											"required": [
+												"x",
+												"y",
+												"size"
 											],
-											"description": "A size pair: 1 in / 2.5 cm, 1 1/2 in / 4 cm, 2 in / 5 cm, 4 in / 10 cm. The PDF prints the one for the layout's unit."
+											"properties": {
+												"x": {
+													"description": "Box's left edge from the page's printable corner, mm.",
+													"type": "number"
+												},
+												"y": {
+													"description": "Box's top edge from the page's printable corner, mm (down).",
+													"type": "number"
+												},
+												"size": {
+													"enum": [
+														"1in",
+														"1.5in",
+														"2in",
+														"4in"
+													],
+													"description": "A size pair: 1 in / 2.5 cm, 1 1/2 in / 4 cm, 2 in / 5 cm, 4 in / 10 cm. The PDF prints the one for the layout's unit."
+												}
+											}
+										},
+										{
+											"type": "null"
 										}
-									}
+									]
 								},
 								"x-since": 4
 							}

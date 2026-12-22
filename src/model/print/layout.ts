@@ -14,8 +14,8 @@ export interface PrintSettings {
 	joinLabels: boolean;
 	/** Tiled: a scale box on each page, where the layout puts it; full size: a scale bar (PRT-7). */
 	scaleBar: boolean;
-	/** Each page's scale box, keyed "row,column"; only for the print, never saved in printSettings. */
-	scaleBoxes?: Record<string, ScaleBox>;
+	/** Each page's scale box, keyed "row,column", null where removed; only for the print, never saved in printSettings. */
+	scaleBoxes?: Record<string, ScaleBox | null>;
 	/** Also print the closed-region fills, the dimensions and angles, and construction lines (PRT-1). */
 	regions: boolean;
 	dimensions: boolean;
@@ -56,13 +56,14 @@ export const scaleBoxKey = (row: number, col: number) => `${row},${col}`;
  * left, clear of the overlap strip, 2 in / 5 cm.
  */
 export function scaleBoxAt(
-	boxes: Record<string, ScaleBox> | undefined,
+	boxes: Record<string, ScaleBox | null> | undefined,
 	row: number,
 	col: number,
 	L: PageLayout,
 	unit: PrintSettings['unit']
-): ScaleBox {
+): ScaleBox | null {
 	const saved = boxes?.[scaleBoxKey(row, col)];
+	if (saved === null) return null;
 	const size = saved?.size ?? '2in';
 	const s = scaleBoxSide(size, unit).mm;
 	const [w, h] = [L.cw / POINTS_PER_MM, L.ch / POINTS_PER_MM];
@@ -72,11 +73,17 @@ export function scaleBoxAt(
 }
 
 /** Validates untrusted scale boxes (a file); invalid ones are dropped. */
-export function readScaleBoxes(raw: unknown): Record<string, ScaleBox> {
-	const out: Record<string, ScaleBox> = {};
+export function readScaleBoxes(raw: unknown): Record<string, ScaleBox | null> {
+	const out: Record<string, ScaleBox | null> = {};
 	for (const [key, value] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
+		if (!/^\d+,\d+$/.test(key)) continue;
+		// Removed from this page.
+		if (value === null) {
+			out[key] = null;
+			continue;
+		}
 		const v = (value ?? {}) as Record<string, unknown>;
-		if (!/^\d+,\d+$/.test(key) || !(typeof v.size === 'string' && v.size in SCALE_BOX_SIZES)) continue;
+		if (!(typeof v.size === 'string' && v.size in SCALE_BOX_SIZES)) continue;
 		if (!Number.isFinite(v.x) || !Number.isFinite(v.y)) continue;
 		out[key] = { x: v.x as number, y: v.y as number, size: v.size as ScaleBoxSize };
 	}

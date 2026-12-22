@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T14:24:06.142Z",
+  "createdAt": "2026-12-22T14:32:59.486Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -80,7 +80,15 @@
           "piece_2": {
             "x": 40,
             "y": 300,
-            "rotation": 90
+            "rotation": 90,
+            "label": {
+              "x": 20,
+              "y": 15
+            },
+            "nameStyle": {
+              "font": "times",
+              "size": 36
+            }
           }
         },
         "scaleBoxes": {
@@ -93,7 +101,8 @@
             "x": 5,
             "y": 5,
             "size": "1.5in"
-          }
+          },
+          "0,1": null
         }
       },
       {

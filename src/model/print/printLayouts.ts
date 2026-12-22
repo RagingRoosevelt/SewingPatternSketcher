@@ -8,7 +8,7 @@ import {
 	type ScaleBox,
 	type PrintSettings,
 } from './layout';
-import { multiply, type Matrix, type PrintArtwork } from './pdf';
+import { multiply, PRINT_FONTS, type Matrix, type PrintArtwork, type PrintFont } from './pdf';
 
 /** A page size the user defines by width and height, mm, portrait (PRJ-4). */
 export interface CustomPageSize {
@@ -24,6 +24,10 @@ export interface LayoutPlacement {
 	y: number;
 	/** Degrees clockwise on the page. */
 	rotation: number;
+	/** Where the piece's name prints, in the piece's own frame (mm); absent for its box's center. */
+	label?: { x: number; y: number };
+	/** How the name prints; absent fields take PIECE_NAME_STYLE. */
+	nameStyle?: { font?: PrintFont; size?: number };
 }
 
 /** How the pieces print on one page size (PRJ-5). */
@@ -43,8 +47,8 @@ export interface PrintLayout {
 		| 'scaleBar'
 	>;
 	pieces: Record<string, LayoutPlacement>;
-	/** Scale boxes moved or resized from their default, keyed "row,column" (PRT-7). */
-	scaleBoxes?: Record<string, ScaleBox>;
+	/** Scale boxes moved, resized or removed (null) from their default, keyed "row,column" (PRT-7). */
+	scaleBoxes?: Record<string, ScaleBox | null>;
 }
 
 export interface PrintLayouts {
@@ -123,7 +127,21 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 		const placements: Record<string, LayoutPlacement> = {};
 		for (const [id, p] of Object.entries(pieces && typeof pieces === 'object' ? pieces : {})) {
 			const q = (p ?? {}) as Record<string, unknown>;
-			placements[id] = { x: finite(q.x), y: finite(q.y), rotation: finite(q.rotation) };
+			const label = (q.label ?? {}) as Record<string, unknown>;
+			placements[id] = {
+				x: finite(q.x),
+				y: finite(q.y),
+				rotation: finite(q.rotation),
+				...(Number.isFinite(label.x) && Number.isFinite(label.y)
+					? { label: { x: label.x as number, y: label.y as number } }
+					: {}),
+			};
+			const style = (q.nameStyle ?? {}) as Record<string, unknown>;
+			const font = typeof style.font === 'string' && style.font in PRINT_FONTS ? (style.font as PrintFont) : undefined;
+			const size = finite(style.size) > 0 ? (style.size as number) : undefined;
+			if (font || size) {
+				placements[id].nameStyle = { ...(font ? { font } : {}), ...(size ? { size } : {}) };
+			}
 		}
 		layouts.push({
 			pageId,
@@ -167,6 +185,20 @@ export function layoutMatrix(p: LayoutPlacement): Matrix {
 }
 
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
+
+/** Where a piece's name sits in its own frame: its saved spot kept inside the box, else the center. */
+export function labelPoint(viewBox: PrintArtwork['viewBox'], p: LayoutPlacement): { x: number; y: number } {
+	const [x, y, w, h] = viewBox;
+	if (!p.label) return { x: x + w / 2, y: y + h / 2 };
+	return { x: Math.min(x + w, Math.max(x, p.label.x)), y: Math.min(y + h, Math.max(y, p.label.y)) };
+}
+
+/** The point in a piece's frame under a layout point (mm), undoing its placement. */
+export function toPieceFrame(p: LayoutPlacement, x: number, y: number): { x: number; y: number } {
+	const r = (p.rotation * Math.PI) / 180;
+	const [dx, dy] = [x - p.x, y - p.y];
+	return { x: Math.cos(r) * dx + Math.sin(r) * dy, y: -Math.sin(r) * dx + Math.cos(r) * dy };
+}
 
 /** A piece's box on the layout, from its artwork's viewBox (its own frame, y down). */
 export function placedBox(viewBox: PrintArtwork['viewBox'], p: LayoutPlacement): Box {
@@ -246,10 +278,31 @@ export function composeLayoutArtwork(
 				text: p.name,
 				box: [box.minX + shift[4], box.minY + shift[5], box.maxX + shift[4], box.maxY + shift[5]],
 			});
+			// The name prints upright at its spot in the piece (PRJ-5).
+			const at = labelPoint(p.artwork.viewBox, placements[p.id]);
+			const style = nameStyle(placements[p.id]);
+			drawables.push({
+				kind: 'text',
+				text: p.name,
+				x: m[0] * at.x + m[2] * at.y + m[4],
+				y: m[1] * at.x + m[3] * at.y + m[5],
+				size: style.size / POINTS_PER_MM,
+				font: style.font,
+			});
 		}
 		for (const d of p.artwork.drawables) drawables.push({ ...d, matrix: d.matrix ? multiply(m, d.matrix) : m });
 	}
 	return { viewBox: [0, 0, Math.max(maxX, 1), Math.max(maxY, 1)], drawables, labels };
+}
+
+/** A piece name's default font and size (points). */
+export const PIECE_NAME_STYLE: { font: PrintFont; size: number } = { font: 'helvetica', size: 18 };
+/** Name sizes offered in the layout editor, points. */
+export const PIECE_NAME_SIZES = [12, 18, 24, 36, 48, 72];
+
+/** The font and size (points) a piece's name prints in. */
+export function nameStyle(p: LayoutPlacement): { font: PrintFont; size: number } {
+	return { ...PIECE_NAME_STYLE, ...p.nameStyle };
 }
 
 /** Print settings for printing a layout: poster mode, its page size, the pieces at the grid's corner. */

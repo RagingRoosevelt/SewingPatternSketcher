@@ -12,8 +12,11 @@ import {
 	completePlacements,
 	composeLayoutArtwork,
 	defaultPrintLayouts,
+	labelPoint,
 	layoutPrintSettings,
 	newLayout,
+	PIECE_NAME_STYLE,
+	toPieceFrame,
 	pageSize,
 	placedBox,
 	readPrintLayouts,
@@ -82,7 +85,7 @@ describe('print layouts', () => {
 		layout.pieces = { a: { x: 0, y: 0, rotation: 0 }, b: { x: 0, y: 60, rotation: 0 } };
 		const art = composeLayoutArtwork(layout, [piece('a'), piece('b')]);
 		assert.deepEqual(art.viewBox, [0, 0, 100, 110]);
-		assert.equal(art.drawables[1].matrix?.[5], 60);
+		assert.equal(art.drawables.filter(d => d.kind === 'stroke')[1].matrix?.[5], 60);
 		assert.deepEqual(
 			art.labels?.map(l => [l.text, l.box[1]]),
 			[
@@ -139,5 +142,53 @@ describe('scale boxes (PRT-7)', () => {
 		raw.layouts[0].scaleBoxes['0,1'] = { x: 1, y: 1, size: '5cm' };
 		assert.deepEqual(readPrintLayouts(raw).layouts[0].scaleBoxes, layout.scaleBoxes);
 		assert.deepEqual(layoutPrintSettings(layout, DEFAULT_PRINT_SETTINGS).scaleBoxes, layout.scaleBoxes);
+	});
+});
+
+describe('piece names on the layout (PRJ-5)', () => {
+	it('sit at the box center unless moved, and stay inside the box', () => {
+		const p = { x: 0, y: 0, rotation: 0 };
+		assert.deepEqual(labelPoint([0, 0, 100, 50], p), { x: 50, y: 25 });
+		assert.deepEqual(labelPoint([0, 0, 100, 50], { ...p, label: { x: 500, y: -3 } }), { x: 100, y: 0 });
+	});
+
+	it('maps a layout point back into a turned piece', () => {
+		const p = { x: 200, y: 100, rotation: 90 };
+		const frame = toPieceFrame(p, 200 - 30, 100 + 10);
+		// A quarter turn clockwise takes the frame's (10, 30) to (-30, 10).
+		assert.ok(Math.abs(frame.x - 10) < 1e-9 && Math.abs(frame.y - 30) < 1e-9);
+	});
+
+	it('print upright at their spot, and are saved', () => {
+		const layout = newLayout('letter');
+		layout.pieces = { a: { x: 10, y: 20, rotation: 0, label: { x: 30, y: 5 } } };
+		const art = composeLayoutArtwork(layout, [piece('a')]);
+		const name = art.drawables.find(d => d.kind === 'text');
+		assert.ok(name && name.kind === 'text' && !name.matrix);
+		assert.deepEqual(
+			[name.text, name.x, name.y, name.size * POINTS_PER_MM, name.font],
+			['A', 40, 25, PIECE_NAME_STYLE.size, 'helvetica']
+		);
+		layout.pieces.a.nameStyle = { font: 'times', size: 36 };
+		const styled = composeLayoutArtwork(layout, [piece('a')]).drawables.find(d => d.kind === 'text');
+		assert.ok(styled?.kind === 'text' && styled.font === 'times' && Math.abs(styled.size * POINTS_PER_MM - 36) < 1e-9);
+		const raw = JSON.parse(JSON.stringify({ customPageSizes: [], layouts: [layout], activePage: 'letter' }));
+		raw.layouts[0].pieces.a.nameStyle.font = 'comic';
+		const read = readPrintLayouts(raw).layouts[0].pieces.a;
+		assert.deepEqual([read.label, read.nameStyle], [{ x: 30, y: 5 }, { size: 36 }]);
+	});
+});
+
+describe('removed scale boxes (PRT-7)', () => {
+	it('leave their page without a box, and are saved', () => {
+		const L = layoutPages(500 * POINTS_PER_MM, 500 * POINTS_PER_MM, { ...DEFAULT_PRINT_SETTINGS })!;
+		assert.equal(scaleBoxAt({ '0,1': null }, 0, 1, L, 'in'), null);
+		assert.ok(scaleBoxAt({ '0,1': null }, 0, 0, L, 'in'));
+		const raw = {
+			customPageSizes: [],
+			layouts: [{ ...newLayout('letter'), scaleBoxes: { '0,1': null } }],
+			activePage: 'letter',
+		};
+		assert.deepEqual(readPrintLayouts(raw).layouts[0].scaleBoxes, { '0,1': null });
 	});
 });

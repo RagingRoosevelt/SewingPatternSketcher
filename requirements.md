@@ -211,7 +211,8 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   2 in / 5 cm and 4 in / 10 cm; the PDF prints the one for the layout's unit, and the layout
   editor labels each box with both. In the layout editor each
   page's box can be dragged anywhere on the page's printable area, and right-clicking it chooses
-  its size; unmoved, it sits at the bottom left, clear of the overlap, 2 in / 5 cm. A full-size print keeps a scale bar (1 in or 20 mm) in its margin.
+  its size or removes it from that page; right-clicking a page without a box adds one
+  there; unmoved, it sits at the bottom left, clear of the overlap, 2 in / 5 cm. A full-size print keeps a scale bar (1 in or 20 mm) in its margin.
 - **PRT-8 Preview and instructions.** Show a preview of the PDF before download, with assembly
   instructions that include printing at 100% (actual size), not "fit to page".
 - **PRT-9 Offline.** PDF generation runs locally with no network access, using the bundled
@@ -272,7 +273,10 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   orientation, margins and join settings (PRT-3, PRT-6); with overlap joins the map shades the
   overlap strip wherever a piece crosses from one page to the next. A Show margins toggle draws
   each whole sheet behind its printable area, so the margins show; it is a view choice and is not
-  saved. Each page size is a chip with a
+  saved. Each piece's name prints on the piece, upright (18 pt Helvetica by default); on the map it shows at its print
+  size and can be dragged anywhere inside the piece's box, and right-clicking it picks its font
+  (Helvetica, Times or Courier) and size (12 to 72 pt); spot, font and size are saved per layout.
+  Each page size is a chip with a
   trash button to remove it. Layouts are saved with the file, and the
   print dialog starts from the layout of the chosen page size, so a pattern prints the same way
   every time. A layout placement is separate from the piece's place on the sheet (PCE-3).

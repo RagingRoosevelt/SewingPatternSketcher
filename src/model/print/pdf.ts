@@ -1,5 +1,6 @@
 import {
 	PDFDocument,
+	type PDFFont,
 	StandardFonts,
 	clip,
 	concatTransformationMatrix,
@@ -29,7 +30,7 @@ export type Matrix = [number, number, number, number, number, number];
 export type Drawable = (
 	| { kind: 'stroke'; d: string; width: number; dash?: number[] }
 	| { kind: 'fill'; d: string; opacity?: number }
-	| { kind: 'text'; text: string; x: number; y: number; size: number }
+	| { kind: 'text'; text: string; x: number; y: number; size: number; font?: PrintFont }
 ) & {
 	/** Transform of its enclosing groups, such as a piece's placement; absent for none. */
 	matrix?: Matrix;
@@ -230,6 +231,14 @@ export function planPrint(
 	return layout && { layout, width, height };
 }
 
+/** Fonts a printed label can use: the PDF's built-in ones, so nothing is fetched or embedded from files. */
+export const PRINT_FONTS = {
+	helvetica: { label: 'Helvetica', standard: StandardFonts.Helvetica, css: 'Helvetica, Arial, sans-serif' },
+	times: { label: 'Times', standard: StandardFonts.TimesRoman, css: '"Times New Roman", Times, serif' },
+	courier: { label: 'Courier', standard: StandardFonts.Courier, css: '"Courier New", Courier, monospace' },
+} as const;
+export type PrintFont = keyof typeof PRINT_FONTS;
+
 /** Builds the PDF: true scale, one page or tiled with joins, keys, labels and scale bars. */
 export async function buildPrintPdf(
 	artwork: PrintArtwork,
@@ -243,6 +252,12 @@ export async function buildPrintPdf(
 	const out = await PDFDocument.create();
 	out.setCreator('SVG Sketcher');
 	const font = await out.embedFont(StandardFonts.Helvetica);
+	const fonts = new Map<PrintFont, PDFFont>([['helvetica', font]]);
+	for (const shape of artwork.drawables) {
+		if (shape.kind === 'text' && shape.font && !fonts.has(shape.font)) {
+			fonts.set(shape.font, await out.embedFont(PRINT_FONTS[shape.font].standard));
+		}
+	}
 	const [PW, PH] = L.page;
 	const m = L.margin;
 	const black = rgb(0, 0, 0);
@@ -296,9 +311,10 @@ export async function buildPrintPdf(
 					page.drawSvgPath(shape.d, { ...origin, color, opacity: shape.opacity });
 				} else {
 					const size = shape.size * k;
-					const x = X(L.off[0] + (shape.x - vx) * k) - font.widthOfTextAtSize(shape.text, size) / 2;
+					const face = fonts.get(shape.font ?? 'helvetica') ?? font;
+					const x = X(L.off[0] + (shape.x - vx) * k) - face.widthOfTextAtSize(shape.text, size) / 2;
 					const y = PH - Y(L.off[1] + (shape.y - vy) * k) - size * 0.35;
-					page.drawText(shape.text, { x, y, size, font, color });
+					page.drawText(shape.text, { x, y, size, font: face, color });
 				}
 				if (shape.matrix) page.pushOperators(popGraphicsState());
 			}
@@ -329,8 +345,8 @@ export async function buildPrintPdf(
 			}
 
 			// A square of known size to measure after printing, where the layout puts it (PRT-7).
-			if (poster && settings.scaleBar) {
-				const box = scaleBoxAt(settings.scaleBoxes, r, c, L, settings.unit);
+			const box = poster && settings.scaleBar && scaleBoxAt(settings.scaleBoxes, r, c, L, settings.unit);
+			if (box) {
 				const { mm, label } = scaleBoxSide(box.size, settings.unit);
 				const s = mm * k;
 				const [x, top] = [m + box.x * k, PH - m - box.y * k];
