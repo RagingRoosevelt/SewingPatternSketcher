@@ -1,5 +1,12 @@
 import type { CircleDistanceMode } from '../math/circleDistance';
 import { readPrintSettings, type PrintSettings } from './print/layout';
+import { entitySizes, isHiddenBySize, readSizeSettings, type SizeSettings, type SizedEntity } from './sizes';
+
+function stripSize(entity: SizedEntity, sizeId: string): void {
+	if (!entity.sizes) return;
+	entity.sizes = entity.sizes.filter(id => id !== sizeId);
+	if (!entity.sizes.length) delete entity.sizes;
+}
 import type { PreparedCopy } from './copyGeometry';
 import type { SketchImage } from './image';
 import type { NumericalSolver, ParamManager } from '../solver/solver';
@@ -294,6 +301,10 @@ export class SketchDocument {
 	private idCounter = 1;
 	readonly solverCoordinator: SolveCoordinator;
 
+	/** Size range and size view, saved with the file, outside undo history (SIZ-1, SIZ-3, SIZ-8). */
+	private sizeSettingsState: SizeSettings = readSizeSettings(undefined);
+	private hiddenBySizeCache: Set<string> | null = null;
+
 	/** Print/PDF settings saved with the file, outside undo history (PRT-10). */
 	printSettings: PrintSettings = readPrintSettings(undefined);
 
@@ -366,6 +377,7 @@ export class SketchDocument {
 	}
 
 	notify(): void {
+		this.hiddenBySizeCache = null;
 		if (this.updatingOffsets || this.solverCoordinator.isSolveDeferred) return;
 		this.solverCoordinator.refreshReferenceDimensions();
 		for (const listener of this.changeListeners) {
@@ -497,6 +509,9 @@ export class SketchDocument {
 		target.clear();
 		for (const item of items ?? []) {
 			const instance = new Ctor(item);
+			// Size membership (SIZ-2) is common to every entity type, so it is restored here.
+			const sizes = (item as SizedEntity).sizes;
+			if (sizes?.length) (instance as SizedEntity).sizes = [...sizes];
 			target.set(instance.id, instance);
 		}
 	}
@@ -1816,6 +1831,110 @@ export class SketchDocument {
 		this.pushHistory(false);
 		this.images.delete(id);
 		this.notify();
+	}
+
+	get sizeSettings(): Readonly<SizeSettings> {
+		return this.sizeSettingsState;
+	}
+
+	setSizeSettings(settings: SizeSettings): void {
+		this.sizeSettingsState = readSizeSettings(settings);
+		this.notify();
+	}
+
+	/** Any entity that can be put on chosen sizes: primitives, texts and images. */
+	getSizedEntity(id: string): SizedEntity | undefined {
+		for (const col of this.primitiveCollections) {
+			const entity = col.map.get(id);
+			if (entity) return entity as SizedEntity;
+		}
+		return this.texts.get(id) ?? this.images.get(id);
+	}
+
+	/** Puts entities on the given sizes, or on every size when sizes is empty (SIZ-2). */
+	setEntitySizes(ids: Iterable<string>, sizes: readonly string[]): void {
+		this.pushHistory();
+		for (const id of ids) {
+			const entity = this.getSizedEntity(id);
+			if (!entity) continue;
+			if (sizes.length) entity.sizes = [...sizes];
+			else delete entity.sizes;
+		}
+		this.notify();
+	}
+
+	/** Entities not drawn or picked because they are only on hidden sizes (SIZ-3). */
+	getHiddenBySizeIds(): ReadonlySet<string> {
+		if (this.hiddenBySizeCache) return this.hiddenBySizeCache;
+		const hidden = new Set<string>();
+		const settings = this.sizeSettingsState;
+		if (settings.hidden.length) {
+			const usedByVisible = new Set<string>();
+			const usedByHidden = new Set<string>();
+			for (const curve of this.getCurvePrimitives()) {
+				const isHidden = isHiddenBySize(curve as SizedEntity, settings);
+				if (isHidden) hidden.add(curve.id);
+				for (const pid of curve.getPointIds(this)) (isHidden ? usedByHidden : usedByVisible).add(pid);
+			}
+			// A point is hidden when it is on hidden sizes, or when only hidden curves use it.
+			for (const point of this.points.values()) {
+				const own = entitySizes(point as SizedEntity, settings);
+				if (
+					own
+						? isHiddenBySize(point as SizedEntity, settings)
+						: usedByHidden.has(point.id) && !usedByVisible.has(point.id)
+				) {
+					hidden.add(point.id);
+				}
+			}
+			for (const entity of [...this.texts.values(), ...this.images.values()]) {
+				if (isHiddenBySize(entity, settings)) hidden.add(entity.id);
+			}
+		}
+		this.hiddenBySizeCache = hidden;
+		return hidden;
+	}
+
+	/** Entities that are only on the given size, so deleting the size deletes them (SIZ-4). */
+	entitiesOnlyOnSize(sizeId: string): string[] {
+		const ids: string[] = [];
+		const check = (entity: SizedEntity) => {
+			const sizes = entitySizes(entity, this.sizeSettingsState);
+			if (sizes?.length === 1 && sizes[0] === sizeId) ids.push(entity.id);
+		};
+		for (const col of this.primitiveCollections) for (const e of col.map.values()) check(e as SizedEntity);
+		for (const e of this.texts.values()) check(e);
+		for (const e of this.images.values()) check(e);
+		return ids;
+	}
+
+	/** Removes a size from the range, deleting the entities that were only on it (SIZ-4). */
+	deleteSize(sizeId: string): void {
+		const doomed = this.entitiesOnlyOnSize(sizeId);
+		this.beginTransaction();
+		clearSelectionSets(this);
+		for (const id of doomed) {
+			if (this.images.has(id)) {
+				this.images.delete(id);
+				continue;
+			}
+			if (this.texts.has(id)) {
+				this.selection.textIds.add(id);
+				continue;
+			}
+			const col = this.primitiveCollections.find(c => c.map.has(id));
+			if (col) this.selection[col.selectionKey].add(id);
+		}
+		deleteSelected(this);
+		for (const col of this.primitiveCollections) for (const e of col.map.values()) stripSize(e as SizedEntity, sizeId);
+		for (const e of [...this.texts.values(), ...this.images.values()]) stripSize(e, sizeId);
+		this.commitTransaction();
+		const s = this.sizeSettingsState;
+		this.setSizeSettings({
+			sizes: s.sizes.filter(size => size.id !== sizeId),
+			active: s.active === sizeId ? null : s.active,
+			hidden: s.hidden.filter(id => id !== sizeId),
+		});
 	}
 
 	clear(): void {

@@ -1,3 +1,4 @@
+import { readSizeSettings, type SizeSettings } from '../sizes';
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
 import { readPrintSettings, type PrintSettings } from '../print/layout';
 import { DEFAULT_ZOOM } from '../../constants';
@@ -33,6 +34,8 @@ export interface SketchFileMetadata {
 	displaySettings?: DisplaySettings;
 	/** Since version 3. */
 	printSettings?: PrintSettings;
+	/** Since version 4. */
+	sizeSettings?: SizeSettings;
 	snapshot: SketchSnapshot;
 }
 
@@ -750,6 +753,7 @@ export function exportSketchToSVG(
 		viewport: viewportState,
 		displaySettings: { ...sketch.displaySettings },
 		printSettings: sketch.printSettings,
+		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
 		exportSettings: { strokeWidth },
 		snapshot: withoutImageObjectUrls(sketch.takeSnapshot()),
 	};
@@ -1082,6 +1086,7 @@ export function importSketchFromSVG(
 		sketch.restoreSnapshot(withoutImageObjectUrls(data.snapshot));
 		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
 		sketch.printSettings = readPrintSettings(data.printSettings);
+		sketch.setSizeSettings(readSizeSettings(data.sizeSettings));
 		sketch.clearHistory();
 		return {
 			success: true,

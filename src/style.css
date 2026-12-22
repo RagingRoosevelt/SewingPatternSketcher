@@ -2990,3 +2990,142 @@ textarea.pattern-num-input {
 .settings-panel[hidden] {
 	display: none;
 }
+
+/* --- SIZES --- */
+.size-bar {
+	position: relative;
+}
+
+.size-bar[hidden] {
+	display: none;
+}
+
+.size-bar-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	z-index: 20;
+	display: grid;
+	gap: 4px;
+	min-width: 200px;
+	max-height: 60vh;
+	overflow: auto;
+	padding: 8px;
+	background: var(--bg-surface);
+	color: var(--text-primary);
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	box-shadow: 0 4px 12px rgb(15 23 42 / 15%);
+	font-size: 13px;
+}
+
+.size-bar-menu[hidden] {
+	display: none;
+}
+
+.size-bar-head,
+.size-bar-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.size-bar-head {
+	color: var(--text-secondary);
+	font-size: 11px;
+}
+
+.size-bar-row label,
+.size-membership-list label,
+.param-size-grid label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	border-left: 3px solid var(--size-color, transparent);
+	padding-left: 6px;
+}
+
+.size-list {
+	display: grid;
+	gap: 6px;
+	max-height: 280px;
+	overflow: auto;
+	padding: 0;
+	list-style: none;
+}
+
+.size-list li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.size-list input[type="text"] {
+	flex: 1;
+	min-width: 0;
+	padding: 4px 6px;
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	background: var(--bg-surface);
+	color: inherit;
+	font: inherit;
+}
+
+.size-list input[type="color"] {
+	width: 28px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	background: none;
+}
+
+.size-list-empty {
+	color: var(--text-secondary);
+}
+
+.size-membership {
+	display: grid;
+	gap: 6px;
+	padding: 10px 12px;
+	font-size: 12px;
+}
+
+.size-membership-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+	gap: 4px;
+}
+
+.param-size-row td {
+	padding: 4px 8px 10px;
+}
+
+.param-size-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 6px;
+}
+
+.param-size-grade {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+	font-size: 12px;
+}
+
+.param-size-grade input {
+	width: 80px;
+}
+
+.btn-param-row-sizes {
+	margin-right: 4px;
+	font-size: 11px;
+}
+
+.btn-param-row-sizes[aria-pressed="true"] {
+	font-weight: 700;
+	color: var(--cad-blue);
+}

@@ -75,6 +75,8 @@ export interface ISketchPrimitive extends IInspectable {
 	readonly id: string;
 	readonly type: PrimitiveType;
 	isConstruction?: boolean;
+	/** Sizes the primitive is on (SIZ-2); absent means every size. */
+	sizes?: string[];
 
 	/**
 	 * Returns all defining point IDs of this primitive.

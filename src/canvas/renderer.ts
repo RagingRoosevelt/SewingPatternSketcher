@@ -1,3 +1,4 @@
+import { entitySizes, type SizedEntity } from '../model/sizes';
 import type { SnapIndicator } from './tools/types';
 import type { SvgExportDimensions } from '../model/io/svgIO';
 import { AABB } from '../math/aabb';
@@ -196,12 +197,17 @@ export class SVGRenderer {
 	}
 
 	render(sketch: SketchDocument, viewport: Viewport, options: RenderOptions = {}): void {
+		// Elements only on hidden sizes are not drawn (SIZ-3).
+		const hiddenBySize = sketch.getHiddenBySizeIds();
+		if (hiddenBySize.size) {
+			options = { ...options, hiddenEntityIds: new Set([...(options.hiddenEntityIds ?? []), ...hiddenBySize]) };
+		}
 		this.patternCheckboxPositions.clear();
 		this.patternAngleHandle = null;
 		this.rectangularGizmoHandles.clear();
 		this.patternCheckboxGroup.innerHTML = '';
 		this.renderGrid(sketch, viewport, options.showGrid ?? this.gridVisible, options);
-		this.renderImages(sketch, viewport, options.imagePreview);
+		this.renderImages(sketch, viewport, options.imagePreview, options.hiddenEntityIds);
 		this.renderRegions(sketch, viewport, options.regionHoverPoint ?? null);
 		this.renderGeometry(sketch, viewport, options);
 		this.textRotationGizmo = null;
@@ -344,9 +350,15 @@ export class SVGRenderer {
 		}
 	}
 
-	renderImages(sketch: SketchDocument, viewport: Viewport, preview?: SketchImage | null): void {
+	renderImages(
+		sketch: SketchDocument,
+		viewport: Viewport,
+		preview?: SketchImage | null,
+		hiddenIds?: ReadonlySet<string>
+	): void {
 		this.imageGroup.innerHTML = '';
 		for (const stored of sketch.images.values()) {
+			if (hiddenIds?.has(stored.id)) continue;
 			const image = preview?.id === stored.id ? preview : stored;
 			const center = viewport.worldToScreen(image);
 			const width = image.width * viewport.zoom;
@@ -431,6 +443,14 @@ export class SVGRenderer {
 		const isPointConstrained = (id: string) => isPointIdConstrained(id, constrainedParams);
 		const getBaseColor = (isConstrained: boolean) =>
 			hasConflict ? COLORS.conflict : isConstrained ? COLORS.constrained : COLORS.unconstrained;
+		// Elements on chosen sizes take their first size's color (SIZ-3).
+		const sizeSettings = sketch.sizeSettings;
+		const colorFor = (entity: SizedEntity, isConstrained: boolean) => {
+			const sizes = sizeSettings.sizes.length ? entitySizes(entity, sizeSettings) : undefined;
+			return (
+				(sizes && !hasConflict && sizeSettings.sizes.find(s => s.id === sizes[0])?.color) || getBaseColor(isConstrained)
+			);
+		};
 
 		// Determine which splines have any part active (spline curve, fit points, or tangent handles/endpoints)
 		const activeSplineIds = new Set<string>(sketch.selection.splineIds);
@@ -520,7 +540,7 @@ export class SVGRenderer {
 			primitive.render({
 				...baseCtx,
 				isSelected: this.isPrimitiveSelected(primitive, sketch, options),
-				baseColor: getBaseColor(primitive.isConstrained(sketch, constrainedParams)),
+				baseColor: colorFor(primitive, primitive.isConstrained(sketch, constrainedParams)),
 			});
 		}
 
@@ -548,7 +568,7 @@ export class SVGRenderer {
 			pt.render({
 				...baseCtx,
 				isSelected: this.isPrimitiveSelected(pt, sketch, options),
-				baseColor: getBaseColor(pt.isConstrained(sketch, constrainedParams)),
+				baseColor: colorFor(pt, pt.isConstrained(sketch, constrainedParams)),
 			});
 		}
 		if (this.dofGroup?.firstChild) this.dofGroup.replaceChildren();

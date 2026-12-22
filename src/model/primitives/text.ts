@@ -34,6 +34,8 @@ export interface TextRenderGizmos {
 export interface TextSnapshot {
 	type: 'text';
 	id: string;
+	/** Sizes the text is on (SIZ-2); absent means every size. */
+	sizes?: string[];
 	mode: 'text' | 'text_on_path';
 	text: string;
 	fontFamily: string;
@@ -56,6 +58,7 @@ export interface TextSnapshot {
 export class SketchText implements IInspectable {
 	readonly type = 'text' as const;
 	id: string;
+	sizes?: string[];
 	mode: 'text' | 'text_on_path';
 	text: string;
 	fontFamily: string;
@@ -79,6 +82,7 @@ export class SketchText implements IInspectable {
 
 	constructor(data: Omit<TextSnapshot, 'type'>) {
 		this.id = data.id;
+		if (data.sizes?.length) this.sizes = [...data.sizes];
 		this.mode = data.mode;
 		this.text = data.text;
 		this.fontFamily = data.fontFamily ?? 'Arial';
@@ -124,6 +128,7 @@ export class SketchText implements IInspectable {
 			rectangleLineIds: this.rectangleLineIds ? [...this.rectangleLineIds] : undefined,
 			targetPrimitiveId: this.targetPrimitiveId,
 			targetPrimitiveType: this.targetPrimitiveType,
+			...(this.sizes?.length && { sizes: [...this.sizes] }),
 		};
 	}
 

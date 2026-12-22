@@ -1,3 +1,4 @@
+import { bindSizeMembershipCard, renderSizeMembershipCard } from './panels/sizeMembership';
 import { formatLengthWithUnit } from '../model/units';
 import type { SketchImage } from '../model/image';
 import type { SketchDocument } from '../model/sketch';
@@ -102,6 +103,7 @@ export class Sidebar {
 
 				<!-- Selected item(s) inspector -->
 				${this.renderInspector(handlePointIds)}
+				${renderSizeMembershipCard(this.sketch)}
 
 				<!-- Primitives Tree (collapsed by default to save resources) -->
 				<div class="tree-group ${this.isPrimitivesExpanded ? 'is-expanded' : 'is-collapsed'}">
@@ -132,6 +134,7 @@ export class Sidebar {
 		`;
 
 		this.bindEvents();
+		bindSizeMembershipCard(this.container, this.sketch);
 	}
 
 	private getSplineHandlePointIds(): Set<string> {

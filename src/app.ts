@@ -26,6 +26,9 @@ import {
 } from './ui/unitsSettings';
 import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from './ui/projectSettingsDialog';
 import { seamAllowanceSection } from './ui/seamAllowanceSettings';
+import { sizesSection } from './ui/sizesSettings';
+import { EMPTY_SIZE_SETTINGS } from './model/sizes';
+import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
 import { downloadSvg } from './ui/svgSave';
@@ -107,6 +110,7 @@ function initApp(options: SketcherOptions): void {
 				),
 		},
 		seamAllowanceSection(() => sketch),
+		sizesSection(() => sketch),
 	];
 
 	app.innerHTML = `
@@ -130,6 +134,7 @@ function initApp(options: SketcherOptions): void {
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
 
 			<div class="header-actions">
+				${sizeBarMarkup()}
 				<button class="btn-header btn-icon active" id="btn-snap-header" title="Toggle Snapping" aria-label="Toggle Snapping">
 					${ICONS.snap}
 				</button>
@@ -365,10 +370,13 @@ function initApp(options: SketcherOptions): void {
 
 	// Unsaved work: the sketch differs from what was last opened, saved or started (PWA-6).
 	let savedSketch = '';
+	// Settings saved with the file count too, not only the drawing.
+	const savedState = () =>
+		JSON.stringify([sketch.takeSnapshot(), sketch.sizeSettings, sketch.displaySettings, sketch.printSettings]);
 	const markSaved = () => {
-		savedSketch = JSON.stringify(sketch.takeSnapshot());
+		savedSketch = savedState();
 	};
-	const hasUnsavedWork = () => JSON.stringify(sketch.takeSnapshot()) !== savedSketch;
+	const hasUnsavedWork = () => savedState() !== savedSketch;
 	const confirmDiscard = (question: string) =>
 		!hasUnsavedWork() || window.confirm(`${question} Unsaved changes will be lost.`);
 	queueMicrotask(markSaved);
@@ -469,6 +477,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.setDisplaySettings(settings);
 		app!.querySelectorAll('.coord-unit').forEach(el => (el.textContent = getDisplaySettings().unit));
 	}
+	bindSizeBar(app!, sketch, showToast);
 	const projectSettings = bindProjectSettings(
 		document.getElementById('project-settings-dialog') as HTMLDialogElement,
 		settingsSections
@@ -687,6 +696,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.clearHistory();
 		applyDisplaySettings(loadPreferredDisplaySettings());
 		sketch.printSettings = readPrintSettings(undefined);
+		sketch.setSizeSettings(EMPTY_SIZE_SETTINGS);
 		prepareProject();
 		markSaved();
 		updateUndoRedoButtons();

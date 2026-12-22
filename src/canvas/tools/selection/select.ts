@@ -141,7 +141,9 @@ export class SelectTool extends BaseTool {
 			activeTool === 'circular_pattern' ||
 			activeTool === 'rectangular_pattern';
 
+		const hiddenBySize = sketch.getHiddenBySizeIds();
 		for (const pt of sketch.points.values()) {
+			if (hiddenBySize.has(pt.id)) continue;
 			if (hasToolBoxSelect && sketch.isSplineHandlePoint(pt.id)) continue;
 			if (pt.intersectsAABB(min, max, sketch)) {
 				itemsToSelect.push({ id: pt.id, type: 'point' });
@@ -149,7 +151,8 @@ export class SelectTool extends BaseTool {
 		}
 
 		const primitives = [...sketch.getCurvePrimitives()].filter(
-			prim => !(hasToolBoxSelect && prim.type === 'line' && (prim as SketchLine).isSplineHandle)
+			prim =>
+				!hiddenBySize.has(prim.id) && !(hasToolBoxSelect && prim.type === 'line' && (prim as SketchLine).isSplineHandle)
 		);
 		const curves = primitives.map(prim => (canBatchQuery(prim, 'intersectsAABB') ? prim.toGeoCurve(sketch) : null));
 		const batchable = curves.map(curve => curve !== null);

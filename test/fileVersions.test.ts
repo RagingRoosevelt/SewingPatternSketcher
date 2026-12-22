@@ -62,7 +62,8 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 	const defs = schema.$defs;
 	const snapshot = metadata.snapshot as Record<string, Array<Record<string, unknown>>>;
 	const missing: string[] = [];
-	const need = (label: string, present: boolean) => {
+	const need = (label: string, present: boolean, def?: { 'x-since'?: number }) => {
+		if ((def?.['x-since'] ?? 1) > version) return;
 		if (!present && !DERIVED.has(label)) missing.push(label);
 	};
 	for (const [key, def] of Object.entries<{ 'x-since'?: number }>(schema.properties)) {
@@ -70,10 +71,11 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 	}
 	for (const key of Object.keys(defs.snapshot.properties)) need(`snapshot.${key}`, key in snapshot);
 	for (const [collection, def] of Object.entries(COLLECTIONS)) {
-		for (const key of Object.keys(defs[def].properties)) {
+		for (const [key, keyDef] of Object.entries<{ 'x-since'?: number }>(defs[def].properties)) {
 			need(
 				`${def}.${key}`,
-				(snapshot[collection] ?? []).some(item => key in item)
+				(snapshot[collection] ?? []).some(item => key in item),
+				keyDef
 			);
 		}
 	}

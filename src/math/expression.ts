@@ -741,6 +741,8 @@ export interface SketchParameter {
 	expression: string;
 	value: number;
 	comment?: string;
+	/** Per-size expressions by size id (SIZ-7); expression holds the active size's one. */
+	sizeExpressions?: Record<string, string>;
 }
 
 /**

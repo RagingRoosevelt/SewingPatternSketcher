@@ -5,7 +5,14 @@ import {
 	renameParametersInExpression,
 	type SketchParameter,
 } from '../math/expression';
-import { applySketchParameters, writeParameterUnits, type ParameterDefinition } from '../model/parameterOperations';
+import {
+	applySketchParameters,
+	definitionsForSize,
+	gradeExpressions,
+	renameInDefinition,
+	writeParameterUnits,
+	type ParameterDefinition,
+} from '../model/parameterOperations';
 import { formatLengthWithUnit } from '../model/units';
 import type { SketchDocument } from '../model/sketch';
 import { ICONS } from './icons';
@@ -16,6 +23,9 @@ interface ParameterRow {
 	expression: HTMLInputElement;
 	comment: HTMLInputElement;
 	value: HTMLTableCellElement;
+	/** Per-size expressions by size id, when the parameter is per size (SIZ-7). */
+	sizeInputs?: Map<string, HTMLInputElement>;
+	sizeRow?: HTMLTableRowElement;
 }
 
 export class ParametersPopup {
@@ -82,14 +92,31 @@ export class ParametersPopup {
 				return;
 			}
 			const originals = new Map([...this.sketch.parameters.values()].map(p => [p.id, p.expression]));
-			const definitions = writeParameterUnits(
+			const unit = this.sketch.displaySettings.unit;
+			let definitions = writeParameterUnits(
 				draft.definitions,
 				d => {
 					const original = d.id === undefined ? undefined : originals.get(d.id);
 					return original === undefined || renameParametersInExpression(original, draft.renames) !== d.expression;
 				},
-				this.sketch.displaySettings.unit
+				unit
 			);
+			// Each size's expressions must evaluate, and get the entry unit written in like any other.
+			const { sizes, active } = this.sketch.sizeSettings;
+			for (const size of definitions.some(d => d.sizeExpressions) ? sizes : []) {
+				const forSize = writeParameterUnits(definitionsForSize(definitions, size.id), d => !!d.sizeExpressions, unit);
+				const graph = evaluateParameterGraph(forSize);
+				const failed = [...graph.errors][0];
+				if (failed) {
+					this.error.textContent = `Size ${size.name}: ${failed[0]} — ${failed[1]}`;
+					this.error.hidden = false;
+					return;
+				}
+				definitions = definitions.map((d, i) =>
+					d.sizeExpressions ? { ...d, sizeExpressions: { ...d.sizeExpressions, [size.id]: forSize[i].expression } } : d
+				);
+			}
+			definitions = definitionsForSize(definitions, active);
 			const result = applySketchParameters(this.sketch, definitions, draft.renames);
 			if (!result.success) {
 				this.error.textContent = result.error ?? 'Unable to apply parameters';
@@ -153,11 +180,32 @@ export class ParametersPopup {
 		remove.innerHTML = ICONS.delete;
 		remove.addEventListener('click', () => {
 			this.rows.delete(row);
+			entry.sizeRow?.remove();
 			row.remove();
 			this.preview();
 		});
 		const action = row.insertCell();
 		action.style.textAlign = 'center';
+		const entry: ParameterRow = { original: parameter, name, expression, comment, value };
+		if (this.sketch.sizeSettings.sizes.length) {
+			const perSize = document.createElement('button');
+			perSize.type = 'button';
+			perSize.className = 'btn-param-row-sizes';
+			perSize.textContent = 'Sizes';
+			perSize.title = 'A value for each size';
+			perSize.setAttribute('aria-pressed', 'false');
+			perSize.addEventListener('click', () => {
+				if (entry.sizeInputs) this.removeSizeRow(entry);
+				else this.addSizeRow(row, entry, undefined);
+				perSize.setAttribute('aria-pressed', String(!!entry.sizeInputs));
+				this.preview();
+			});
+			action.append(perSize);
+			if (parameter?.sizeExpressions) {
+				this.addSizeRow(row, entry, parameter.sizeExpressions);
+				perSize.setAttribute('aria-pressed', 'true');
+			}
+		}
 		if (parameter?.name === SEAM_ALLOWANCE) {
 			// Built-in (PRJ-3): its value can change here, but not its name, and it cannot be removed.
 			name.readOnly = true;
@@ -165,9 +213,72 @@ export class ParametersPopup {
 		} else {
 			action.append(remove);
 		}
-		const entry = { original: parameter, name, expression, comment, value };
 		this.rows.set(row, entry);
 		return entry;
+	}
+
+	/** A row under the parameter with one expression per size and a grade fill (SIZ-7). */
+	private addSizeRow(row: HTMLTableRowElement, entry: ParameterRow, values: Record<string, string> | undefined): void {
+		const { sizes, active } = this.sketch.sizeSettings;
+		const sizeRow = this.table.insertRow(row.sectionRowIndex + 1);
+		sizeRow.className = 'param-size-row';
+		const cell = sizeRow.insertCell();
+		cell.colSpan = 5;
+		const grid = document.createElement('div');
+		grid.className = 'param-size-grid';
+		const inputs = new Map<string, HTMLInputElement>();
+		for (const size of sizes) {
+			const label = document.createElement('label');
+			label.style.setProperty('--size-color', size.color);
+			label.textContent = size.name;
+			const input = document.createElement('input');
+			input.className = 'param-cell-input';
+			input.spellcheck = false;
+			input.autocomplete = 'off';
+			input.value = values?.[size.id] ?? entry.expression.value;
+			input.addEventListener('input', () => {
+				if (size.id === active) entry.expression.value = input.value;
+			});
+			label.append(input);
+			grid.append(label);
+			inputs.set(size.id, input);
+		}
+		const grade = document.createElement('div');
+		grade.className = 'param-size-grade';
+		grade.innerHTML = `Fill from <select aria-label="Base size">${sizes
+			.map(s => `<option value="${s.id}"${s.id === active ? ' selected' : ''}>${s.name}</option>`)
+			.join(
+				''
+			)}</select> stepping <input class="param-cell-input" aria-label="Grade step" placeholder="1 in" /> per size <button type="button" class="btn-param-action">Fill</button>`;
+		grade.querySelector('button')!.addEventListener('click', () => {
+			const base = grade.querySelector('select')!.value;
+			const step = grade.querySelector('input')!.value.trim();
+			const baseExpression = inputs.get(base)!.value.trim();
+			if (!step || !baseExpression) return;
+			const filled = gradeExpressions(
+				sizes.map(s => s.id),
+				base,
+				baseExpression,
+				step
+			);
+			for (const [id, input] of inputs) input.value = filled[id];
+			if (active) entry.expression.value = filled[active];
+			this.preview();
+		});
+		cell.append(grid, grade);
+		entry.expression.readOnly = true;
+		entry.expression.title = 'Set per size below';
+		if (active) entry.expression.value = inputs.get(active)!.value;
+		entry.sizeInputs = inputs;
+		entry.sizeRow = sizeRow;
+	}
+
+	private removeSizeRow(entry: ParameterRow): void {
+		entry.sizeRow?.remove();
+		entry.sizeRow = undefined;
+		entry.sizeInputs = undefined;
+		entry.expression.readOnly = false;
+		entry.expression.title = '';
 	}
 
 	private readDraft(): { definitions: ParameterDefinition[]; renames: Map<string, string> } | undefined {
@@ -189,13 +300,22 @@ export class ParametersPopup {
 			if (nameError || !expression) valid = false;
 			names.add(name);
 			if (row.original && row.original.name !== name) renames.set(row.original.name, name);
-			definitions.push({ id: row.original?.id, name, expression, comment });
+			const definition: ParameterDefinition = { id: row.original?.id, name, expression, comment };
+			if (row.sizeInputs) {
+				definition.sizeExpressions = {};
+				for (const [sizeId, input] of row.sizeInputs) {
+					const text = input.value.trim();
+					input.setCustomValidity(text ? '' : 'Enter an expression');
+					if (!text) valid = false;
+					definition.sizeExpressions[sizeId] = text;
+				}
+			}
+			definitions.push(definition);
 		}
 		if (!valid) return;
-		for (const definition of definitions) {
-			definition.expression = renameParametersInExpression(definition.expression, renames);
-		}
-		return { definitions, renames };
+		const active = this.sketch.sizeSettings.active;
+		const renamed = definitions.map(d => renameInDefinition(d, renames));
+		return { definitions: definitionsForSize(renamed, active), renames };
 	}
 
 	private preview(): void {

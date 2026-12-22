@@ -266,7 +266,10 @@ and the dialog's Sizes tab comes with the Sizes section.
   need file version 4 and [file-schema.json](file-schema.json) updates. The upgrade from version 3 puts the whole sketch in
   one piece named "Piece 1", on all sizes, with no size range defined.
 
-## Sizes (not yet implemented)
+## Sizes
+
+SIZ-1 to SIZ-4, SIZ-7 and SIZ-8 are done, except the right-click menu of SIZ-2 (sizes are set from
+the inspector). SIZ-5, SIZ-6 and SIZ-9 (print and export by size) are not yet implemented.
 
 - **SIZ-1 Size range.** The project defines an ordered list of sizes, each with a name and a
   display color. The list is a template or DIY (add, rename, reorder, delete sizes). Templates:

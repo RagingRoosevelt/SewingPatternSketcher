@@ -4,7 +4,7 @@ import { isDrawingLineType, isRoundCurveLineType, type LineType, type RoundCurve
 import type { SketchFileMetadata } from './svgIO';
 
 /** Version this build writes. Its format is described by file-schema.json. */
-export const SKETCH_FILE_VERSION = 3;
+export const SKETCH_FILE_VERSION = 4;
 
 type FileData = Record<string, unknown> & { version: unknown };
 
@@ -12,6 +12,8 @@ type FileData = Record<string, unknown> & { version: unknown };
 const UPGRADES: Record<number, (data: FileData) => FileData> = {
 	// Version 3 adds display settings and typed units; a file without them is in millimeters.
 	1: data => ({ ...data, version: 3 }),
+	// Version 4 adds sizes; a file without them has no size range and every element on every size.
+	3: data => ({ ...data, version: 4 }),
 	// Some files in the version 1 format carry the number 2.
 	2: data => ({ ...data, version: 1 }),
 };

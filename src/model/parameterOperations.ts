@@ -94,7 +94,7 @@ export function updateSketchParameter(
 	const renames = name === newName ? new Map<string, string>() : new Map([[name, newName]]);
 	const definitions = sketch.getAllParameters().map(p => {
 		if (p === existing) return { ...p, name: newName, expression: newExpr, comment };
-		return renames.size ? { ...p, expression: renameParametersInExpression(p.expression, renames) } : p;
+		return renames.size ? renameInDefinition(p, renames) : p;
 	});
 	return applySketchParameters(sketch, definitions, renames);
 }
@@ -109,7 +109,63 @@ export function deleteSketchParameter(sketch: SketchDocument, name: string): { s
 	);
 }
 
-export type ParameterDefinition = Pick<SketchParameter, 'name' | 'expression' | 'comment'> & { id?: string };
+export type ParameterDefinition = Pick<SketchParameter, 'name' | 'expression' | 'comment' | 'sizeExpressions'> & {
+	id?: string;
+};
+
+/** Renames parameters in a definition's expression and its per-size expressions. */
+export function renameInDefinition<T extends ParameterDefinition>(
+	definition: T,
+	renames: ReadonlyMap<string, string>
+): T {
+	const sizeExpressions =
+		definition.sizeExpressions &&
+		Object.fromEntries(
+			Object.entries(definition.sizeExpressions).map(([id, e]) => [id, renameParametersInExpression(e, renames)])
+		);
+	return {
+		...definition,
+		expression: renameParametersInExpression(definition.expression, renames),
+		...(sizeExpressions && { sizeExpressions }),
+	};
+}
+
+/** The definitions as they are for one size: per-size parameters take that size's expression (SIZ-7). */
+export function definitionsForSize<T extends ParameterDefinition>(
+	definitions: readonly T[],
+	sizeId: string | null
+): T[] {
+	return definitions.map(d => {
+		const expression = sizeId === null ? undefined : d.sizeExpressions?.[sizeId];
+		return expression === undefined ? d : { ...d, expression };
+	});
+}
+
+/** Makes a size the active one and re-solves with its per-size parameter values (SIZ-8). */
+export function setActiveSize(sketch: SketchDocument, sizeId: string): ParameterEditResult {
+	const result = applySketchParameters(sketch, definitionsForSize(sketch.getAllParameters(), sizeId));
+	if (result.success) sketch.setSizeSettings({ ...sketch.sizeSettings, active: sizeId });
+	return result;
+}
+
+/**
+ * Fills a per-size parameter from a base size and a grade step (SIZ-7): each size gets the base
+ * expression plus its distance from the base size, in sizes, times the step.
+ */
+export function gradeExpressions(
+	sizeIds: readonly string[],
+	baseId: string,
+	baseExpression: string,
+	step: string
+): Record<string, string> {
+	const base = sizeIds.indexOf(baseId);
+	const result: Record<string, string> = {};
+	sizeIds.forEach((id, i) => {
+		const k = i - base;
+		result[id] = k === 0 ? baseExpression : `(${baseExpression}) ${k > 0 ? '+' : '-'} ${Math.abs(k)} * (${step})`;
+	});
+	return result;
+}
 
 type ParameterEditResult = { success: boolean; error?: string };
 
@@ -208,7 +264,8 @@ export function applySketchParameters(
 				definition.id === current.id &&
 				definition.name === current.name &&
 				definition.expression === current.expression &&
-				(definition.comment ?? '') === (current.comment ?? '')
+				(definition.comment ?? '') === (current.comment ?? '') &&
+				JSON.stringify(definition.sizeExpressions ?? null) === JSON.stringify(current.sizeExpressions ?? null)
 			);
 		})
 	)
@@ -227,8 +284,10 @@ export function applySketchParameters(
 				} while (ids.has(id));
 				ids.add(id);
 			}
-			const parameter = { ...definition, id, value: values.get(definition.name)! };
+			const parameter: SketchParameter = { ...definition, id, value: values.get(definition.name)! };
+			if (!definition.sizeExpressions) delete parameter.sizeExpressions;
 			const current = previous.get(id);
+			if (current && !definition.sizeExpressions) delete current.sizeExpressions;
 			sketch.parameters.set(definition.name, current ? Object.assign(current, parameter) : parameter);
 		}
 		applyUpdates();

@@ -25,7 +25,9 @@ export function findClosest<
 		distanceTo?(screen: Vec2, sketch: SketchDocument, viewport: Viewport, thresholdPx?: number): number | null;
 	},
 >(sketch: SketchDocument, viewport: Viewport, items: Iterable<T>, screen: Vec2, thresholdPx: number): T | null {
-	const list = Array.from(items);
+	// Elements only on hidden sizes cannot be picked (SIZ-3).
+	const hidden = sketch.getHiddenBySizeIds();
+	const list = Array.from(items).filter(item => !hidden.has((item as { id?: string }).id ?? ''));
 	const batch = closestPrimitive(list, sketch, viewport, screen, thresholdPx);
 	if (batch !== undefined) return batch;
 	let closestDist = thresholdPx;
@@ -52,8 +54,9 @@ export function findPointNear(
 	let closestDist = thresholdPx;
 	let foundPoint: SketchPoint | null = null;
 
+	const hidden = sketch.getHiddenBySizeIds();
 	for (const pt of [...sketch.points.values(), ...referenceVertices]) {
-		if (excludePointId && pt.id === excludePointId) continue;
+		if ((excludePointId && pt.id === excludePointId) || hidden.has(pt.id)) continue;
 		const d = pt.distanceTo(screen, sketch, viewport, closestDist);
 		if (d !== null && d < closestDist) {
 			closestDist = d;
@@ -210,7 +213,9 @@ export function findTextNear(
 		if (t) return t;
 	}
 
+	const hidden = sketch.getHiddenBySizeIds();
 	for (const t of sketch.texts.values()) {
+		if (hidden.has(t.id)) continue;
 		const d = t.distanceTo(screen, sketch, viewport);
 		if (d !== null && d <= 15) {
 			return t;

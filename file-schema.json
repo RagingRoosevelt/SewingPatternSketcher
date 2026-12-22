@@ -18,7 +18,8 @@
 			"enum": [
 				1,
 				2,
-				3
+				3,
+				4
 			]
 		},
 		"generator": {
@@ -67,6 +68,10 @@
 		"printSettings": {
 			"$ref": "#/$defs/printSettings",
 			"x-since": 3
+		},
+		"sizeSettings": {
+			"$ref": "#/$defs/sizeSettings",
+			"x-since": 4
 		},
 		"snapshot": {
 			"$ref": "#/$defs/snapshot"
@@ -243,6 +248,14 @@
 				},
 				"fixed": {
 					"type": "boolean"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -276,6 +289,14 @@
 				},
 				"isAutomaticSplineHandle": {
 					"type": "boolean"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -303,6 +324,14 @@
 				},
 				"lineType": {
 					"$ref": "#/$defs/roundCurveLineType"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -341,6 +370,14 @@
 				},
 				"lineType": {
 					"$ref": "#/$defs/roundCurveLineType"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -371,6 +408,14 @@
 				},
 				"isConstruction": {
 					"type": "boolean"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -412,6 +457,14 @@
 				},
 				"isConstruction": {
 					"type": "boolean"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -453,6 +506,14 @@
 				},
 				"isConstruction": {
 					"type": "boolean"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -557,6 +618,14 @@
 						"elliptical_arc",
 						"spline"
 					]
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -614,6 +683,14 @@
 				"pivotY": {
 					"description": "Pivot offset from the image midpoint, in source pixels (down).",
 					"type": "number"
+				},
+				"sizes": {
+					"description": "SIZ-2. Ids of the sizes this element is on. Absent or empty: every size.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -660,6 +737,14 @@
 				},
 				"comment": {
 					"type": "string"
+				},
+				"sizeExpressions": {
+					"description": "SIZ-7. Expression for each size, by size id; expression holds the active size's one.",
+					"type": "object",
+					"additionalProperties": {
+						"type": "string"
+					},
+					"x-since": 4
 				}
 			}
 		},
@@ -1829,6 +1914,51 @@
 						32
 					],
 					"default": 16
+				}
+			}
+		},
+		"sizeSettings": {
+			"description": "SIZ-1, SIZ-3, SIZ-8. The project's size range and how the editor shows it. Absent: no size range.",
+			"type": "object",
+			"properties": {
+				"sizes": {
+					"description": "Sizes in order.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"id",
+							"name",
+							"color"
+						],
+						"properties": {
+							"id": {
+								"type": "string",
+								"minLength": 1
+							},
+							"name": {
+								"type": "string"
+							},
+							"color": {
+								"type": "string",
+								"pattern": "^#[0-9a-fA-F]{6}$"
+							}
+						}
+					}
+				},
+				"active": {
+					"description": "Id of the size whose per-size parameter values drive the drawing.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"hidden": {
+					"description": "Ids of sizes whose elements are not drawn.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
 				}
 			}
 		}
