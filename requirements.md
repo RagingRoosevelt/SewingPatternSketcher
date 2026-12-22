@@ -246,7 +246,8 @@ link below the app's folder would not find its assets. Add routing and an absolu
 - **PWA-6 Unsaved work.** The app warns before discarding unsaved changes: closing or reloading
   the tab, opening another file, and starting a new sketch (WSP-4).
 - **PWA-7 Recover unsaved work.** Unsaved changes are kept in `localStorage`
-  as the user works, in the same format as a saved file, so a crash, a closed tab or an update
+  as the user works (drawing changes and settings saved with the file, such as print layouts and
+  print options), in the same format as a saved file, so a crash, a closed tab or an update
   reload does not lose them. On the next start the app offers to restore them or discard them.
   Saving, opening a file or starting a new sketch clears the stored copy. If storage is full or
   unavailable the app keeps working and says that recovery is off.

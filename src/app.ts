@@ -657,6 +657,8 @@ function initApp(options: SketcherOptions): void {
 		() => sketch.printSettings,
 		layouts => {
 			sketch.printLayouts = layouts;
+			// Layouts are not drawing changes, so they would not reach the recovery copy otherwise.
+			keepRecovery();
 		}
 	);
 	layoutsDialogElement.addEventListener('close', () => {
@@ -694,10 +696,12 @@ function initApp(options: SketcherOptions): void {
 			getLayouts: () => sketch.printLayouts,
 			setLayouts: layouts => {
 				sketch.printLayouts = layouts;
+				keepRecovery();
 			},
 			getSettings: () => sketch.printSettings,
 			setSettings: settings => {
 				sketch.printSettings = settings;
+				keepRecovery();
 			},
 			arrange: (pageId, done) => {
 				afterArrange = done;
