@@ -1,5 +1,5 @@
 import { DEFAULT_PRINT_SETTINGS, assemblyHelp, readPrintSettings, type PrintSettings } from '../model/print/layout';
-import { buildPrintPdf, planPrint, type PrintLayers } from '../model/print/pdf';
+import { buildPrintPdf, joinsNeeded, planPrint, type PrintLayers } from '../model/print/pdf';
 import {
 	activeLayout,
 	composeLayoutArtwork,
@@ -194,8 +194,11 @@ export function bindPrintDialog(
 			return;
 		}
 		const L = p.layout;
-		const count = L.cols * L.rows;
-		const across = count === 1 ? '1 page' : `${count} pages (${L.cols} across × ${L.rows} down)`;
+		const count = joinsNeeded(artwork(), L).count;
+		const across =
+			count === 1
+				? '1 page'
+				: `${count} pages (${L.cols} across × ${L.rows} down${count < L.cols * L.rows ? ', empty pages left out' : ''})`;
 		caption.textContent =
 			s.mode === 'full'
 				? '1 page, full size'

@@ -2362,6 +2362,13 @@ textarea.pattern-num-input {
 	vector-effect: non-scaling-stroke;
 }
 
+/* A page no piece touches: not printed. */
+.print-map-page.is-unused {
+	fill: none;
+	stroke-dasharray: 6 4;
+	opacity: 0.5;
+}
+
 .print-map-number {
 	fill: var(--text-secondary);
 	font-size: 48px;

@@ -13,7 +13,7 @@ import {
 	readPrintSettings,
 	type PrintSettings,
 } from '../src/model/print/layout';
-import { buildPrintPdf, planPrint, readExportedSvg } from '../src/model/print/pdf';
+import { buildPrintPdf, joinsNeeded, planPrint, readExportedSvg } from '../src/model/print/pdf';
 
 const settings = (overrides: Partial<PrintSettings> = {}): PrintSettings => ({
 	...readPrintSettings(DEFAULT_PRINT_SETTINGS),
@@ -116,6 +116,28 @@ describe('print artwork', () => {
 		const pdf = await PDFDocument.load(await buildPrintPdf(artwork, s));
 		assert.equal(pdf.getPageCount(), plan.layout.cols * plan.layout.rows);
 		assert.deepEqual(pdf.getPage(0).getSize(), { width: plan.layout.page[0], height: plan.layout.page[1] });
+	});
+
+	it('leaves out pages no piece touches, numbering the rest in order', async () => {
+		const s = settings({ paper: 'a4' });
+		const L = planPrint(artwork, s)!.layout;
+		const [vx, vy, w, h] = artwork.viewBox;
+		assert.ok(L.cols > 1 && L.rows > 1, `${L.cols} × ${L.rows}`);
+		// Two small pieces in opposite corners: the other corner pages are empty.
+		const corners = {
+			...artwork,
+			labels: [
+				{ text: 'A', box: [vx, vy, vx + 1, vy + 1] as [number, number, number, number] },
+				{ text: 'B', box: [vx + w - 1, vy + h - 1, vx + w, vy + h] as [number, number, number, number] },
+			],
+		};
+		const { pageNo, count } = joinsNeeded(corners, L);
+		assert.equal(pageNo(0, 0), 1);
+		assert.equal(pageNo(0, L.cols - 1), 0);
+		assert.equal(pageNo(L.rows - 1, L.cols - 1), count);
+		assert.equal(count, 2);
+		const pdf = await PDFDocument.load(await buildPrintPdf(corners, s));
+		assert.equal(pdf.getPageCount(), 2);
 	});
 
 	it('builds one true-size page in full-size mode', async () => {

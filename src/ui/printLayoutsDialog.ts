@@ -253,7 +253,7 @@ export function bindPrintLayoutsDialog(
 				L: P,
 				width: Math.max((P.cols - 1) * P.step[0] + P.cw, plan.width),
 				height: Math.max((P.rows - 1) * P.step[1] + P.ch, plan.height),
-				joined: joinsNeeded(art, P).joined,
+				...(({ joined, pageNo }) => ({ joined, pageNo }))(joinsNeeded(art, P)),
 			};
 			frozenGrid = grid;
 		}
@@ -275,9 +275,10 @@ export function bindPrintLayoutsDialog(
 		for (let r = 0; r < L.rows; r++) {
 			for (let c = 0; c < L.cols; c++) {
 				const [x, y] = [c * L.step[0], r * L.step[1]];
-				el('rect', { x, y, width: L.cw, height: L.ch, class: 'print-map-page' }, map);
+				const n = grid.pageNo(r, c);
+				el('rect', { x, y, width: L.cw, height: L.ch, class: `print-map-page${n ? '' : ' is-unused'}` }, map);
 				const label = el('text', { x: x + L.cw / 2, y: y + L.ch / 2, class: 'print-map-number' }, map);
-				label.textContent = String(r * L.cols + c + 1);
+				label.textContent = n ? String(n) : 'not printed';
 			}
 		}
 		const all = placements();
@@ -354,7 +355,7 @@ export function bindPrintLayoutsDialog(
 		if (s.scaleBar) {
 			for (let r = 0; r < L.rows; r++) {
 				for (let c = 0; c < L.cols; c++) {
-					const b = scaleBoxAt(l.scaleBoxes, r, c, L, s.unit);
+					const b = grid.pageNo(r, c) && scaleBoxAt(l.scaleBoxes, r, c, L, s.unit);
 					if (!b) continue;
 					// Drawn at the size it prints; labeled with both sizes of its pair.
 					const { mm } = scaleBoxSide(b.size, s.unit);
@@ -397,8 +398,13 @@ export function bindPrintLayoutsDialog(
 				el('path', { d: keyPath(kind, m.x, m.y, KEY_RADIUS) }, g);
 			}
 		}
-		const count = L.cols * L.rows;
-		const across = count === 1 ? '1 page' : `${count} pages (${L.cols} across × ${L.rows} down)`;
+		const count = Math.max(
+			...Array.from({ length: L.rows * L.cols }, (_, i) => grid.pageNo(Math.floor(i / L.cols), i % L.cols))
+		);
+		const across =
+			count === 1
+				? '1 page'
+				: `${count} pages (${L.cols} across × ${L.rows} down${count < L.cols * L.rows ? ', empty pages left out' : ''})`;
 		caption.textContent = `${across}, ${L.page[0] <= L.page[1] ? 'portrait' : 'landscape'} ${pageLabel(layouts, l.pageId)}`;
 	};
 
@@ -536,6 +542,8 @@ export function bindPrintLayoutsDialog(
 		width: number;
 		height: number;
 		joined: (r: number, c: number, side: JoinSide) => boolean;
+		/** 0 for a page no piece touches, which is not printed. */
+		pageNo: (r: number, c: number) => number;
 	} | null = null;
 	const toMap = (e: PointerEvent) => {
 		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
@@ -718,7 +726,7 @@ export function bindPrintLayoutsDialog(
 		const { L, joined } = frozenGrid;
 		const p = toMap(e);
 		const [c, r] = [Math.floor(p.x / L.step[0]), Math.floor(p.y / L.step[1])];
-		if (c < 0 || r < 0 || c >= L.cols || r >= L.rows) return;
+		if (c < 0 || r < 0 || c >= L.cols || r >= L.rows || !frozenGrid.pageNo(r, c)) return;
 		const entries: MenuEntry[] = [];
 		const s = layout().settings;
 		const key = scaleBoxKey(r, c);
@@ -766,7 +774,7 @@ export function bindPrintLayoutsDialog(
 			});
 		}
 		if (!entries.length) return;
-		showSelectMenu([{ title: `Page ${r * L.cols + c + 1}`, entries }], e.clientX, e.clientY, dialog);
+		showSelectMenu([{ title: `Page ${frozenGrid.pageNo(r, c)}`, entries }], e.clientX, e.clientY, dialog);
 	});
 	map.addEventListener('pointerdown', e => {
 		const id = (e.target as Element).closest<SVGGElement>('[data-piece]')?.dataset.piece;
