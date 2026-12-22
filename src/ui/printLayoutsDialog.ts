@@ -6,6 +6,7 @@ import {
 	SCALE_BOX_SIZES,
 	scaleBoxAt,
 	scaleBoxKey,
+	scaleBoxSide,
 	type PageLayout,
 	type PrintSettings,
 	type ScaleBox,
@@ -310,12 +311,17 @@ export function bindPrintLayoutsDialog(
 			for (let r = 0; r < L.rows; r++) {
 				for (let c = 0; c < L.cols; c++) {
 					const b = scaleBoxAt(l.scaleBoxes, r, c, L, s.unit);
-					const { mm, label } = SCALE_BOX_SIZES[b.size];
+					// Drawn at the size it prints; labeled with both sizes of its pair.
+					const { mm } = scaleBoxSide(b.size, s.unit);
+					const label = pairLabel(b.size);
 					const [x, y, size] = [c * L.step[0] + b.x * k, r * L.step[1] + b.y * k, mm * k];
 					const g = el('g', { class: 'print-map-scale', 'data-scale-box': scaleBoxKey(r, c) }, map);
 					el('title', {}, g).textContent = `Scale box, ${label}: drag to move, right-click for its size`;
 					el('rect', { x, y, width: size, height: size }, g);
-					el('text', { x: x + size / 2, y: y + size / 2 }, g).textContent = label;
+					// The pair on two lines, so it fits the smallest box.
+					const [inch, metric] = [SCALE_BOX_SIZES[b.size].in[1], SCALE_BOX_SIZES[b.size].mm[1]];
+					el('text', { x: x + size / 2, y: y + size / 2 - 8 }, g).textContent = inch;
+					el('text', { x: x + size / 2, y: y + size / 2 + 8 }, g).textContent = metric;
 				}
 			}
 		}
@@ -455,6 +461,7 @@ export function bindPrintLayoutsDialog(
 		const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(map.getScreenCTM()!.inverse());
 		return { x: point.x, y: point.y };
 	};
+	const pairLabel = (size: ScaleBoxSize) => `${SCALE_BOX_SIZES[size].in[1]} / ${SCALE_BOX_SIZES[size].mm[1]}`;
 	let boxDrag: { key: string; x: number; y: number; start: ScaleBox } | null = null;
 	const scaleBoxOf = (target: EventTarget | null) => {
 		const key = (target as Element | null)?.closest?.('[data-scale-box]')?.getAttribute('data-scale-box');
@@ -488,7 +495,7 @@ export function bindPrintLayoutsDialog(
 				{
 					title: 'Scale box size',
 					entries: (Object.keys(SCALE_BOX_SIZES) as ScaleBoxSize[]).map(size => ({
-						label: SCALE_BOX_SIZES[size].label,
+						label: pairLabel(size),
 						checked: size === hit.box.size,
 						run: () => {
 							setScaleBox(hit.key, { ...hit.box, size });

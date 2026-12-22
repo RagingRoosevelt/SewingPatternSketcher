@@ -16,8 +16,8 @@ import {
 	keyPath,
 	keyPoints,
 	layoutPages,
-	SCALE_BOX_SIZES,
 	scaleBoxAt,
+	scaleBoxSide,
 	type PageLayout,
 	type PrintSettings,
 } from './layout';
@@ -331,7 +331,7 @@ export async function buildPrintPdf(
 			// A square of known size to measure after printing, where the layout puts it (PRT-7).
 			if (poster && settings.scaleBar) {
 				const box = scaleBoxAt(settings.scaleBoxes, r, c, L, settings.unit);
-				const { mm, label } = SCALE_BOX_SIZES[box.size];
+				const { mm, label } = scaleBoxSide(box.size, settings.unit);
 				const s = mm * k;
 				const [x, top] = [m + box.x * k, PH - m - box.y * k];
 				page.drawRectangle({ x, y: top - s, width: s, height: s, color: white, borderColor: black, borderWidth: 0.75 });

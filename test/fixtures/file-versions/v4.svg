@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T14:17:35.345Z",
+  "createdAt": "2026-12-22T14:24:06.142Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -92,7 +92,7 @@
           "1,0": {
             "x": 5,
             "y": 5,
-            "size": "2cm"
+            "size": "1.5in"
           }
         }
       },

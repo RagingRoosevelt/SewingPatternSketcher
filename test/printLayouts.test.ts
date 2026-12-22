@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DEFAULT_PRINT_SETTINGS, layoutPages, POINTS_PER_MM, scaleBoxAt } from '../src/model/print/layout';
+import {
+	DEFAULT_PRINT_SETTINGS,
+	layoutPages,
+	POINTS_PER_MM,
+	scaleBoxAt,
+	scaleBoxSide,
+} from '../src/model/print/layout';
 import { buildPrintPdf, planPrint, type PrintArtwork } from '../src/model/print/pdf';
 import {
 	completePlacements,
@@ -111,21 +117,26 @@ describe('scale boxes (PRT-7)', () => {
 		assert.equal(box.size, '2in');
 		assert.equal(box.x, 5);
 		assert.ok(Math.abs(box.y + 50.8 + 5 + L.ov / POINTS_PER_MM - h) < 1e-9);
-		assert.equal(scaleBoxAt(undefined, 0, 0, L, 'mm').size, '5cm');
+		// The same pair prints 5 cm in a metric layout.
+		const metric = scaleBoxAt(undefined, 0, 0, L, 'mm');
+		assert.ok(Math.abs(metric.y + 50 + 5 + L.ov / POINTS_PER_MM - h) < 1e-9);
+		assert.deepEqual(scaleBoxSide('1.5in', 'in'), { mm: 38.1, label: '1 1/2 in' });
+		assert.deepEqual(scaleBoxSide('1.5in', 'mm'), { mm: 40, label: '4 cm' });
 	});
 
 	it('keeps a moved box on its page', () => {
 		const boxes = { '1,2': { x: 9999, y: -40, size: '1in' as const } };
-		assert.deepEqual(scaleBoxAt(boxes, 1, 2, L, 'mm'), { x: w - 25.4, y: 0, size: '1in' });
+		assert.deepEqual(scaleBoxAt(boxes, 1, 2, L, 'in'), { x: w - 25.4, y: 0, size: '1in' });
+		assert.deepEqual(scaleBoxAt(boxes, 1, 2, L, 'mm'), { x: w - 25, y: 0, size: '1in' });
 		// Other pages keep the default.
-		assert.equal(scaleBoxAt(boxes, 0, 0, L, 'mm').size, '5cm');
+		assert.equal(scaleBoxAt(boxes, 0, 0, L, 'mm').size, '2in');
 	});
 
 	it('is saved with its layout, dropping invalid boxes', () => {
 		const layout = { ...newLayout('letter'), scaleBoxes: { '0,0': { x: 10, y: 20, size: '4in' as const } } };
 		const raw = JSON.parse(JSON.stringify({ customPageSizes: [], layouts: [layout], activePage: 'letter' }));
 		raw.layouts[0].scaleBoxes.bad = { x: 1, y: 1, size: '4in' };
-		raw.layouts[0].scaleBoxes['0,1'] = { x: 1, y: 1, size: '3ft' };
+		raw.layouts[0].scaleBoxes['0,1'] = { x: 1, y: 1, size: '5cm' };
 		assert.deepEqual(readPrintLayouts(raw).layouts[0].scaleBoxes, layout.scaleBoxes);
 		assert.deepEqual(layoutPrintSettings(layout, DEFAULT_PRINT_SETTINGS).scaleBoxes, layout.scaleBoxes);
 	});

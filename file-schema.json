@@ -2285,7 +2285,7 @@
 								}
 							},
 							"scaleBoxes": {
-								"description": "PRT-7. Scale boxes moved or resized from their default (bottom left, 2 in or 5 cm by the unit), keyed \"row,column\" of the page, counted from 0.",
+								"description": "PRT-7. Scale boxes moved or resized from their default (bottom left, 2 in / 5 cm), keyed \"row,column\" of the page, counted from 0.",
 								"type": "object",
 								"propertyNames": {
 									"pattern": "^\\d+,\\d+$"
@@ -2311,11 +2311,9 @@
 												"1in",
 												"1.5in",
 												"2in",
-												"4in",
-												"2cm",
-												"5cm",
-												"10cm"
-											]
+												"4in"
+											],
+											"description": "A size pair: 1 in / 2.5 cm, 1 1/2 in / 4 cm, 2 in / 5 cm, 4 in / 10 cm. The PDF prints the one for the layout's unit."
 										}
 									}
 								},

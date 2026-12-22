@@ -24,17 +24,23 @@ export interface PrintSettings {
 	placement: { x: number; y: number } | null;
 }
 
-/** The scale box sizes: a square this many millimeters wide, to measure after printing (PRT-7). */
+/**
+ * The scale box sizes, each an inch size paired with a metric one; the box prints in the size for
+ * the layout's unit (PRT-7). Side lengths in mm.
+ */
 export const SCALE_BOX_SIZES = {
-	'1in': { mm: 25.4, label: '1 in' },
-	'1.5in': { mm: 38.1, label: '1 1/2 in' },
-	'2in': { mm: 50.8, label: '2 in' },
-	'4in': { mm: 101.6, label: '4 in' },
-	'2cm': { mm: 20, label: '2 cm' },
-	'5cm': { mm: 50, label: '5 cm' },
-	'10cm': { mm: 100, label: '10 cm' },
-} as const;
+	'1in': { in: [25.4, '1 in'], mm: [25, '2.5 cm'] },
+	'1.5in': { in: [38.1, '1 1/2 in'], mm: [40, '4 cm'] },
+	'2in': { in: [50.8, '2 in'], mm: [50, '5 cm'] },
+	'4in': { in: [101.6, '4 in'], mm: [100, '10 cm'] },
+} as const satisfies Record<string, Record<PrintSettings['unit'], readonly [number, string]>>;
 export type ScaleBoxSize = keyof typeof SCALE_BOX_SIZES;
+
+/** A scale box's side, mm, and its label, in the given unit. */
+export function scaleBoxSide(size: ScaleBoxSize, unit: PrintSettings['unit']): { mm: number; label: string } {
+	const [mm, label] = SCALE_BOX_SIZES[size][unit];
+	return { mm, label };
+}
 
 /** A page's scale box: its top-left corner from the page's printable corner, mm. */
 export interface ScaleBox {
@@ -47,7 +53,7 @@ export const scaleBoxKey = (row: number, col: number) => `${row},${col}`;
 
 /**
  * The scale box on page (row, col), kept inside the printable area. Unplaced, it sits at the bottom
- * left, clear of the overlap strip, 2 in or 5 cm by the layout's unit.
+ * left, clear of the overlap strip, 2 in / 5 cm.
  */
 export function scaleBoxAt(
 	boxes: Record<string, ScaleBox> | undefined,
@@ -57,8 +63,8 @@ export function scaleBoxAt(
 	unit: PrintSettings['unit']
 ): ScaleBox {
 	const saved = boxes?.[scaleBoxKey(row, col)];
-	const size = saved?.size ?? (unit === 'in' ? '2in' : '5cm');
-	const s = SCALE_BOX_SIZES[size].mm;
+	const size = saved?.size ?? '2in';
+	const s = scaleBoxSide(size, unit).mm;
 	const [w, h] = [L.cw / POINTS_PER_MM, L.ch / POINTS_PER_MM];
 	const x = saved?.x ?? 5;
 	const y = saved?.y ?? h - L.ov / POINTS_PER_MM - s - 5;
