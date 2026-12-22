@@ -277,6 +277,7 @@ bounding boxes.
   pieces are not shown (to see one alongside, add a ghost, PCE-10).
 - **PCE-6 Parameters are shared.** Parameters (CON-6) belong to the project, so one measurement
   such as `waist` drives every piece. Constraints connect geometry within one piece only.
+  Renaming a parameter updates every formula that uses it, in every piece.
 - **PCE-7 Printing pieces.** The print dialog prints the pieces as the chosen page size's layout
   places them (PRJ-5), all of them or chosen ones. Each page names the pieces on it.
 - **PCE-8 File version.** Pieces, sizes and pattern symbols (SYM) change the file payload: they

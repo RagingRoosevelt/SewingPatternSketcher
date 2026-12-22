@@ -301,7 +301,30 @@ export function applySketchParameters(
 		throw error;
 	}
 	sketch.commitTransaction(false);
+	if (renames.size) renameInOtherPieces(sketch, renames);
 	return { success: true };
+}
+
+/** Parameters are shared (PCE-6), so a rename reaches the stored pieces' formulas too. */
+function renameInOtherPieces(sketch: SketchDocument, renames: ReadonlyMap<string, string>): void {
+	const rename = (record: Record<string, unknown>) =>
+		Object.fromEntries(
+			Object.entries(record).map(([key, value]) => [
+				key,
+				typeof value === 'string' && /(^e|E)xpression$/.test(key)
+					? renameParametersInExpression(value, renames)
+					: value,
+			])
+		);
+	for (const piece of sketch.pieces) {
+		if (!piece.snapshot?.constraints) continue;
+		piece.snapshot = {
+			...piece.snapshot,
+			constraints: piece.snapshot.constraints.map(c =>
+				rename(c as unknown as Record<string, unknown>)
+			) as unknown as typeof piece.snapshot.constraints,
+		};
+	}
 }
 
 export function recomputeParametersAndConstraints(

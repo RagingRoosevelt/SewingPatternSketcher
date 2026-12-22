@@ -80,6 +80,24 @@ describe('pattern pieces', () => {
 		assert.equal(sketch.pieces.find(p => p.id === back.id)!.snapshot!.points.length, 4);
 	});
 
+	it('renames a parameter in every piece that uses it', () => {
+		const sketch = new SketchDocument();
+		applySketchParameters(sketch, [{ name: 'w', expression: '40' }]);
+		const a = sketch.addPoint({ x: 0, y: 0 }, true);
+		const b = sketch.addPoint({ x: 40, y: 0 });
+		sketch.addLine(a.id, b.id);
+		const c = sketch.addDistanceConstraint(a.id, b.id, 40)!;
+		assert.equal(sketch.updateDimensionalConstraint(c.id, 'w'), true);
+		const back = addPiece(sketch, 'Back');
+		switchPiece(sketch, back.id, view);
+		const result = applySketchParameters(sketch, [{ name: 'width', expression: '50' }], new Map([['w', 'width']]));
+		assert.equal(result.success, true);
+		switchPiece(sketch, 'piece_1', view);
+		const dim = sketch.constraints.get(c.id) as unknown as { expression?: string; targetDistance: number };
+		assert.equal(dim.expression, 'width');
+		assert.ok(Math.abs(dim.targetDistance - 50) < 1e-6);
+	});
+
 	it('saves every piece and reopens on the active one', () => {
 		const sketch = new SketchDocument();
 		square(sketch, 40);
