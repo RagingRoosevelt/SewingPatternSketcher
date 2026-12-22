@@ -710,7 +710,7 @@ function withoutImageObjectUrls(snapshot: SketchSnapshot): SketchSnapshot {
 }
 
 export type SvgExportLayers = Partial<
-	Record<'regions' | 'solid' | 'engineeringLines' | 'images' | 'dimensions', boolean>
+	Record<'regions' | 'solid' | 'engineeringLines' | 'construction' | 'images' | 'dimensions', boolean>
 >;
 
 export interface SvgExportSettings {
@@ -765,6 +765,8 @@ export function buildSketchArtwork(
 	const solidStroke = ` stroke="${SVG_EXPORT_STYLE.geometryStroke}"`;
 	const includeSolid = layers.solid !== false;
 	const includeEngineeringLines = layers.engineeringLines !== false;
+	// Construction geometry is left out unless asked for (the PDF's Draw options).
+	const includeConstruction = layers.construction === true;
 	const annotationZoom =
 		(layers.dimensions ? dimensions?.viewportZoom : undefined) ?? viewportState?.zoom ?? DEFAULT_ZOOM;
 	const labelFontSize =
@@ -776,6 +778,7 @@ export function buildSketchArtwork(
 	const regions: string[] = [];
 	const solid: string[] = [];
 	const drawingLines = new Map(DRAWING_LINE_TYPES.map(type => [type, [] as string[]]));
+	const construction: string[] = [];
 	const bbox = new AABB();
 	const addSvgBounds = (point: XY, radius = 0): void => {
 		bbox.addPoint({ x: point.x - radius, y: -point.y - radius });
@@ -784,6 +787,8 @@ export function buildSketchArtwork(
 	const pushLineShape = (type: LineType, render: (width: number) => string): void => {
 		if (isDrawingLineType(type)) {
 			drawingLines.get(type)!.push(render(strokeWidth * DRAWING_LINE_STYLES[type].exportWidthFactor));
+		} else if (type === 'construction') {
+			construction.push(render(strokeWidth * 0.5));
 		} else {
 			solid.push(render(strokeWidth));
 		}
@@ -847,11 +852,23 @@ export function buildSketchArtwork(
 		);
 	}
 	const includeLineBounds = (type: LineType) =>
-		type === 'solid' ? includeSolid : includeEngineeringLines && isDrawingLineType(type);
+		type === 'solid'
+			? includeSolid
+			: type === 'construction'
+				? includeConstruction
+				: includeEngineeringLines && isDrawingLineType(type);
+	// A spline's handles are editing aids, not construction geometry.
+	const splineHandleIds = new Set([...sketch.splines.values()].flatMap(spline => spline.tangentLineIds ?? []));
 
 	for (const line of sketch.lines.values()) {
 		if (hidden.has(line.id)) continue;
-		const pts = useSvgPoints(!textRectLineIds.has(line.id) && includeLineBounds(line.lineType), line.p1Id, line.p2Id);
+		const pts = useSvgPoints(
+			!textRectLineIds.has(line.id) &&
+				!(line.lineType === 'construction' && splineHandleIds.has(line.id)) &&
+				includeLineBounds(line.lineType),
+			line.p1Id,
+			line.p2Id
+		);
 		if (pts) {
 			const [p1, p2] = pts;
 			pushLineShape(
@@ -906,13 +923,18 @@ export function buildSketchArtwork(
 
 	for (const el of sketch.ellipses.values()) {
 		if (hidden.has(el.id)) continue;
-		const pts = useSvgPoints(includeSolid && !el.isConstruction, el.centerId, el.majorAxisPointId, el.minorAxisPointId);
+		const pts = useSvgPoints(
+			el.isConstruction ? includeConstruction : includeSolid,
+			el.centerId,
+			el.majorAxisPointId,
+			el.minorAxisPointId
+		);
 		if (pts) {
 			const [sc, smaj, smin] = pts;
 			const r = sc.distancesTo(smaj, smin);
 			addSvgBounds(sc, Math.max(r.x, r.y));
 			const deg = sc.angleToPointDeg(smaj);
-			solid.push(
+			(el.isConstruction ? construction : solid).push(
 				`<ellipse cx="${sc.x.toFixed(2)}" cy="${sc.y.toFixed(2)}" rx="${r.x.toFixed(2)}" ry="${r.y.toFixed(2)}" transform="rotate(${deg.toFixed(2)} ${sc.x.toFixed(2)} ${sc.y.toFixed(2)})"${solidStroke} stroke-width="${strokeWidth}" fill="${SVG_EXPORT_STYLE.fill}" />`
 			);
 		}
@@ -921,7 +943,7 @@ export function buildSketchArtwork(
 	for (const elarc of sketch.ellipticalArcs.values()) {
 		if (hidden.has(elarc.id)) continue;
 		const pts = useSvgPoints(
-			includeSolid && !elarc.isConstruction,
+			elarc.isConstruction ? includeConstruction : includeSolid,
 			elarc.centerId,
 			elarc.majorAxisPointId,
 			elarc.minorAxisPointId,
@@ -940,7 +962,7 @@ export function buildSketchArtwork(
 				ellipseParameterAtPoint(se, sc, r, u, v),
 				elarc.clockwise
 			);
-			solid.push(
+			(elarc.isConstruction ? construction : solid).push(
 				`<path d="M ${ss.x.toFixed(2)} ${ss.y.toFixed(2)} A ${r.x.toFixed(2)} ${r.y.toFixed(2)} ${thetaDeg.toFixed(2)} ${largeArc} ${sweepFlag} ${se.x.toFixed(2)} ${se.y.toFixed(2)}"${solidStroke} stroke-width="${strokeWidth}" stroke-linecap="round" fill="${SVG_EXPORT_STYLE.fill}" />`
 			);
 		}
@@ -948,7 +970,7 @@ export function buildSketchArtwork(
 
 	for (const spline of sketch.splines.values()) {
 		if (hidden.has(spline.id)) continue;
-		const visible = includeSolid && !spline.isConstruction;
+		const visible = spline.isConstruction ? includeConstruction : includeSolid;
 		for (const pid of spline.pointIds) usedPoints.add(pid);
 		if (spline.tangentLineIds) {
 			for (const lid of spline.tangentLineIds) {
@@ -984,7 +1006,7 @@ export function buildSketchArtwork(
 				);
 			}
 			const d = getSplineSvgPath(segments, p => p, !!spline.isClosed);
-			solid.push(
+			(spline.isConstruction ? construction : solid).push(
 				`<path d="${d}"${solidStroke} stroke-width="${strokeWidth}" stroke-linecap="round" fill="${SVG_EXPORT_STYLE.fill}" />`
 			);
 		}
@@ -1095,6 +1117,13 @@ export function buildSketchArtwork(
 		const pattern = dash.map(length => Number((length * strokeWidth).toPrecision(8))).join(' ');
 		const content = shapes.map(element => `    ${element}\n`).join('');
 		groups.push(`<g id="${layer}" transform="${scaleTransform}" stroke-dasharray="${pattern}">\n${content}  </g>`);
+	}
+
+	if (construction.length) {
+		const pattern = [6, 6].map(length => Number((length * strokeWidth).toPrecision(8))).join(' ');
+		groups.push(
+			`<g id="construction" transform="${scaleTransform}" stroke-dasharray="${pattern}">\n${construction.map(element => `    ${element}\n`).join('')}  </g>`
+		);
 	}
 
 	if (symbols?.markup) groups.push(`<g id="symbols" transform="${scaleTransform}">${symbols.markup}</g>`);

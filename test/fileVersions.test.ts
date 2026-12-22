@@ -123,7 +123,12 @@ describe('file versions', () => {
 		assertClose(sketch.takeSnapshot(), data.snapshot);
 		assert.deepEqual(sketch.displaySettings, data.displaySettings);
 		// Settings added later take their defaults.
-		assert.deepEqual(sketch.printSettings, { ...data.printSettings, regions: false, dimensions: false });
+		assert.deepEqual(sketch.printSettings, {
+			...data.printSettings,
+			regions: false,
+			dimensions: false,
+			construction: false,
+		});
 	});
 
 	it('loads version 3 as one piece with no sizes', () => {

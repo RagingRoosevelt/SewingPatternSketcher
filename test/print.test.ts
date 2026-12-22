@@ -155,4 +155,22 @@ describe('optional print layers (PRT-1)', () => {
 		assert.ok(heads.some(d => d.d.startsWith('M 40 20')) && heads.some(d => d.d.startsWith('M 0 20')));
 		assert.ok(art.drawables.some(d => d.kind === 'text' && d.text === '40'));
 	});
+	it('draws construction lines dashed and thin only when asked, never the axes', () => {
+		const sketch = new SketchDocument();
+		const a = sketch.addPoint({ x: 0, y: 0 });
+		const b = sketch.addPoint({ x: 50, y: 0 });
+		const c = sketch.addPoint({ x: 50, y: 30 });
+		sketch.addLine(a.id, b.id);
+		sketch.addLine(b.id, c.id, 'construction');
+		const count = (layers: { construction?: boolean }) =>
+			(sketch.exportSVG(undefined, 1, { regions: false, images: false, ...layers, padding: 0 }).match(/<line /g) ?? [])
+				.length;
+		assert.equal(count({}), 1);
+		assert.equal(count({ construction: true }), 2);
+		const svg = sketch.exportSVG(undefined, 1, { regions: false, images: false, construction: true, padding: 0 });
+		assert.match(svg, /<g id="construction"[^>]*stroke-dasharray=/);
+		const strokes = readExportedSvg(svg).drawables.filter(d => d.kind === 'stroke');
+		assert.equal(strokes.length, 2);
+		assert.ok(strokes.some(d => d.kind === 'stroke' && d.dash));
+	});
 });

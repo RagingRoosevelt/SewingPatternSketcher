@@ -171,8 +171,8 @@ are number inputs: they show and take decimals in the display unit, not fraction
 
 ## Print
 
-File → Print PDF…. The PDF always holds solid geometry and engineering lines; region fills and
-dimensions (with their arrowheads) are optional, chosen under Draw (PRT-1). Not yet done: reference
+File → Print PDF…. The PDF always holds solid geometry and engineering lines; region fills,
+dimensions (with their arrowheads) and construction lines are optional, chosen under Draw (PRT-1). Not yet done: reference
 images are not printed (the SVG export links them by file name, so the PDF would have to embed the
 image data itself).
 Since print layouts (PRJ-5), the page map and placement (PRT-4, PRT-5) live in the layout editor,
@@ -181,8 +181,9 @@ and poster mode prints the chosen page size's layout.
 Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/apps/poster_tiler.html`).
 
 - **PRT-1 Printable PDF.** Export the sketch as a PDF at true scale (1:1 in sketch millimeters), as
-  vector geometry. Line types and layer choices follow the SVG export (FIL-4); construction geometry
-  is left out.
+  vector geometry. Line types and layer choices follow the SVG export (FIL-4). Construction geometry
+  is left out unless Draw → Construction lines is on; then it prints dashed and thin. Spline
+  handles and the coordinate axes never print.
 - **PRT-2 Output modes.** The print dialog's page size choice always starts with full size (one
   page sized to the sketch, for plotters and print shops), followed by the project's page sizes
   (PRJ-4), each printing its tiled layout (poster mode). A project starts with no page sizes; until

@@ -82,6 +82,7 @@ export interface PrintArtwork {
 export interface PrintLayers {
 	regions?: boolean;
 	dimensions?: boolean;
+	construction?: boolean;
 }
 
 /** A dimension arrowhead (the canvas's arrow marker): tip at the line's end, in its units. */

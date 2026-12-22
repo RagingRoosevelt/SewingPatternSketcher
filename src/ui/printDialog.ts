@@ -47,6 +47,7 @@ export function printDialogMarkup(): string {
 							<legend>Draw</legend>
 							${check('regions', 'Region fills')}
 							${check('dimensions', 'Dimensions and angles')}
+							${check('construction', 'Construction lines')}
 						</fieldset>
 						<fieldset data-poster>
 							<legend>On the pages</legend>
@@ -147,7 +148,15 @@ export function bindPrintDialog(
 		pageSelect.value = tiled()?.pageId ?? FULL;
 		noLayouts.hidden = layouts.layouts.length > 0;
 		arrangeButton.textContent = layouts.layouts.length ? 'Arrange pieces…' : 'Add page sizes…';
-		for (const name of ['shadeOverlap', 'cutLines', 'joinLabels', 'scaleBar', 'regions', 'dimensions'] as const) {
+		for (const name of [
+			'shadeOverlap',
+			'cutLines',
+			'joinLabels',
+			'scaleBar',
+			'regions',
+			'dimensions',
+			'construction',
+		] as const) {
 			input(name).checked = s[name];
 		}
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
@@ -245,7 +254,7 @@ export function bindPrintDialog(
 			refresh();
 			return;
 		}
-		if (target.name === 'regions' || target.name === 'dimensions') {
+		if (target.name === 'regions' || target.name === 'dimensions' || target.name === 'construction') {
 			// What is drawn is the project's choice, the same for every page size.
 			base = { ...base, [target.name]: (target as HTMLInputElement).checked };
 			source.setSettings(base);

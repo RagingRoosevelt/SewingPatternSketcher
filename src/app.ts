@@ -633,6 +633,7 @@ function initApp(options: SketcherOptions): void {
 									regions: !!layers.regions,
 									images: false,
 									dimensions: !!layers.dimensions,
+									construction: !!layers.construction,
 									hiddenIds,
 									strokeWidth,
 									padding: exportStrokeWidth.valueAsNumber || 0.2,

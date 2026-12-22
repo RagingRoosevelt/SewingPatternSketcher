@@ -13,9 +13,10 @@ export interface PrintSettings {
 	marks: Array<'crosshair' | 'diamond' | 'circle'>;
 	joinLabels: boolean;
 	scaleBar: boolean;
-	/** Also print the closed-region fills, and the dimensions and angles (PRT-1). */
+	/** Also print the closed-region fills, the dimensions and angles, and construction lines (PRT-1). */
 	regions: boolean;
 	dimensions: boolean;
+	construction: boolean;
 	/** The sketch's top-left corner from the first page's printable corner; null to center it. */
 	placement: { x: number; y: number } | null;
 }
@@ -49,6 +50,7 @@ export const DEFAULT_PRINT_SETTINGS: Readonly<PrintSettings> = Object.freeze<Pri
 	scaleBar: true,
 	regions: false,
 	dimensions: false,
+	construction: false,
 	placement: null,
 });
 
@@ -77,6 +79,7 @@ export function readPrintSettings(raw: unknown): PrintSettings {
 		scaleBar: flag(r.scaleBar, d.scaleBar),
 		regions: flag(r.regions, d.regions),
 		dimensions: flag(r.dimensions, d.dimensions),
+		construction: flag(r.construction, d.construction),
 		placement:
 			p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 				? { x: p.x as number, y: p.y as number }

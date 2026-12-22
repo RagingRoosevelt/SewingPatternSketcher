@@ -1930,6 +1930,12 @@
 					"type": "boolean",
 					"default": false,
 					"x-since": 4
+				},
+				"construction": {
+					"description": "PRT-1. Also print construction lines, dashed and thin.",
+					"type": "boolean",
+					"default": false,
+					"x-since": 4
 				}
 			}
 		},
