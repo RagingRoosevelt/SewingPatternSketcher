@@ -175,6 +175,8 @@ export class ParametersPopup {
 		};
 		const name = field('Name', 'param-name-input', parameter?.name);
 		const expression = field('Expression', 'param-expr-input', parameter?.expression);
+		expression.setAttribute('data-expression', '');
+		name.setAttribute('data-parameter-name', '');
 		const value = row.insertCell();
 		value.className = 'param-cell-value';
 		const comment = field('Comment', 'param-comment-input', parameter?.comment);
@@ -242,6 +244,7 @@ export class ParametersPopup {
 			label.textContent = size.name;
 			const input = document.createElement('input');
 			input.className = 'param-cell-input';
+			input.setAttribute('data-expression', '');
 			input.spellcheck = false;
 			input.autocomplete = 'off';
 			input.value = values?.[size.id] ?? entry.expression.value;

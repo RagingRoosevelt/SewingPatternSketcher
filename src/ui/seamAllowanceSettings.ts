@@ -12,7 +12,7 @@ export function seamAllowanceSection(getSketch: () => SketchDocument): SettingsS
 		markup: `
 			<label class="svg-export-row">
 				Seam allowance
-				<input type="text" name="seamAllowance" autocomplete="off" spellcheck="false" />
+				<input type="text" name="seamAllowance" autocomplete="off" spellcheck="false" data-expression />
 			</label>
 			<p class="settings-value" aria-live="polite"></p>
 			<p>Use it in any expression as <code>${SEAM_ALLOWANCE}</code>; it is also the Offset tool's

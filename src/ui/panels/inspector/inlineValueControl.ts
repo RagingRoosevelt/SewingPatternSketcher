@@ -48,7 +48,7 @@ export function renderInlineValueControl(opts: InlineValueControlOptions): strin
 				</button>
 				<div class="inspector-inline-editor hidden" data-dim-editor="${escapeHtml(opts.key)}">
 					<div class="pattern-input-suffix-wrapper inspector-dim-input-wrap" data-dim-wrap="${escapeHtml(opts.key)}">
-						<input type="text" class="pattern-num-input inspector-dim-input" id="${escapeHtml(opts.inputId)}" value="${escapeHtml(initialValue)}" autocomplete="off" spellcheck="false" />
+						<input type="text" class="pattern-num-input inspector-dim-input" id="${escapeHtml(opts.inputId)}" value="${escapeHtml(initialValue)}" autocomplete="off" spellcheck="false" data-expression />
 						${opts.unit && (!isLengthField(opts.unit) || lengthSuffix()) ? `<span class="pattern-input-suffix">${isLengthField(opts.unit) ? lengthSuffix() : opts.unit}</span>` : ''}
 					</div>
 					<div class="dim-eval-preview inspector-dim-preview hidden" id="insp-dim-preview-${escapeHtml(opts.key)}"></div>

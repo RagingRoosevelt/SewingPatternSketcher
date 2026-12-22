@@ -80,7 +80,7 @@ export class DimensionModal {
 						: ''
 				}
 				<div class="dim-input-wrapper">
-					<input type="text" autocomplete="off" spellcheck="false" id="dim-input-val" value="${initialVal}" autofocus />
+					<input type="text" autocomplete="off" spellcheck="false" id="dim-input-val" value="${initialVal}" autofocus data-expression />
 					<span class="dim-unit">${isAngle ? unit : lengthSuffix()}</span>
 				</div>
 				<div class="dim-eval-preview hidden" id="dim-eval-preview"></div>

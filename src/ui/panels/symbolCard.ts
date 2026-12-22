@@ -35,7 +35,7 @@ export function renderSymbolCard(sketch: SketchDocument): string {
 			);
 		} else if (symbol.type === 'button') {
 			rows.push(
-				`<label class="symbol-row">Diameter <input type="text" data-symbol-key="diameter" value="${escapeHtml(formatLength(symbol.diameter ?? 15))}" /> ${lengthSuffix()}</label>`
+				`<label class="symbol-row">Diameter <input type="text" data-symbol-key="diameter" data-expression value="${escapeHtml(formatLength(symbol.diameter ?? 15))}" /> ${lengthSuffix()}</label>`
 			);
 		} else {
 			rows.push(check('flip', 'Point the other way', symbol.flip));

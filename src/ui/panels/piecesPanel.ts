@@ -21,7 +21,7 @@ export function renderPiecesPanel(sketch: SketchDocument, othersVisible = true):
 	const name = (id: string) => sketch.pieces.find(p => p.id === id)?.name ?? id;
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string) =>
-		`<label class="piece-place-field">${label}<input type="text" data-place="${key}" value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
+		`<label class="piece-place-field">${label}<input type="text" data-place="${key}"${key === 'rotation' ? '' : ' data-expression'} value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
 	return `
 		<div class="tree-group pieces-panel" id="pieces-panel">
 			<div class="tree-header"><span class="tree-title">Pieces (${sketch.pieces.length})</span>

@@ -52,6 +52,7 @@ import { downloadSvg } from './ui/svgSave';
 import { ICONS } from './ui/icons';
 import { setupGridToggle } from './ui/gridToggle';
 import { setToolIconProvider } from './ui/panels/tools/iconProvider';
+import { installParameterCompletion } from './ui/parameterCompletion';
 import { preloadFonts, setOnFontLoaded } from './canvas/fonts';
 import { initializeGeometryKernel } from './kernel/browser';
 import { cycleTheme, getNextTheme, initTheme, onThemeChange } from './theme/themeController';
@@ -659,6 +660,13 @@ function initApp(options: SketcherOptions): void {
 		showToast
 	);
 	document.getElementById('btn-symbol-graphics')!.addEventListener('click', () => symbolEditor.open());
+	// In the Parameters dialog, names typed in rows not saved yet count too.
+	installParameterCompletion(input => [
+		...sketch.getAllParameters().map(p => p.name),
+		...Array.from(input.closest('dialog')?.querySelectorAll<HTMLInputElement>('[data-parameter-name]') ?? [], el =>
+			el.value.trim()
+		).filter(Boolean),
+	]);
 
 	const printDialog = bindPrintDialog(
 		document.getElementById('print-dialog') as HTMLDialogElement,

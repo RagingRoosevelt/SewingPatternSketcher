@@ -150,6 +150,7 @@ export class ToolPopup<TFieldId extends string = string> {
 					input.value = field.defaultValue !== undefined ? String(field.defaultValue) : '0';
 				} else {
 					input.type = 'text';
+					input.setAttribute('data-expression', '');
 					input.value =
 						field.defaultValue === undefined
 							? ''
