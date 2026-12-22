@@ -1,7 +1,6 @@
 import changelogRaw from '../../CHANGELOG.md?raw';
 import roadmapRaw from '../../ROADMAP.md?raw';
-import { changelogMarkdown } from '../model/changelog';
-import { renderMarkdown } from './markdown';
+import { changelogHtml, renderMarkdown } from './markdown';
 
 export type HelpPage = 'about' | 'changelog' | 'roadmap';
 
@@ -29,7 +28,7 @@ Released under the Apache License 2.0.
 
 const PAGES: Record<HelpPage, { label: string; html: () => string }> = {
 	about: { label: 'About', html: () => renderMarkdown(ABOUT) },
-	changelog: { label: 'Changelog', html: () => renderMarkdown(changelogMarkdown(changelogRaw)) },
+	changelog: { label: 'Changelog', html: () => changelogHtml(changelogRaw) },
 	roadmap: { label: 'Roadmap', html: () => renderMarkdown(roadmapRaw) },
 };
 

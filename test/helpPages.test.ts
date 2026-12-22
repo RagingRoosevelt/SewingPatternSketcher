@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
-import { changelogMarkdown, latestRelease, parseChangelog } from '../src/model/changelog';
-import { renderMarkdown } from '../src/ui/markdown';
+import { changelogPages, latestRelease, parseChangelog } from '../src/model/changelog';
+import { changelogHtml, renderMarkdown } from '../src/ui/markdown';
 
 const read = (name: string) => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8');
 
@@ -45,9 +45,20 @@ Intro.
 	});
 
 	it('lists majors first, without the marker', () => {
-		const md = changelogMarkdown(sample);
-		assert.ok(md.indexOf('Big thing') < md.indexOf('Small thing'));
-		assert.doesNotMatch(md, /\[major\]/);
+		const { versions } = changelogPages(sample);
+		assert.deepEqual(
+			versions.map(v => v.title),
+			['Unreleased', '0.1.0 (2027-01-05)']
+		);
+		assert.ok(versions[0].body.indexOf('Big thing') < versions[0].body.indexOf('Small thing'));
+		assert.doesNotMatch(versions[0].body, /\[major\]/);
+	});
+
+	it('puts each version in a collapsible section, only the newest open', () => {
+		const html = changelogHtml(sample);
+		assert.equal(html.match(/<details/g)?.length, 2);
+		assert.match(html, /<details class="help-version" open><summary>Unreleased<\/summary>/);
+		assert.match(html, /<details class="help-version"><summary>0.1.0 \(2027-01-05\)<\/summary>/);
 	});
 
 	it('renders headings, nested bullets, links, and escapes markup', () => {

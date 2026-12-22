@@ -1,3 +1,5 @@
+import { changelogPages } from '../model/changelog';
+
 /**
  * Renders the small Markdown subset the Help pages use: # headings, "- " bullets with one indented
  * level of sub-bullets, paragraphs, **bold**, `code` and [links](https://…). Text is escaped, so a
@@ -68,4 +70,16 @@ export function renderMarkdown(md: string): string {
 				.join('')}</ul>`;
 		})
 		.join('\n');
+}
+
+/** Each version in its own collapsible section: the newest open, older ones closed. */
+export function changelogHtml(raw: string): string {
+	const { intro, versions } = changelogPages(raw);
+	return [
+		renderMarkdown(intro),
+		...versions.map(
+			(v, i) =>
+				`<details class="help-version"${i === 0 ? ' open' : ''}><summary>${renderMarkdown(v.title).replace(/^<p>|<\/p>$/g, '')}</summary>${renderMarkdown(v.body)}</details>`
+		),
+	].join('\n');
 }

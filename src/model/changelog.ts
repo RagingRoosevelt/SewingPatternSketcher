@@ -64,16 +64,15 @@ function ordered(changes: Change[]): string[] {
 	]);
 }
 
-/** The changelog for Help: the intro, then each version with major changes first, markers removed. */
-export function changelogMarkdown(raw: string): string {
+/** The changelog for Help: the intro, then each version's title and its sections with major
+ *  changes first, markers removed. */
+export function changelogPages(raw: string): { intro: string; versions: Array<{ title: string; body: string }> } {
 	const intro = raw.split(/^## /m)[0].trimEnd();
-	const versions = parseChangelog(raw).map(v =>
-		[
-			`## ${v.version}${v.date ? ` (${v.date})` : ''}`,
-			...v.sections.map(s => [`### ${s.title}`, ordered(s.changes).join('\n')].join('\n\n')),
-		].join('\n\n')
-	);
-	return `${[intro, ...versions].filter(Boolean).join('\n\n')}\n`;
+	const versions = parseChangelog(raw).map(v => ({
+		title: `${v.version}${v.date ? ` (${v.date})` : ''}`,
+		body: v.sections.map(s => [`### ${s.title}`, ordered(s.changes).join('\n')].join('\n\n')).join('\n\n'),
+	}));
+	return { intro, versions };
 }
 
 /** The newest released version ("X.Y.Z"), skipping "Unreleased", or null before the first release. */
