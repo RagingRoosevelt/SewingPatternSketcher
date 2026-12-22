@@ -1,0 +1,1780 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "file-schema.json",
+	"title": "SVG Sketcher file metadata",
+	"description": "A Sketcher file is a plain SVG (per the SVG spec) whose visible artwork is regenerated on every export. The editable sketch is this JSON object, stored as CDATA inside <metadata id=\"sketcher-metadata\"> (any ']]>' in the JSON is split across CDATA sections). Source of truth: SketchFileMetadata in src/model/io/svgIO.ts. Serializers copy every data field of a primitive or constraint, so objects may carry fields beyond those listed. On import, lines/circles/arcs may be missing, and their legacy isConstruction / isSplineHandle flags stand in for lineType.",
+	"type": "object",
+	"required": [
+		"format",
+		"version",
+		"snapshot"
+	],
+	"properties": {
+		"format": {
+			"const": "svg-sketcher"
+		},
+		"version": {
+			"description": "SKETCH_FILE_VERSION (currently 1). Import also accepts 2, used by some snapshots with explicit line types.",
+			"enum": [
+				1,
+				2
+			]
+		},
+		"generator": {
+			"type": "string"
+		},
+		"createdAt": {
+			"type": "string",
+			"format": "date-time"
+		},
+		"exportSettings": {
+			"type": "object",
+			"required": [
+				"strokeWidth"
+			],
+			"properties": {
+				"strokeWidth": {
+					"description": "Primitive line width in sketch millimeters, before export scaling. Ignored on import unless finite and positive.",
+					"type": "number",
+					"exclusiveMinimum": 0
+				}
+			}
+		},
+		"viewport": {
+			"type": "object",
+			"required": [
+				"panX",
+				"panY",
+				"zoom"
+			],
+			"properties": {
+				"panX": {
+					"type": "number"
+				},
+				"panY": {
+					"type": "number"
+				},
+				"zoom": {
+					"type": "number"
+				}
+			}
+		},
+		"printSettings": {
+			"$ref": "#/$defs/printSettings"
+		},
+		"snapshot": {
+			"$ref": "#/$defs/snapshot"
+		}
+	},
+	"$defs": {
+		"id": {
+			"type": "string"
+		},
+		"ids": {
+			"type": "array",
+			"items": {
+				"$ref": "#/$defs/id"
+			}
+		},
+		"xy": {
+			"type": "object",
+			"required": [
+				"x",
+				"y"
+			],
+			"properties": {
+				"x": {
+					"type": "number"
+				},
+				"y": {
+					"type": "number"
+				}
+			}
+		},
+		"lineType": {
+			"enum": [
+				"solid",
+				"construction",
+				"centerline",
+				"hidden",
+				"phantom",
+				"cutting_plane",
+				"spline_handle"
+			]
+		},
+		"roundCurveLineType": {
+			"enum": [
+				"solid",
+				"construction",
+				"centerline",
+				"hidden",
+				"phantom"
+			]
+		},
+		"entityType": {
+			"enum": [
+				"point",
+				"line",
+				"circle",
+				"arc",
+				"ellipse",
+				"elliptical_arc",
+				"spline"
+			]
+		},
+		"snapshot": {
+			"description": "SketchSnapshot in src/model/history.ts. Coordinates are sketch units, Y-up.",
+			"type": "object",
+			"required": [
+				"points",
+				"lines",
+				"circles",
+				"arcs",
+				"ellipses",
+				"ellipticalArcs",
+				"constraints",
+				"idCounter"
+			],
+			"properties": {
+				"points": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/point"
+					}
+				},
+				"lines": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/line"
+					}
+				},
+				"circles": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/circle"
+					}
+				},
+				"arcs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/arc"
+					}
+				},
+				"ellipses": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/ellipse"
+					}
+				},
+				"ellipticalArcs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/ellipticalArc"
+					}
+				},
+				"splines": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/spline"
+					}
+				},
+				"texts": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/text"
+					}
+				},
+				"images": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/image"
+					}
+				},
+				"externalReferences": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/externalReference"
+					}
+				},
+				"constraints": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/constraint"
+					}
+				},
+				"parameters": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/parameter"
+					}
+				},
+				"idCounter": {
+					"type": "integer"
+				}
+			}
+		},
+		"point": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"x",
+				"y",
+				"fixed"
+			],
+			"properties": {
+				"type": {
+					"const": "point"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"x": {
+					"type": "number"
+				},
+				"y": {
+					"type": "number"
+				},
+				"fixed": {
+					"type": "boolean"
+				}
+			}
+		},
+		"line": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"p1Id",
+				"p2Id",
+				"lineType"
+			],
+			"properties": {
+				"type": {
+					"const": "line"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"p1Id": {
+					"$ref": "#/$defs/id"
+				},
+				"p2Id": {
+					"$ref": "#/$defs/id"
+				},
+				"lineType": {
+					"$ref": "#/$defs/lineType"
+				},
+				"parentSplineId": {
+					"$ref": "#/$defs/id"
+				},
+				"isAutomaticSplineHandle": {
+					"type": "boolean"
+				}
+			}
+		},
+		"circle": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"centerId",
+				"radius",
+				"lineType"
+			],
+			"properties": {
+				"type": {
+					"const": "circle"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"centerId": {
+					"$ref": "#/$defs/id"
+				},
+				"radius": {
+					"type": "number"
+				},
+				"lineType": {
+					"$ref": "#/$defs/roundCurveLineType"
+				}
+			}
+		},
+		"arc": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"centerId",
+				"startPointId",
+				"endPointId",
+				"radius",
+				"lineType"
+			],
+			"properties": {
+				"type": {
+					"const": "arc"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"centerId": {
+					"$ref": "#/$defs/id"
+				},
+				"startPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"endPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"radius": {
+					"type": "number"
+				},
+				"clockwise": {
+					"type": "boolean"
+				},
+				"lineType": {
+					"$ref": "#/$defs/roundCurveLineType"
+				}
+			}
+		},
+		"ellipse": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"centerId",
+				"majorAxisPointId",
+				"minorAxisPointId"
+			],
+			"properties": {
+				"type": {
+					"const": "ellipse"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"centerId": {
+					"$ref": "#/$defs/id"
+				},
+				"majorAxisPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"minorAxisPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"isConstruction": {
+					"type": "boolean"
+				}
+			}
+		},
+		"ellipticalArc": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"centerId",
+				"majorAxisPointId",
+				"minorAxisPointId",
+				"startPointId",
+				"endPointId"
+			],
+			"properties": {
+				"type": {
+					"const": "elliptical_arc"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"centerId": {
+					"$ref": "#/$defs/id"
+				},
+				"majorAxisPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"minorAxisPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"startPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"endPointId": {
+					"$ref": "#/$defs/id"
+				},
+				"clockwise": {
+					"type": "boolean"
+				},
+				"isConstruction": {
+					"type": "boolean"
+				}
+			}
+		},
+		"spline": {
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"splineType",
+				"pointIds"
+			],
+			"properties": {
+				"type": {
+					"const": "spline"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"splineType": {
+					"enum": [
+						"fit",
+						"control"
+					]
+				},
+				"pointIds": {
+					"$ref": "#/$defs/ids"
+				},
+				"tangentLineIds": {
+					"$ref": "#/$defs/ids"
+				},
+				"knots": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					}
+				},
+				"isClosed": {
+					"type": "boolean"
+				},
+				"isConstruction": {
+					"type": "boolean"
+				}
+			}
+		},
+		"text": {
+			"description": "TextSnapshot in src/model/primitives/text.ts.",
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"mode",
+				"text",
+				"fontFamily",
+				"bold",
+				"italic",
+				"height",
+				"characterSpacing",
+				"placement",
+				"fitToPath",
+				"flipHorizontal",
+				"flipVertical",
+				"alignment"
+			],
+			"properties": {
+				"type": {
+					"const": "text"
+				},
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"mode": {
+					"enum": [
+						"text",
+						"text_on_path"
+					]
+				},
+				"text": {
+					"type": "string"
+				},
+				"fontFamily": {
+					"type": "string"
+				},
+				"bold": {
+					"type": "boolean"
+				},
+				"italic": {
+					"type": "boolean"
+				},
+				"height": {
+					"type": "number"
+				},
+				"characterSpacing": {
+					"type": "number"
+				},
+				"verticalAlignment": {
+					"enum": [
+						"top",
+						"middle",
+						"bottom"
+					]
+				},
+				"placement": {
+					"enum": [
+						"above",
+						"below"
+					]
+				},
+				"fitToPath": {
+					"type": "boolean"
+				},
+				"flipHorizontal": {
+					"type": "boolean"
+				},
+				"flipVertical": {
+					"type": "boolean"
+				},
+				"alignment": {
+					"enum": [
+						"left",
+						"center",
+						"right"
+					]
+				},
+				"rectanglePointIds": {
+					"$ref": "#/$defs/ids",
+					"minItems": 4,
+					"maxItems": 4
+				},
+				"rectangleLineIds": {
+					"$ref": "#/$defs/ids",
+					"minItems": 4,
+					"maxItems": 4
+				},
+				"targetPrimitiveId": {
+					"$ref": "#/$defs/id"
+				},
+				"targetPrimitiveType": {
+					"enum": [
+						"line",
+						"circle",
+						"arc",
+						"ellipse",
+						"elliptical_arc",
+						"spline"
+					]
+				}
+			}
+		},
+		"image": {
+			"description": "SketchImage in src/model/image.ts, as written by withoutImageObjectUrls in svgIO.ts. Only the file name is stored, never the pixels; the visible SVG carries the image separately.",
+			"type": "object",
+			"required": [
+				"id",
+				"fileName",
+				"x",
+				"y",
+				"width",
+				"height",
+				"angle",
+				"opacity"
+			],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"fileName": {
+					"type": "string"
+				},
+				"x": {
+					"type": "number"
+				},
+				"y": {
+					"type": "number"
+				},
+				"width": {
+					"type": "number"
+				},
+				"height": {
+					"type": "number"
+				},
+				"angle": {
+					"description": "Degrees.",
+					"type": "number"
+				},
+				"opacity": {
+					"type": "number"
+				},
+				"naturalWidth": {
+					"type": "integer",
+					"exclusiveMinimum": 0
+				},
+				"naturalHeight": {
+					"type": "integer",
+					"exclusiveMinimum": 0
+				},
+				"pivotX": {
+					"description": "Pivot offset from the image midpoint, in source pixels (right).",
+					"type": "number"
+				},
+				"pivotY": {
+					"description": "Pivot offset from the image midpoint, in source pixels (down).",
+					"type": "number"
+				}
+			}
+		},
+		"externalReference": {
+			"description": "Geometry a host application projects into the sketch. Only the link is stored; the host supplies the curves.",
+			"type": "object",
+			"required": [
+				"id",
+				"source"
+			],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"source": {
+					"description": "Host-defined, opaque to the sketcher."
+				},
+				"construction": {
+					"const": true
+				}
+			}
+		},
+		"parameter": {
+			"description": "SketchParameter in src/math/expression.ts.",
+			"type": "object",
+			"required": [
+				"id",
+				"name",
+				"expression",
+				"value"
+			],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"name": {
+					"type": "string"
+				},
+				"expression": {
+					"type": "string"
+				},
+				"value": {
+					"type": "number"
+				},
+				"comment": {
+					"type": "string"
+				}
+			}
+		},
+		"patternPointPair": {
+			"type": "object",
+			"required": [
+				"sourcePtId",
+				"patternPtId"
+			],
+			"properties": {
+				"sourcePtId": {
+					"$ref": "#/$defs/id"
+				},
+				"patternPtId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"patternRadiusPair": {
+			"type": "object",
+			"required": [
+				"sourceCircleId",
+				"patternCircleId"
+			],
+			"properties": {
+				"sourceCircleId": {
+					"$ref": "#/$defs/id"
+				},
+				"patternCircleId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"patternCreatedEntities": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"required": [
+					"id",
+					"type"
+				],
+				"properties": {
+					"id": {
+						"$ref": "#/$defs/id"
+					},
+					"type": {
+						"$ref": "#/$defs/entityType"
+					}
+				}
+			}
+		},
+		"patternCopy": {
+			"type": "object",
+			"required": [
+				"copyIndex",
+				"pointPairs",
+				"createdEntityIds"
+			],
+			"properties": {
+				"copyIndex": {
+					"type": "integer"
+				},
+				"pointPairs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/patternPointPair"
+					}
+				},
+				"radiusPairs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/patternRadiusPair"
+					}
+				},
+				"createdEntityIds": {
+					"$ref": "#/$defs/patternCreatedEntities"
+				}
+			}
+		},
+		"rectangularPatternCopy": {
+			"type": "object",
+			"required": [
+				"copyIndex",
+				"i",
+				"j",
+				"pointPairs",
+				"createdEntityIds"
+			],
+			"properties": {
+				"copyIndex": {
+					"type": "integer"
+				},
+				"i": {
+					"type": "integer"
+				},
+				"j": {
+					"type": "integer"
+				},
+				"pointPairs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/patternPointPair"
+					}
+				},
+				"radiusPairs": {
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/patternRadiusPair"
+					}
+				},
+				"createdEntityIds": {
+					"$ref": "#/$defs/patternCreatedEntities"
+				}
+			}
+		},
+		"constraint": {
+			"description": "ConstraintSnapshot in src/solver/constraints/serialization.ts: common fields plus one variant chosen by type. Import fills a missing name (type), entityIds ([]) and weight (1). Reserved line/point ids: 'origin', 'axis_x', 'axis_y'.",
+			"type": "object",
+			"required": [
+				"type",
+				"id",
+				"name",
+				"entityIds",
+				"weight"
+			],
+			"properties": {
+				"id": {
+					"$ref": "#/$defs/id"
+				},
+				"name": {
+					"type": "string"
+				},
+				"entityIds": {
+					"$ref": "#/$defs/ids"
+				},
+				"weight": {
+					"type": "number"
+				},
+				"isSoft": {
+					"type": "boolean"
+				},
+				"isDimensional": {
+					"type": "boolean"
+				},
+				"isReference": {
+					"type": "boolean"
+				},
+				"value": {
+					"type": "number"
+				},
+				"expression": {
+					"type": "string"
+				}
+			},
+			"oneOf": [
+				{
+					"properties": {
+						"type": {
+							"enum": [
+								"fixed",
+								"drag_point"
+							]
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"targetX": {
+							"type": "number"
+						},
+						"targetY": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"pointId",
+						"targetX",
+						"targetY"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"enum": [
+								"coincident",
+								"horizontal",
+								"vertical"
+							]
+						},
+						"p1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"p2Id": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"p1Id",
+						"p2Id"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "distance"
+						},
+						"circleIds": {
+							"$ref": "#/$defs/ids",
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"perimeterMode": {
+							"enum": [
+								"gap",
+								"span",
+								"insideFirst",
+								"insideSecond"
+							]
+						},
+						"labelRadius": {
+							"type": "number"
+						},
+						"leaderOffset": {
+							"type": "number"
+						},
+						"leaderAngle": {
+							"type": "number"
+						},
+						"side": {
+							"type": "number"
+						},
+						"p1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"p2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"targetDistance": {
+							"type": "number"
+						},
+						"offset": {
+							"type": "number"
+						},
+						"orientation": {
+							"enum": [
+								"aligned",
+								"horizontal",
+								"vertical"
+							]
+						},
+						"labelPosition": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"p1Id",
+						"p2Id",
+						"targetDistance",
+						"orientation"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "point_to_line_distance"
+						},
+						"secondPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"constrainedLineId": {
+							"$ref": "#/$defs/id"
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"lineId": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"targetDistance": {
+							"type": "number"
+						},
+						"side": {
+							"type": "number"
+						},
+						"offset": {
+							"type": "number"
+						},
+						"labelPosition": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"pointId",
+						"lineId",
+						"lineP1Id",
+						"lineP2Id",
+						"targetDistance",
+						"side"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "angle"
+						},
+						"sweepDirection": {
+							"enum": [
+								-1,
+								1
+							]
+						},
+						"line1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"line2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"l1P1": {
+							"$ref": "#/$defs/id"
+						},
+						"l1P2": {
+							"$ref": "#/$defs/id"
+						},
+						"l2P1": {
+							"$ref": "#/$defs/id"
+						},
+						"l2P2": {
+							"$ref": "#/$defs/id"
+						},
+						"targetAngle": {
+							"type": "number"
+						},
+						"arcRadius": {
+							"type": "number"
+						},
+						"s1": {
+							"type": "number"
+						},
+						"s2": {
+							"type": "number"
+						},
+						"sign": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"line1Id",
+						"line2Id",
+						"l1P1",
+						"l1P2",
+						"l2P1",
+						"l2P2",
+						"targetAngle",
+						"arcRadius",
+						"s1",
+						"s2",
+						"sign"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "radius"
+						},
+						"circleId": {
+							"$ref": "#/$defs/id"
+						},
+						"targetRadius": {
+							"type": "number"
+						},
+						"leaderAngle": {
+							"type": "number"
+						},
+						"leaderOffset": {
+							"type": "number"
+						},
+						"displayMode": {
+							"enum": [
+								"radius",
+								"diameter"
+							]
+						}
+					},
+					"required": [
+						"circleId",
+						"targetRadius",
+						"displayMode"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "equal_length"
+						},
+						"line1P1": {
+							"$ref": "#/$defs/id"
+						},
+						"line1P2": {
+							"$ref": "#/$defs/id"
+						},
+						"line2P1": {
+							"$ref": "#/$defs/id"
+						},
+						"line2P2": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"line1P1",
+						"line1P2",
+						"line2P1",
+						"line2P2"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"enum": [
+								"parallel",
+								"collinear",
+								"perpendicular"
+							]
+						},
+						"l1P1": {
+							"$ref": "#/$defs/id"
+						},
+						"l1P2": {
+							"$ref": "#/$defs/id"
+						},
+						"l2P1": {
+							"$ref": "#/$defs/id"
+						},
+						"l2P2": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"l1P1",
+						"l1P2",
+						"l2P1",
+						"l2P2"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "equal_radius"
+						},
+						"circle1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"circle2Id": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"circle1Id",
+						"circle2Id"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "symmetry"
+						},
+						"p1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"p2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineId": {
+							"$ref": "#/$defs/id"
+						},
+						"isMirrorCopy": {
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"p1Id",
+						"p2Id",
+						"lineP1Id",
+						"lineP2Id"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "circular_pattern"
+						},
+						"centerPtId": {
+							"$ref": "#/$defs/id"
+						},
+						"sourceObjectIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"distribution": {
+							"enum": [
+								"full",
+								"partial",
+								"symmetric"
+							]
+						},
+						"totalAngle": {
+							"type": "number"
+						},
+						"angleDeg": {
+							"type": "number"
+						},
+						"quantity": {
+							"type": "integer"
+						},
+						"suppression": {
+							"type": "boolean"
+						},
+						"suppressedIndices": {
+							"type": "array",
+							"items": {
+								"type": "integer"
+							}
+						},
+						"copies": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/patternCopy"
+							}
+						},
+						"totalAngleExpression": {
+							"type": "string"
+						},
+						"isReadOnly": {
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"centerPtId",
+						"sourceObjectIds",
+						"distribution",
+						"totalAngle",
+						"quantity",
+						"suppression",
+						"suppressedIndices",
+						"copies"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "rectangular_pattern"
+						},
+						"sourceObjectIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"line1Id": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"line1P1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"line1P2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"line2Id": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"line2P1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"line2P2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"quantity1": {
+							"type": "integer"
+						},
+						"distance1": {
+							"type": "number"
+						},
+						"direction1": {
+							"enum": [
+								"one_direction",
+								"symmetric"
+							]
+						},
+						"quantity2": {
+							"type": "integer"
+						},
+						"distance2": {
+							"type": "number"
+						},
+						"direction2": {
+							"enum": [
+								"one_direction",
+								"symmetric"
+							]
+						},
+						"suppression": {
+							"type": "boolean"
+						},
+						"suppressedIndices": {
+							"type": "array",
+							"items": {
+								"type": "integer"
+							}
+						},
+						"copies": {
+							"type": "array",
+							"items": {
+								"$ref": "#/$defs/rectangularPatternCopy"
+							}
+						},
+						"distance1Expression": {
+							"type": "string"
+						},
+						"distance2Expression": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"sourceObjectIds",
+						"line1Id",
+						"line2Id",
+						"quantity1",
+						"distance1",
+						"direction1",
+						"quantity2",
+						"distance2",
+						"direction2",
+						"suppression",
+						"suppressedIndices",
+						"copies"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "point_on_line"
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP2Id": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"pointId",
+						"lineP1Id",
+						"lineP2Id"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "point_on_circle"
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"circleCenterId": {
+							"$ref": "#/$defs/id"
+						},
+						"circleId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"pointId",
+						"circleCenterId",
+						"circleId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "point_on_ellipse"
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"ellipseId": {
+							"$ref": "#/$defs/id"
+						},
+						"centerId": {
+							"$ref": "#/$defs/id"
+						},
+						"majorAxisPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"minorAxisPointId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"pointId",
+						"ellipseId",
+						"centerId",
+						"majorAxisPointId",
+						"minorAxisPointId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "point_on_spline"
+						},
+						"pointId": {
+							"$ref": "#/$defs/id"
+						},
+						"splineId": {
+							"$ref": "#/$defs/id"
+						},
+						"splineType": {
+							"enum": [
+								"fit",
+								"control"
+							]
+						},
+						"splinePointIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"handlePoints": {
+							"type": "array",
+							"description": "Untyped (any[]) in the source."
+						},
+						"tangentLineIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"knots": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							}
+						},
+						"isClosed": {
+							"type": "boolean"
+						}
+					},
+					"required": [
+						"pointId",
+						"splineId",
+						"splineType",
+						"splinePointIds"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "tangent_line_circle"
+						},
+						"lineP1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"lineP2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"circleCenterId": {
+							"$ref": "#/$defs/id"
+						},
+						"circleId": {
+							"$ref": "#/$defs/id"
+						},
+						"initialSide": {
+							"type": "number"
+						},
+						"lineId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"lineP1Id",
+						"lineP2Id",
+						"circleCenterId",
+						"circleId",
+						"initialSide"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "tangent_circle_circle"
+						},
+						"circle1CenterId": {
+							"$ref": "#/$defs/id"
+						},
+						"circle1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"circle2CenterId": {
+							"$ref": "#/$defs/id"
+						},
+						"circle2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"isInternal": {
+							"type": "boolean"
+						},
+						"outerCircleId": {
+							"type": [
+								"string",
+								"null"
+							]
+						},
+						"sharedPointId": {
+							"type": [
+								"string",
+								"null"
+							]
+						}
+					},
+					"required": [
+						"circle1CenterId",
+						"circle1Id",
+						"circle2CenterId",
+						"circle2Id",
+						"isInternal",
+						"outerCircleId",
+						"sharedPointId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "concentric"
+						},
+						"c1CenterId": {
+							"$ref": "#/$defs/id"
+						},
+						"c2CenterId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"c1CenterId",
+						"c2CenterId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "midpoint"
+						},
+						"midId": {
+							"$ref": "#/$defs/id"
+						},
+						"p1Id": {
+							"$ref": "#/$defs/id"
+						},
+						"p2Id": {
+							"$ref": "#/$defs/id"
+						},
+						"ratio": {
+							"type": "number"
+						}
+					},
+					"required": [
+						"midId",
+						"p1Id",
+						"p2Id",
+						"ratio"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "arc_endpoints"
+						},
+						"arcId": {
+							"$ref": "#/$defs/id"
+						},
+						"centerId": {
+							"$ref": "#/$defs/id"
+						},
+						"startPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"endPointId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"arcId",
+						"centerId",
+						"startPointId",
+						"endPointId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "ellipse_axis"
+						},
+						"ellipseId": {
+							"$ref": "#/$defs/id"
+						},
+						"centerId": {
+							"$ref": "#/$defs/id"
+						},
+						"majorAxisPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"minorAxisPointId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"ellipseId",
+						"centerId",
+						"majorAxisPointId",
+						"minorAxisPointId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "elliptical_arc_endpoints"
+						},
+						"arcId": {
+							"$ref": "#/$defs/id"
+						},
+						"centerId": {
+							"$ref": "#/$defs/id"
+						},
+						"majorAxisPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"minorAxisPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"startPointId": {
+							"$ref": "#/$defs/id"
+						},
+						"endPointId": {
+							"$ref": "#/$defs/id"
+						}
+					},
+					"required": [
+						"arcId",
+						"centerId",
+						"majorAxisPointId",
+						"minorAxisPointId",
+						"startPointId",
+						"endPointId"
+					]
+				},
+				{
+					"properties": {
+						"type": {
+							"const": "offset"
+						},
+						"labelWorld": {
+							"$ref": "#/$defs/xy"
+						},
+						"targetDistance": {
+							"type": "number"
+						},
+						"pairs": {
+							"type": "array",
+							"description": "Untyped (any[]) in the source."
+						},
+						"dimPairIndex": {
+							"type": "integer"
+						},
+						"sourceChain": {
+							"description": "Untyped (any) in the source."
+						},
+						"direction": {
+							"description": "Untyped (any) in the source."
+						},
+						"flip": {
+							"type": "boolean"
+						},
+						"cornerPointIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"junctionConstraintIds": {
+							"$ref": "#/$defs/ids"
+						},
+						"emptyDimension": {
+							"type": "object",
+							"required": [
+								"anchor",
+								"normal"
+							],
+							"properties": {
+								"anchor": {
+									"$ref": "#/$defs/xy"
+								},
+								"normal": {
+									"$ref": "#/$defs/xy"
+								}
+							}
+						}
+					},
+					"required": [
+						"targetDistance",
+						"pairs",
+						"dimPairIndex"
+					]
+				}
+			]
+		},
+		"printSettings": {
+			"description": "PRT-10, planned: not yet written by the app. Print/PDF settings saved with the sketch. Missing fields take defaults. Lengths are millimeters regardless of unit, which only sets how values are shown and entered.",
+			"type": "object",
+			"properties": {
+				"mode": {
+					"description": "Full size on one page, or tiled across standard pages.",
+					"enum": [
+						"full",
+						"poster"
+					],
+					"default": "poster"
+				},
+				"paper": {
+					"enum": [
+						"letter",
+						"legal",
+						"tabloid",
+						"a4",
+						"a3"
+					],
+					"default": "letter"
+				},
+				"orientation": {
+					"description": "auto picks whichever orientation needs fewer pages.",
+					"enum": [
+						"auto",
+						"portrait",
+						"landscape"
+					],
+					"default": "auto"
+				},
+				"unit": {
+					"enum": [
+						"in",
+						"mm"
+					],
+					"default": "in"
+				},
+				"margin": {
+					"description": "Margin on each page edge, mm.",
+					"type": "number",
+					"minimum": 0,
+					"default": 6.35
+				},
+				"join": {
+					"enum": [
+						"overlap",
+						"trim"
+					],
+					"default": "overlap"
+				},
+				"overlap": {
+					"description": "Overlap width, mm. Used when join is overlap.",
+					"type": "number",
+					"minimum": 0,
+					"default": 12.7
+				},
+				"shadeOverlap": {
+					"type": "boolean",
+					"default": true
+				},
+				"cutLines": {
+					"type": "boolean",
+					"default": true
+				},
+				"marks": {
+					"type": "array",
+					"uniqueItems": true,
+					"items": {
+						"enum": [
+							"crosshair",
+							"diamond",
+							"circle"
+						]
+					},
+					"default": [
+						"crosshair"
+					]
+				},
+				"joinLabels": {
+					"type": "boolean",
+					"default": true
+				},
+				"scaleBar": {
+					"type": "boolean",
+					"default": true
+				},
+				"placement": {
+					"description": "Offset of the sketch's top-left from the first page's printable corner, mm. Absent or null: centered on the fewest pages.",
+					"oneOf": [
+						{
+							"type": "null"
+						},
+						{
+							"$ref": "#/$defs/xy"
+						}
+					],
+					"default": null
+				}
+			}
+		}
+	}
+}
