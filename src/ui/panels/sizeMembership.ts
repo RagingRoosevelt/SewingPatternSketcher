@@ -37,6 +37,36 @@ export function renderSizeMembershipCard(sketch: SketchDocument): string {
 		</div>`;
 }
 
+/** The Sizes section of the canvas right-click menu (SIZ-2) for elements `ids`. */
+export function sizeMenuEntries(
+	sketch: SketchDocument,
+	ids: string[]
+): Array<{ label: string; checked: boolean; color?: string; run: () => void }> {
+	const { sizes } = sketch.sizeSettings;
+	if (!sizes.length || !ids.length) return [];
+	const memberships = ids.map(id => {
+		const entity = sketch.getSizedEntity(id);
+		return entity && entitySizes(entity, sketch.sizeSettings);
+	});
+	const allSizes = memberships.every(m => !m);
+	const on = new Set(sizes.map(s => s.id).filter(id => allSizes || memberships.every(m => !m || m.includes(id))));
+	return [
+		{ label: 'All sizes', checked: allSizes, run: () => sketch.setEntitySizes(ids, []) },
+		...sizes.map(s => ({
+			label: s.name,
+			checked: on.has(s.id),
+			color: s.color,
+			run: () => {
+				const next = new Set(on);
+				if (next.has(s.id)) next.delete(s.id);
+				else next.add(s.id);
+				// Every size, or none, is the default: on all sizes.
+				sketch.setEntitySizes(ids, next.size === sizes.length ? [] : sizes.map(x => x.id).filter(id => next.has(id)));
+			},
+		})),
+	];
+}
+
 export function bindSizeMembershipCard(container: HTMLElement, sketch: SketchDocument): void {
 	const card = container.querySelector<HTMLElement>('#size-membership');
 	if (!card) return;

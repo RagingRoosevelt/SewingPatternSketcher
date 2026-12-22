@@ -1,3 +1,4 @@
+import { selectedSizedIds, sizeMenuEntries } from '../ui/panels/sizeMembership';
 import { closeSelectMenu, elementLabel, showSelectMenu } from '../ui/selectOtherMenu';
 import type { SketchDocument } from '../model/sketch';
 import type { SketchSnapshot } from '../model/history';
@@ -960,14 +961,29 @@ export class CanvasInteraction implements SelectInteractionHost {
 		if (this.activeTool !== 'select') return;
 		const hits = findAllSelectableNear(this.sketch, this.viewport, this.getScreenPos(e));
 		if (!hits.length) return;
+		// Sizes apply to the selection when the click is on it, else to the element under the pointer.
+		const elements = hits.filter(h => h.type !== 'constraint');
+		const onSelection = elements.some(h => this.sketch.isEntitySelected(h.id, h.type));
+		const sizeTargets = onSelection ? selectedSizedIds(this.sketch) : elements.slice(0, 1).map(h => h.id);
 		showSelectMenu(
-			hits.map(h => ({ ...h, label: elementLabel(this.sketch, h.id, h.type) })),
+			[
+				{
+					title: 'Select',
+					entries: hits.map(h => ({
+						label: elementLabel(this.sketch, h.id, h.type),
+						run: () => {
+							this.sketch.selectEntity(h.id, h.type, false);
+							this.render();
+						},
+					})),
+				},
+				{
+					title: onSelection && sizeTargets.length > 1 ? `Sizes (${sizeTargets.length} selected)` : 'Sizes',
+					entries: sizeMenuEntries(this.sketch, sizeTargets),
+				},
+			],
 			e.clientX,
-			e.clientY,
-			({ id, type }) => {
-				this.sketch.selectEntity(id, type, false);
-				this.render();
-			}
+			e.clientY
 		);
 	}
 

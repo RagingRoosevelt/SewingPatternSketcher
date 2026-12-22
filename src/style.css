@@ -3592,3 +3592,7 @@ input.parameter-name-fixed {
 	background: var(--bg-surface-hover);
 	outline: none;
 }
+
+.select-other-menu button[style*="--size-color"] {
+	border-left: 3px solid var(--size-color);
+}

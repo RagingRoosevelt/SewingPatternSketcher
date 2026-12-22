@@ -49,32 +49,44 @@ export function closeSelectMenu(): void {
 	open = null;
 }
 
-/** Opens the "Select" menu at the pointer; picking an entry calls onPick. */
+export interface MenuEntry {
+	label: string;
+	/** A check mark entry (role menuitemcheckbox). */
+	checked?: boolean;
+	color?: string;
+	run: () => void;
+}
+
+/** Opens the canvas menu at the pointer: titled sections of entries (Select, Sizes). */
 export function showSelectMenu(
-	items: Array<{ id: string; type: PickableType; label: string }>,
+	sections: Array<{ title: string; entries: MenuEntry[] }>,
 	clientX: number,
-	clientY: number,
-	onPick: (item: { id: string; type: PickableType }) => void
+	clientY: number
 ): void {
 	closeSelectMenu();
 	const menu = document.createElement('div');
 	menu.className = 'select-other-menu';
 	menu.setAttribute('role', 'menu');
-	menu.setAttribute('aria-label', 'Select');
-	const title = document.createElement('div');
-	title.className = 'select-other-title';
-	title.textContent = 'Select';
-	menu.append(title);
-	for (const item of items) {
-		const b = document.createElement('button');
-		b.type = 'button';
-		b.setAttribute('role', 'menuitem');
-		b.textContent = item.label;
-		b.addEventListener('click', () => {
-			closeSelectMenu();
-			onPick(item);
-		});
-		menu.append(b);
+	menu.setAttribute('aria-label', sections.map(s => s.title).join(', '));
+	for (const section of sections) {
+		if (!section.entries.length) continue;
+		const title = document.createElement('div');
+		title.className = 'select-other-title';
+		title.textContent = section.title;
+		menu.append(title);
+		for (const entry of section.entries) {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.setAttribute('role', entry.checked === undefined ? 'menuitem' : 'menuitemcheckbox');
+			if (entry.checked !== undefined) b.setAttribute('aria-checked', String(entry.checked));
+			if (entry.color) b.style.setProperty('--size-color', entry.color);
+			b.textContent = `${entry.checked === undefined ? '' : entry.checked ? '✓ ' : '\u2003'}${entry.label}`;
+			b.addEventListener('click', () => {
+				closeSelectMenu();
+				entry.run();
+			});
+			menu.append(b);
+		}
 	}
 	menu.addEventListener('keydown', e => {
 		const buttons = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'));

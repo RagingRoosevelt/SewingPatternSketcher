@@ -5,6 +5,7 @@ import { addDart } from '../src/model/symbols';
 import { findAllSelectableNear } from '../src/canvas/hitTesting';
 import { Viewport } from '../src/canvas/viewport';
 import { elementLabel } from '../src/ui/selectOtherMenu';
+import { sizeMenuEntries } from '../src/ui/panels/sizeMembership';
 
 describe('select other', () => {
 	it('lists every element stacked under the pointer, points first', () => {
@@ -25,5 +26,33 @@ describe('select other', () => {
 		assert.ok(labels.some(l => l.includes('(dart tip)')));
 		assert.ok(labels.some(l => l.includes('(dart point)')));
 		assert.deepEqual(findAllSelectableNear(sketch, viewport, viewport.worldToScreen({ x: 150, y: -300 } as never)), []);
+	});
+
+	it('puts elements on sizes from the menu', () => {
+		const sketch = new SketchDocument();
+		sketch.setSizeSettings({
+			sizes: [
+				{ id: 's', name: 'S', color: '#e11d48' },
+				{ id: 'm', name: 'M', color: '#2563eb' },
+				{ id: 'l', name: 'L', color: '#16a34a' },
+			],
+			active: 's',
+			hidden: [],
+		});
+		const a = sketch.addPoint({ x: 0, y: 0 });
+		const b = sketch.addPoint({ x: 10, y: 0 });
+		const line = sketch.addLine(a.id, b.id);
+		const sizes = () => sketch.lines.get(line.id)!.sizes;
+		const pick = (label: string) => sizeMenuEntries(sketch, [line.id]).find(e => e.label === label)!;
+		assert.equal(pick('All sizes').checked, true);
+		// From all sizes, unchecking M leaves S and L.
+		pick('M').run();
+		assert.deepEqual(sizes(), ['s', 'l']);
+		assert.equal(pick('M').checked, false);
+		pick('M').run();
+		assert.equal(sizes(), undefined);
+		pick('L').run();
+		pick('All sizes').run();
+		assert.equal(sizes(), undefined);
 	});
 });

@@ -298,8 +298,8 @@ bounding boxes.
 
 ## Sizes
 
-All done, except the right-click menu of SIZ-2 (sizes are set from
-the inspector). The SVG export nests every shown size; the print dialog chooses the sizes. Reference
+All done. In the right-click menu (EDT-13) a Sizes section puts the element under the pointer,
+or the selection when the click is on it, on all sizes or on chosen ones. The SVG export nests every shown size; the print dialog chooses the sizes. Reference
 images come from one size only.
 
 - **SIZ-1 Size range.** The project defines an ordered list of sizes, each with a name and a
