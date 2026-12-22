@@ -76,6 +76,7 @@ marked "not yet implemented".
   after the caret and every matching name is listed under the field. Tab or a click takes the
   highlighted name, the up and down arrows move through the list, and Escape closes it. A word
   right after a number (a unit, as in `5mm`) is not completed.
+  Hovering a dimension whose value is a formula shows the formula in a tooltip.
 - **CON-7 Live solving.** The solver updates the sketch while dragging geometry or changing a
   dimension.
 - **CON-8 Degrees of freedom.** The footer shows remaining DoF; clicking it toggles motion arrows

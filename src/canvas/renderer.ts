@@ -738,6 +738,15 @@ export class SVGRenderer {
 			ctx.isSelected = !dimensionsOnly && sketch.selection.constraintIds.has(constraint.id);
 			constraint.render?.(ctx);
 		}
+		// A dimension driven by a formula shows the formula on hover (not in exports).
+		if (!dimensionsOnly) {
+			for (const label of Array.from(targetGroup.querySelectorAll('.dimension-item[data-id] .dimension-label'))) {
+				const id = label.closest('.dimension-item')?.getAttribute('data-id');
+				const expression = id ? sketch.constraints.get(id)?.expression?.trim() : undefined;
+				if (expression && Number.isNaN(Number(expression)))
+					createSvgElement('title', {}, label as SVGElement).textContent = expression;
+			}
+		}
 		if (lineBadges) {
 			for (const { id, p1Id, p2Id, label } of segments) {
 				const pos = lineBadges.place(p1Id, p2Id);
