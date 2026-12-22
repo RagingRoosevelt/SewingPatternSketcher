@@ -3,6 +3,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  server: {
+    // Rust build output and its crate cache hold thousands of files; watching them exhausts the
+    // system's file watchers and stops the dev server reloading changes.
+    watch: { ignored: ['**/target/**'] },
+  },
   plugins: [
     VitePWA({
       // The app asks before reloading into a new version (PWA-4).
