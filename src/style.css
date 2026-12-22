@@ -54,6 +54,7 @@ body {
 }
 
 .brand-icon {
+	color: #fff;
 	width: 28px;
 	height: 28px;
 	background: linear-gradient(135deg, var(--cad-blue), var(--cad-blue-light));

@@ -273,7 +273,7 @@ export async function buildPrintPdf(
 	if (!plan) throw new Error('The margins leave no room on the page');
 	const { layout: L } = plan;
 	const out = await PDFDocument.create();
-	out.setCreator('SVG Sketcher');
+	out.setCreator('Sewing Pattern Sketcher');
 	const font = await out.embedFont(StandardFonts.Helvetica);
 	const fonts = new Map<PrintFont, PDFFont>([['helvetica', font]]);
 	for (const shape of artwork.drawables) {

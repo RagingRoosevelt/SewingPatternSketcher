@@ -1165,7 +1165,7 @@ export function exportSketchToSVG(
 	const metadataPayload: SketchFileMetadata = {
 		format: 'svg-sketcher',
 		version: SKETCH_FILE_VERSION,
-		generator: 'SVG Sketcher',
+		generator: 'Sewing Pattern Sketcher',
 		createdAt: new Date().toISOString(),
 		viewport: viewportState,
 		displaySettings: { ...sketch.displaySettings },

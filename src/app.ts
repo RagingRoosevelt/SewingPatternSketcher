@@ -1,3 +1,4 @@
+import logoSvg from './assets/logo.svg?raw';
 import { Vec2, type XY } from './math/vector';
 import './style.css';
 import { DEFAULT_ZOOM } from './constants';
@@ -145,11 +146,9 @@ function initApp(options: SketcherOptions): void {
 			<div class="header-start">
 				<div class="brand">
 					<div class="brand-icon">
-						<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5">
-							<polygon points="12 2 2 22 22 22"/>
-						</svg>
+						${logoSvg}
 					</div>
-					<div class="brand-title">SVG Sketcher</div>
+					<div class="brand-title">Sewing Pattern Sketcher</div>
 				</div>
 				<div class="header-divider"></div>
 				${headerMenus(isMac, svgAction)}

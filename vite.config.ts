@@ -14,9 +14,9 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       manifest: {
-        name: 'SVG Sketcher',
-        short_name: 'Sketcher',
-        description: '2D parametric CAD sketcher',
+        name: 'Sewing Pattern Sketcher',
+        short_name: 'Pattern Sketcher',
+        description: 'Parametric sewing pattern drafting',
         start_url: './',
         scope: './',
         display: 'standalone',

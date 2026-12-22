@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "file-schema.json",
-	"title": "SVG Sketcher file metadata",
+	"title": "Sewing Pattern Sketcher file metadata",
 	"description": "A Sketcher file is a plain SVG (per the SVG spec) whose visible artwork is regenerated on every export. The editable sketch is this JSON object, stored as CDATA inside <metadata id=\"sketcher-metadata\"> (any ']]>' in the JSON is split across CDATA sections). Source of truth: SketchFileMetadata in src/model/io/svgIO.ts. From version 3, typed values (dimension and parameter expressions) carry their unit as text, e.g. \"5 1/2 in\"; a bare number in an older expression is millimeters. Serializers copy every data field of a primitive or constraint, so objects may carry fields beyond those listed. On import, lines/circles/arcs may be missing, and their legacy isConstruction / isSplineHandle flags stand in for lineType.",
 	"type": "object",
 	"required": [
