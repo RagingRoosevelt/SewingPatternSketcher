@@ -3403,3 +3403,117 @@ textarea.pattern-num-input {
 .symbol-layer .is-selected {
 	color: var(--cad-blue);
 }
+
+/* --- SYMBOL GRAPHICS EDITOR (SYM-14) --- */
+.symbol-editor-main {
+	grid-template-rows: 1fr auto;
+	gap: 12px;
+}
+
+.symbol-canvas {
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+	touch-action: none;
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.symbol-canvas-box {
+	fill: none;
+	stroke: var(--border-color);
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-canvas-line {
+	fill: none;
+	stroke: var(--text-primary);
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-canvas-fill {
+	fill: var(--text-primary);
+}
+
+.symbol-canvas-axis {
+	stroke: var(--cad-blue);
+	stroke-dasharray: 5 4;
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-handle {
+	fill: var(--cad-blue);
+	stroke: #fff;
+	stroke-width: 1.5;
+	vector-effect: non-scaling-stroke;
+	cursor: grab;
+}
+
+.symbol-handle-stretch0,
+.symbol-handle-stretch1 {
+	fill: #ea580c;
+}
+
+.symbol-handle-label {
+	fill: #16a34a;
+}
+
+.symbol-handle:focus-visible {
+	outline: none;
+	stroke: var(--text-primary);
+	stroke-width: 3;
+}
+
+.symbol-preview {
+	width: 100%;
+	height: 160px;
+	color: var(--text-primary);
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.symbol-preview path[stroke] {
+	stroke-width: 1.5px;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-preview-edge {
+	stroke: var(--text-secondary);
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+}
+
+.symbol-library {
+	display: grid;
+	gap: 4px;
+}
+
+.symbol-library-item {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.symbol-library-item span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.symbol-import {
+	position: relative;
+	justify-self: start;
+	cursor: pointer;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}

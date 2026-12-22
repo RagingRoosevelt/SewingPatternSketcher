@@ -145,6 +145,7 @@ describe('file versions', () => {
 		assert.deepEqual(sketch.printLayouts, data.printLayouts);
 		assert.deepEqual(sketch.symbolSettings, data.symbolSettings);
 		assert.equal(sketch.symbols.size, 9);
+		assert.deepEqual(sketch.customSymbols, data.customSymbols);
 	});
 
 	it('loads version 2 as version 1', () => {

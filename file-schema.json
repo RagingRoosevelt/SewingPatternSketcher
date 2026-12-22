@@ -87,6 +87,14 @@
 			},
 			"x-since": 4
 		},
+		"customSymbols": {
+			"description": "SYM-13. The project's own graphic per symbol type, keyed by type. Absent: built-in graphics.",
+			"type": "object",
+			"additionalProperties": {
+				"$ref": "#/$defs/customSymbolGraphic"
+			},
+			"x-since": 4
+		},
 		"sizeSettings": {
 			"$ref": "#/$defs/sizeSettings",
 			"x-since": 4
@@ -2415,6 +2423,136 @@
 					}
 				}
 			]
+		},
+		"customSymbolGraphic": {
+			"description": "SYM-13, SYM-14. A user graphic for a symbol type. Only normalized geometry is stored (SYM-15).",
+			"type": "object",
+			"required": [
+				"id",
+				"name",
+				"type",
+				"paths",
+				"box",
+				"mmPerUnit"
+			],
+			"properties": {
+				"id": {
+					"type": "string",
+					"minLength": 1
+				},
+				"name": {
+					"type": "string"
+				},
+				"type": {
+					"enum": [
+						"grainline",
+						"place_on_fold",
+						"buttonhole",
+						"lengthen",
+						"notch",
+						"button",
+						"scissors"
+					]
+				},
+				"paths": {
+					"type": "array",
+					"minItems": 1,
+					"items": {
+						"type": "object",
+						"required": [
+							"d",
+							"fill",
+							"stroke"
+						],
+						"properties": {
+							"d": {
+								"description": "Absolute M, L, C and Z commands only, in the graphic's units, y down.",
+								"type": "string",
+								"pattern": "^[MLCZ0-9\\s.eE+-]*$"
+							},
+							"fill": {
+								"type": "boolean"
+							},
+							"stroke": {
+								"type": "boolean"
+							}
+						}
+					}
+				},
+				"box": {
+					"description": "Bounds: x, y, width, height.",
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 4,
+					"maxItems": 4
+				},
+				"mmPerUnit": {
+					"description": "Printed mm per graphic unit.",
+					"type": "number",
+					"exclusiveMinimum": 0
+				},
+				"anchor": {
+					"description": "Point symbols: where the symbol sits.",
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"direction": {
+					"description": "Point symbols: the way the graphic points, degrees, y down; notches point out of the piece.",
+					"type": "number"
+				},
+				"start": {
+					"description": "Line symbols: the end anchors.",
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"end": {
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"stretch": {
+					"description": "Line symbols: the stretching part as fractions from start to end (SYM-2).",
+					"type": "array",
+					"items": {
+						"type": "number"
+					},
+					"minItems": 2,
+					"maxItems": 2
+				},
+				"label": {
+					"type": "object",
+					"required": [
+						"at",
+						"angle"
+					],
+					"properties": {
+						"at": {
+							"type": "array",
+							"items": {
+								"type": "number"
+							},
+							"minItems": 2,
+							"maxItems": 2
+						},
+						"angle": {
+							"type": "number"
+						}
+					}
+				}
+			}
 		}
 	}
 }

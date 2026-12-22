@@ -42,6 +42,7 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 			[
 				item('project-settings', 'Project Settings…', ICONS.parameters),
 				item('print-layouts', 'Print Layouts…', ICONS.export),
+				item('symbol-graphics', 'Symbol Graphics…', ICONS.grainline),
 			],
 		]),
 		menu('View', [

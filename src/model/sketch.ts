@@ -1,3 +1,4 @@
+import type { CustomizableSymbolType, CustomSymbolGraphic } from './customSymbols';
 import {
 	loadPreferredSymbolSettings,
 	readSymbols,
@@ -275,6 +276,8 @@ export class SketchDocument {
 	symbols = new Map<string, PatternSymbol>();
 	/** Project symbol settings (SYM-6), outside undo history. */
 	symbolSettings: SymbolSettings = loadPreferredSymbolSettings();
+	/** The project's own graphic per symbol type (SYM-13), outside undo history. */
+	customSymbols: Partial<Record<CustomizableSymbolType, CustomSymbolGraphic>> = {};
 	readonly externalReferences = new Map<string, ExternalReference>();
 	/** The host supplies geometry for the current external references here, before the sketch is solved again. */
 	onExternalReferencesChange?: () => void;

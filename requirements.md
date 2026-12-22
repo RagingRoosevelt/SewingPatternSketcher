@@ -317,7 +317,9 @@ SYM-1 to SYM-12 are done, except: copying geometry does not copy its symbols, cu
 (contour darts, SYM-9) and moving a dart (SYM-9d) are not built, and a dart cap on a curved edge
 or on a dart not split from a line takes the edge as straight across the opening. Darts split
 lines only; constraints on the split line are dropped. Fold and stitch lines are line types (the
-line-type menu); a fold line's label is a text element. SYM-13 to SYM-15 are not yet implemented.
+line-type menu); a fold line's label is a text element. Custom graphics (SYM-13 to SYM-15) are in
+Project → Symbol Graphics…; darts keep their drawn geometry. An imported SVG keeps its shapes'
+geometry, fill and stroke only (no colors, line widths or text).
 
 - **SYM-1 Symbols are sketch elements.** Pattern symbols are elements of a pattern piece. They can
   be selected, moved, copied and deleted like other elements, can be put on chosen sizes (SIZ-2),

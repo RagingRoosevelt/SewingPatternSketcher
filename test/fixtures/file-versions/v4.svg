@@ -6,7 +6,7 @@
   "format": "svg-sketcher",
   "version": 4,
   "generator": "SVG Sketcher",
-  "createdAt": "2026-12-22T12:33:20.511Z",
+  "createdAt": "2026-12-22T12:38:48.089Z",
   "viewport": {
     "panX": 400,
     "panY": 300,
@@ -108,6 +108,75 @@
   },
   "symbolSettings": {
     "buttonStyle": "x"
+  },
+  "customSymbols": {
+    "grainline": {
+      "id": "graphic_1",
+      "name": "Double arrow",
+      "type": "grainline",
+      "paths": [
+        {
+          "d": "M0 5 L100 5",
+          "fill": false,
+          "stroke": true
+        },
+        {
+          "d": "M0 5 L8 0 L8 10 Z",
+          "fill": true,
+          "stroke": true
+        }
+      ],
+      "box": [
+        0,
+        0,
+        100,
+        10
+      ],
+      "mmPerUnit": 0.2,
+      "start": [
+        0,
+        5
+      ],
+      "end": [
+        100,
+        5
+      ],
+      "stretch": [
+        0.1,
+        0.9
+      ],
+      "label": {
+        "at": [
+          50,
+          12
+        ],
+        "angle": 0
+      }
+    },
+    "button": {
+      "id": "graphic_2",
+      "name": "Four holes",
+      "type": "button",
+      "paths": [
+        {
+          "d": "M0 0 L10 0 L10 10 L0 10 Z",
+          "fill": false,
+          "stroke": true
+        }
+      ],
+      "box": [
+        0,
+        0,
+        10,
+        10
+      ],
+      "mmPerUnit": 1.5,
+      "anchor": [
+        5,
+        5
+      ],
+      "direction": 0
+    }
   },
   "sizeSettings": {
     "sizes": [

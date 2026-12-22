@@ -1,6 +1,7 @@
 import { getParamAtPoint, getPointAtParam } from '../math/intersection';
 import { Vec2, type XY } from '../math/vector';
 import type { SketchDocument } from './sketch';
+import { lineGraphicMap, mapPath, pointGraphicMap, type CustomSymbolGraphic, type GraphicMap } from './customSymbols';
 
 /** Symbols drawn along a construction line they hold; the solver constrains the line (SYM-3, 4, 7, 8). */
 export type LineSymbolType = 'grainline' | 'place_on_fold' | 'buttonhole' | 'lengthen';
@@ -178,6 +179,35 @@ const angleOf = (dir: V) => (-Math.atan2(dir.y, dir.x) * 180) / Math.PI;
 // Text reads left to right or bottom to top, never upside down.
 const readable = (dir: V) => (dir.x < -1e-9 || (Math.abs(dir.x) < 1e-9 && dir.y < 0) ? dir.scale(-1) : dir);
 
+/** A symbol drawn with the project's graphic for its type (SYM-13), through a map onto the pattern. */
+function customGraphic(
+	g: CustomSymbolGraphic,
+	map: GraphicMap,
+	label: string | undefined,
+	labelAngle: (angle: number) => number
+): SymbolGraphic {
+	const out: SymbolGraphic = { paths: [], texts: [], extent: [] };
+	for (const p of g.paths) {
+		const d = mapPath(p.d, map);
+		if (p.fill) out.paths.push({ d, fill: true });
+		if (p.stroke) out.paths.push({ d });
+	}
+	const [x, y, w, h] = g.box;
+	for (const corner of [
+		[x, y],
+		[x + w, y],
+		[x, y + h],
+		[x + w, y + h],
+	] as Array<[number, number]>) {
+		out.extent.push(map(corner));
+	}
+	if (label && g.label) {
+		const [lx, ly] = map(g.label.at);
+		out.texts.push({ x: f(lx), y: f(ly), angle: f(labelAngle(g.label.angle)), text: label, size: LABEL });
+	}
+	return out;
+}
+
 function lineGraphic(sketch: SketchDocument, symbol: LineSymbol): SymbolGraphic | null {
 	const line = sketch.lines.get(symbol.lineId);
 	const a = line && sketch.points.get(line.p1Id);
@@ -190,8 +220,13 @@ function lineGraphic(sketch: SketchDocument, symbol: LineSymbol): SymbolGraphic 
 	const dir = p2.sub(p1).normalize();
 	const normal = new V(-dir.y, dir.x);
 	const mid = p1.add(p2).scale(0.5);
-	const g: SymbolGraphic = { paths: [], texts: [], extent: [down(p1), down(p2)] };
 	const label = symbol.label ?? DEFAULT_LABEL[symbol.type];
+	const custom = sketch.customSymbols[symbol.type];
+	if (custom) {
+		const along = angleOf(readable(dir));
+		return customGraphic(custom, lineGraphicMap(custom, down(p1), down(p2), symbol.side === -1), label, () => along);
+	}
+	const g: SymbolGraphic = { paths: [], texts: [], extent: [down(p1), down(p2)] };
 	const text = (at: V, along: V) => {
 		if (label) g.texts.push({ x: f(at.x), y: f(-at.y), angle: f(angleOf(readable(along))), text: label, size: LABEL });
 	};
@@ -231,6 +266,14 @@ function pointGraphic(sketch: SketchDocument, symbol: PointSymbol, buttonStyle: 
 	const at = v(pt);
 	const dir = curveDirectionAt(sketch, symbol.curveId, at) ?? new V(1, 0);
 	const out = new V(-dir.y, dir.x).scale(symbol.side ?? 1);
+	const custom = sketch.customSymbols[symbol.type];
+	if (custom) {
+		// Notches point out of the piece, scissors along the edge, buttons upright.
+		const towards =
+			symbol.type === 'notch' ? out : symbol.type === 'scissors' ? (symbol.flip ? dir.scale(-1) : dir) : new V(1, 0);
+		const rot = (Math.atan2(-towards.y, towards.x) * 180) / Math.PI - (custom.direction ?? 0);
+		return customGraphic(custom, pointGraphicMap(custom, down(at), [towards.x, -towards.y]), undefined, a => a + rot);
+	}
 	const g: SymbolGraphic = { paths: [], texts: [], extent: [down(at)] };
 	if (symbol.type === 'button') {
 		const r = (symbol.diameter ?? 15) / 2;

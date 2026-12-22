@@ -23,6 +23,7 @@ import { readPrintSettings } from './model/print/layout';
 import { defaultPrintLayouts } from './model/print/printLayouts';
 import { loadPreferredSymbolSettings } from './model/symbols';
 import { symbolSettingsSection } from './ui/symbolSettings';
+import { bindSymbolEditorDialog, symbolEditorDialogMarkup } from './ui/symbolEditorDialog';
 import {
 	bindUnitsSection,
 	loadPreferredDisplaySettings,
@@ -253,6 +254,7 @@ function initApp(options: SketcherOptions): void {
 		${projectSettingsMarkup(settingsSections)}
 		${printDialogMarkup()}
 		${printLayoutsDialogMarkup()}
+		${symbolEditorDialogMarkup()}
 	`;
 
 	// Elements
@@ -399,6 +401,7 @@ function initApp(options: SketcherOptions): void {
 			sketch.printSettings,
 			sketch.printLayouts,
 			sketch.symbolSettings,
+			sketch.customSymbols,
 			sketch.pieces,
 			sketch.activePieceId,
 		]);
@@ -620,6 +623,19 @@ function initApp(options: SketcherOptions): void {
 		afterArrange = null;
 	});
 	document.getElementById('btn-print-layouts')!.addEventListener('click', () => printLayoutsDialog.open());
+	const symbolEditor = bindSymbolEditorDialog(
+		document.getElementById('symbol-editor-dialog') as HTMLDialogElement,
+		() => sketch.customSymbols,
+		(type, graphic) => {
+			const next = { ...sketch.customSymbols };
+			if (graphic) next[type] = graphic;
+			else delete next[type];
+			sketch.customSymbols = next;
+			sketch.notify();
+		},
+		showToast
+	);
+	document.getElementById('btn-symbol-graphics')!.addEventListener('click', () => symbolEditor.open());
 
 	const printDialog = bindPrintDialog(
 		document.getElementById('print-dialog') as HTMLDialogElement,
@@ -838,6 +854,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.printSettings = readPrintSettings(undefined);
 		sketch.printLayouts = defaultPrintLayouts();
 		sketch.symbolSettings = loadPreferredSymbolSettings();
+		sketch.customSymbols = {};
 		const fresh = defaultPieces();
 		sketch.pieces = fresh.pieces;
 		sketch.activePieceId = fresh.activeId;

@@ -1,3 +1,4 @@
+import { readCustomSymbols, type CustomizableSymbolType, type CustomSymbolGraphic } from '../customSymbols';
 import { readSymbolSettings, symbolsMarkup, type SymbolSettings } from '../symbols';
 import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
 import { readPieces, type PieceRecord } from '../pieces';
@@ -42,6 +43,8 @@ export interface SketchFileMetadata {
 	printLayouts?: PrintLayouts;
 	/** Since version 4 (SYM-6). */
 	symbolSettings?: SymbolSettings;
+	/** Since version 4 (SYM-13). */
+	customSymbols?: Partial<Record<CustomizableSymbolType, CustomSymbolGraphic>>;
 	/** Since version 4. */
 	sizeSettings?: SizeSettings;
 	/** Since version 4: every piece; the active one's geometry is snapshot. */
@@ -1148,6 +1151,7 @@ export function exportSketchToSVG(
 		printSettings: sketch.printSettings,
 		printLayouts: sketch.printLayouts,
 		symbolSettings: sketch.symbolSettings,
+		...(Object.keys(sketch.customSymbols).length && { customSymbols: sketch.customSymbols }),
 		...(sketch.sizeSettings.sizes.length && { sizeSettings: sketch.sizeSettings }),
 		pieces: sketch.pieces.map(piece => ({
 			...piece,
@@ -1182,6 +1186,7 @@ export function importSketchFromSVG(
 		sketch.printSettings = readPrintSettings(data.printSettings);
 		sketch.printLayouts = readPrintLayouts(data.printLayouts);
 		sketch.symbolSettings = readSymbolSettings(data.symbolSettings);
+		sketch.customSymbols = readCustomSymbols(data.customSymbols);
 		sketch.setSizeSettings(readSizeSettings(data.sizeSettings));
 		const { pieces, activeId } = readPieces(data.pieces, data.activePiece);
 		sketch.pieces = pieces;
