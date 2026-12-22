@@ -61,6 +61,8 @@ describe('layoutPages', () => {
 		const L = layoutPages(14 * inch, 18 * inch, settings({ orientation: 'portrait' }))!;
 		assert.deepEqual([L.cols, L.rows], [2, 2]);
 		assert.equal(keyPoints(L).length, 8);
+		// Only joins a piece crosses get keys: here just the one right of the first page.
+		assert.equal(keyPoints(L, (r, c, side) => r === 0 && c === 0 && side === 'right').length, 2);
 	});
 });
 

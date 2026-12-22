@@ -264,13 +264,26 @@ export async function buildPrintPdf(
 	const white = rgb(1, 1, 1);
 	const ink = rgb(15 / 255, 23 / 255, 42 / 255);
 	const poster = settings.mode === 'poster';
-	const keys = poster ? keyPoints(L) : [];
+	const [vx, vy] = artwork.viewBox;
+	const k = POINTS_PER_MM;
+	// Pieces' boxes in grid points. A join gets shading, keys, cut lines and labels only where a piece
+	// covers both of its pages; with no pieces named, every join does.
+	// shortcut: uses each piece's bounding box, so a piece's empty corner can still call for a join.
+	const boxes = (artwork.labels ?? []).map(({ box }) => [
+		L.off[0] + (box[0] - vx) * k,
+		L.off[1] + (box[1] - vy) * k,
+		L.off[0] + (box[2] - vx) * k,
+		L.off[1] + (box[3] - vy) * k,
+	]);
+	const onPage = (b: number[], r: number, c: number) =>
+		b[2] > c * L.step[0] && b[0] < c * L.step[0] + L.cw && b[3] > r * L.step[1] && b[1] < r * L.step[1] + L.ch;
+	const joined = (r: number, c: number, side: 'right' | 'down') =>
+		!boxes.length || boxes.some(b => onPage(b, r, c) && (side === 'right' ? onPage(b, r, c + 1) : onPage(b, r + 1, c)));
+	const keys = poster ? keyPoints(L, joined) : [];
 	const keyR = 13;
 	const fs = clamp(m * 0.45, 5, 9);
 	const roomy = m >= fs * 1.6;
 	const pageNo = (r: number, c: number) => r * L.cols + c + 1;
-	const [vx, vy] = artwork.viewBox;
-	const k = POINTS_PER_MM;
 
 	for (let r = 0; r < L.rows; r++) {
 		for (let c = 0; c < L.cols; c++) {
@@ -280,10 +293,10 @@ export async function buildPrintPdf(
 			// Grid points to page points, measured from the page's top left.
 			const X = (x: number) => m + x - gx;
 			const Y = (y: number) => m + y - gy;
-			const left = c > 0;
-			const up = r > 0;
-			const right = c + 1 < L.cols;
-			const down = r + 1 < L.rows;
+			const left = c > 0 && joined(r, c - 1, 'right');
+			const up = r > 0 && joined(r - 1, c, 'down');
+			const right = c + 1 < L.cols && joined(r, c, 'right');
+			const down = r + 1 < L.rows && joined(r, c, 'down');
 
 			page.pushOperators(pushGraphicsState(), rectangle(m, m, L.cw, L.ch), clip(), endPath());
 			// SVG point (sx, sy) lands at X(off + (sx - vx) k), Y(off + (sy - vy) k).
@@ -370,12 +383,8 @@ export async function buildPrintPdf(
 			if (legend && r === 0 && c === 0) text(legend, m, PH - m + mid);
 			if (poster) {
 				// Each page names the pieces on it (PCE-7).
-				const onPage = (artwork.labels ?? []).filter(({ box }) => {
-					const [x0, y0] = [L.off[0] + (box[0] - vx) * k, L.off[1] + (box[1] - vy) * k];
-					const [x1, y1] = [L.off[0] + (box[2] - vx) * k, L.off[1] + (box[3] - vy) * k];
-					return x1 > gx && x0 < gx + L.cw && y1 > gy && y0 < gy + L.ch;
-				});
-				text([`pg ${pageNo(r, c)}`, ...onPage.map(l => l.text)].join(' · '), m, mid);
+				const names = (artwork.labels ?? []).filter((_, i) => onPage(boxes[i], r, c)).map(l => l.text);
+				text([`pg ${pageNo(r, c)}`, ...names].join(' · '), m, mid);
 				if (settings.joinLabels) {
 					if (right) {
 						const s = `join to pg ${pageNo(r, c + 1)}`;

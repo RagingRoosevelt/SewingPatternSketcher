@@ -227,14 +227,17 @@ export function layoutPages(
 }
 
 /** Alignment keys in grid points: a quarter and three quarters along each join, mid-overlap. */
-export function keyPoints(L: PageLayout): Array<[number, number]> {
+export function keyPoints(
+	L: PageLayout,
+	joined: (row: number, col: number, side: 'right' | 'down') => boolean = () => true
+): Array<[number, number]> {
 	const pts: Array<[number, number]> = [];
 	for (let r = 0; r < L.rows; r++) {
 		for (let c = 0; c < L.cols; c++) {
-			if (c + 1 < L.cols) {
+			if (c + 1 < L.cols && joined(r, c, 'right')) {
 				for (const f of [0.25, 0.75]) pts.push([(c + 1) * L.step[0] + L.ov / 2, r * L.step[1] + L.ch * f]);
 			}
-			if (r + 1 < L.rows) {
+			if (r + 1 < L.rows && joined(r, c, 'down')) {
 				for (const f of [0.25, 0.75]) pts.push([c * L.step[0] + L.cw * f, (r + 1) * L.step[1] + L.ov / 2]);
 			}
 		}

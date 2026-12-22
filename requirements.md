@@ -203,7 +203,9 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   pieces resets their places. The grid grows or shrinks to the fewest pages that hold the sketch at
   its current place, and a dragged place is kept when the grid is redrawn.
 - **PRT-6 Joins.** Choose overlap (with an overlap width, and optional shading of the strip the
-  next page covers) or trim and butt. Optional dashed cut lines.
+  next page covers) or trim and butt. Optional dashed cut lines. In a tiled layout only joins a
+  piece crosses (its box covers both pages) get shading, cut lines, alignment keys and join
+  labels; pages that need not be joined there show none.
 - **PRT-7 Alignment marks.** Optional alignment keys at a quarter and three quarters along each
   join (crosshairs, diamonds whose halves meet across a trimmed join, or circles), join labels
   naming the neighboring page numbers, and a scale box on each page to check the print scale: a
