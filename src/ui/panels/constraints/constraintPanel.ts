@@ -3,6 +3,7 @@ import {
 	renderInlineValueControl,
 	type InlineValueControlOptions,
 } from '../inspector/inlineValueControl';
+import { formatLength, isLengthField, lengthSuffix } from '../../../model/units';
 import type { InspectorContext, ISidebarPanel } from '../inspector/types';
 import type { BaseConstraint } from '../../../solver/constraints/base';
 import type { ConstraintType } from '../../../solver/types';
@@ -91,7 +92,7 @@ export class ConstraintPanel implements ISidebarPanel {
 				<label class="pattern-param-label" for="${f.id}">${f.label}</label>
 				<div class="pattern-input-suffix-wrapper">
 					<input type="${type}" id="${f.id}" value="${val}" ${minAttr} ${maxAttr} ${stepAttr} class="pattern-num-input" />
-					${f.unit ? `<span class="pattern-input-suffix">${f.unit}</span>` : ''}
+					${f.unit ? `<span class="pattern-input-suffix">${isLengthField(f.unit) ? lengthSuffix() : f.unit}</span>` : ''}
 				</div>
 			</div>
 		`;
@@ -322,7 +323,7 @@ export class ConstraintPanel implements ISidebarPanel {
 					? c.targetRadius * 2
 					: c.targetRadius;
 		const unit = isAngle ? '°' : 'mm';
-		const displayVal = Number(curVal.toFixed(2)).toString();
+		const displayVal = isAngle ? Number(curVal.toFixed(2)).toString() : formatLength(curVal);
 		return {
 			unit,
 			displayMode,

@@ -8,6 +8,7 @@ import type {
 import type { SketchDocument } from '../model/sketch';
 import type { Vec2 } from '../math/vector';
 import { updateExpressionPreview } from './expression-preview';
+import { formatLength, lengthSuffix, stepLength } from '../model/units';
 
 export type EditableConstraint =
 	| DistanceConstraint
@@ -61,8 +62,9 @@ export class DimensionModal {
 					? (constraint as RadiusConstraint).targetRadius * 2
 					: (constraint as RadiusConstraint).targetRadius;
 
+		// 'mm' marks a length field; it shows in the display unit.
 		const unit = isAngle ? '°' : 'mm';
-		const displayVal = Number(curVal.toFixed(2)).toString();
+		const displayVal = isAngle ? Number(curVal.toFixed(2)).toString() : formatLength(curVal);
 		const initialVal = constraint.expression ?? displayVal;
 
 		this.modalEl.innerHTML = `
@@ -79,7 +81,7 @@ export class DimensionModal {
 				}
 				<div class="dim-input-wrapper">
 					<input type="text" autocomplete="off" spellcheck="false" id="dim-input-val" value="${initialVal}" autofocus />
-					<span class="dim-unit">${unit}</span>
+					<span class="dim-unit">${isAngle ? unit : lengthSuffix()}</span>
 				</div>
 				<div class="dim-eval-preview hidden" id="dim-eval-preview"></div>
 			</div>
@@ -113,7 +115,15 @@ export class DimensionModal {
 			input.addEventListener('keydown', e => {
 				if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 					e.preventDefault();
-					const stepVal = isAngle ? 0.5 : 0.1;
+					if (!isAngle) {
+						const cur = this.sketch.resolveEntry(input.value, 'length').value ?? curVal;
+						const next = stepLength(cur, e.key === 'ArrowUp' ? 1 : -1);
+						if (next > 0) input.value = formatLength(next);
+						this.updateEvalPreview(input.value, unit);
+						this.focusAndSelect();
+						return;
+					}
+					const stepVal = 0.5;
 					const delta = (e.key === 'ArrowUp' ? 1 : -1) * stepVal;
 					const evalRes = this.sketch.evaluateExpression(input.value.trim());
 					const cur =
@@ -148,7 +158,9 @@ export class DimensionModal {
 	private updateEvalPreview(text: string, unit: string): void {
 		const previewEl = this.modalEl.querySelector<HTMLElement>('#dim-eval-preview');
 		const wrapper = this.modalEl.querySelector<HTMLElement>('.dim-input-wrapper');
-		updateExpressionPreview(text, unit, previewEl, this.sketch.getParameterValuesMap(), wrapper);
+		updateExpressionPreview(text, unit, previewEl, this.sketch.getParameterValuesMap(), wrapper, entry =>
+			this.sketch.resolveEntry(entry, 'length')
+		);
 	}
 
 	private focusAndSelect(): void {
@@ -178,14 +190,9 @@ export class DimensionModal {
 
 		const input = this.modalEl.querySelector<HTMLInputElement>('#dim-input-val');
 		if (input) {
-			const evalRes = this.sketch.evaluateExpression(input.value.trim());
-			const val = evalRes.isValid && evalRes.value ? evalRes.value : parseFloat(input.value.trim().replace(',', '.'));
+			const val = this.sketch.resolveEntry(input.value, 'length').value ?? NaN;
 			if (!isNaN(val) && val > 0) {
-				if (newMode === 'diameter') {
-					input.value = Number((val * 2).toFixed(2)).toString();
-				} else {
-					input.value = Number((val / 2).toFixed(2)).toString();
-				}
+				input.value = formatLength(newMode === 'diameter' ? val * 2 : val / 2);
 			}
 			this.updateEvalPreview(input.value, 'mm');
 			this.focusAndSelect();
@@ -207,8 +214,12 @@ export class DimensionModal {
 		const input = this.modalEl.querySelector<HTMLInputElement>('#dim-input-val');
 		if (!input) return;
 
-		const text = input.value.trim();
-		const evalRes = this.sketch.evaluateExpression(text);
+		const typed = input.value.trim();
+		const isAngle = 'targetAngle' in this.currentConstraint;
+		const entry = isAngle ? undefined : this.sketch.resolveEntry(typed, 'length');
+		const evalRes = entry ?? this.sketch.evaluateExpression(typed);
+		// Lengths are saved with the unit they were typed in (UNT-2).
+		const text = entry?.text ?? typed;
 		if (evalRes.isValid && evalRes.value !== undefined && Number.isFinite(evalRes.value) && evalRes.value > 0) {
 			if (this.sketch.updateDimensionalConstraint(this.currentConstraint.id, text, this.currentMode)) {
 				this.close();

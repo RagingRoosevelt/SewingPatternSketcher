@@ -145,7 +145,7 @@ describe('ConstraintPanel Integration', () => {
 		input.value = 'len / 2';
 		input.dispatch('input');
 		assert.equal(previewEl.classList.contains('hidden'), false);
-		assert.equal(previewEl.textContent, '= 40.0 mm');
+		assert.equal(previewEl.textContent, '= 40 mm');
 
 		input.dispatch('keydown', { key: 'Enter' });
 		assert.equal(c.targetDistance, 40);

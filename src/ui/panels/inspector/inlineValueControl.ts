@@ -1,4 +1,5 @@
 import { updateExpressionPreview } from '../../expression-preview';
+import { formatLength, isLengthField, lengthSuffix, stepLength } from '../../../model/units';
 import type { InspectorContext } from './types';
 
 export function escapeHtml(str: string): string {
@@ -12,6 +13,7 @@ export function escapeHtml(str: string): string {
 
 export function formatInlineUnitValue(val: number | string, unit?: string): string {
 	if (!unit) return String(val);
+	if (isLengthField(unit)) return `${typeof val === 'number' ? formatLength(val) : val} ${lengthSuffix()}`.trimEnd();
 	return unit === '°' ? `${val}°` : `${val} ${unit}`;
 }
 
@@ -47,7 +49,7 @@ export function renderInlineValueControl(opts: InlineValueControlOptions): strin
 				<div class="inspector-inline-editor hidden" data-dim-editor="${escapeHtml(opts.key)}">
 					<div class="pattern-input-suffix-wrapper inspector-dim-input-wrap" data-dim-wrap="${escapeHtml(opts.key)}">
 						<input type="text" class="pattern-num-input inspector-dim-input" id="${escapeHtml(opts.inputId)}" value="${escapeHtml(initialValue)}" autocomplete="off" spellcheck="false" />
-						${opts.unit ? `<span class="pattern-input-suffix">${opts.unit}</span>` : ''}
+						${opts.unit && (!isLengthField(opts.unit) || lengthSuffix()) ? `<span class="pattern-input-suffix">${isLengthField(opts.unit) ? lengthSuffix() : opts.unit}</span>` : ''}
 					</div>
 					<div class="dim-eval-preview inspector-dim-preview hidden" id="insp-dim-preview-${escapeHtml(opts.key)}"></div>
 				</div>
@@ -75,6 +77,8 @@ export function bindInlineValueControl(
 
 	const validate = opts.validate ?? (val => !Number.isNaN(val) && Number.isFinite(val));
 	const unit = opts.unit ?? '';
+	const length = isLengthField(unit);
+	const resolve = (text: string) => context.sketch.resolveEntry(text, 'length');
 	let editing = false;
 	let settling = false;
 	let openedInitialVal = '';
@@ -137,15 +141,18 @@ export function bindInlineValueControl(
 			else closeEditor(false);
 			return;
 		}
-		const evalRes = context.sketch.evaluateExpression(text);
+		const entry = length ? resolve(text) : undefined;
+		const evalRes = entry ?? context.sketch.evaluateExpression(text);
 		if (!evalRes.isValid || evalRes.value === undefined || !validate(evalRes.value)) {
 			if (fromEnter) showError(evalRes.error ? `! ${evalRes.error}` : '! Invalid value');
 			else closeEditor(false);
 			return;
 		}
+		// Lengths are committed with the unit they were typed in (UNT-2).
+		const committed = entry?.text ?? text;
 
 		if (fromEnter) {
-			const updated = opts.commit(text, evalRes.value);
+			const updated = opts.commit(committed, evalRes.value);
 			if (!updated) {
 				showError('Failed to solve');
 				return;
@@ -175,7 +182,7 @@ export function bindInlineValueControl(
 		if (keepDomForClick) {
 			let updated = false;
 			const runUpdate = () => {
-				updated = opts.commit(text, evalRes.value!);
+				updated = opts.commit(committed, evalRes.value!);
 			};
 			if (context.withoutSidebarRender) context.withoutSidebarRender(runUpdate);
 			else runUpdate();
@@ -186,7 +193,7 @@ export function bindInlineValueControl(
 				}<strong>${opts.getDisplayValue()}</strong>`;
 				displayBtn.title = expr ? `fx: ${expr} — click to edit` : 'Click to edit';
 			}
-		} else if (opts.commit(text, evalRes.value)) {
+		} else if (opts.commit(committed, evalRes.value)) {
 			context.requestRender?.();
 		}
 		settling = false;
@@ -204,7 +211,7 @@ export function bindInlineValueControl(
 	editorEl.addEventListener('dblclick', e => e.stopPropagation());
 
 	input.addEventListener('input', () => {
-		updateExpressionPreview(input.value, unit, previewEl, context.sketch.getParameterValuesMap(), wrapEl);
+		updateExpressionPreview(input.value, unit, previewEl, context.sketch.getParameterValuesMap(), wrapEl, resolve);
 	});
 
 	input.addEventListener('keydown', e => {
@@ -217,6 +224,16 @@ export function bindInlineValueControl(
 			closeEditor(true);
 		} else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 			e.preventDefault();
+			if (length) {
+				const cur = resolve(input.value).value;
+				if (cur === undefined) return;
+				const next = stepLength(cur, e.key === 'ArrowUp' ? 1 : -1);
+				if (!validate(next) || next > (opts.max ?? Infinity)) return;
+				input.value = formatLength(next);
+				updateExpressionPreview(input.value, unit, previewEl, context.sketch.getParameterValuesMap(), wrapEl, resolve);
+				selectAll();
+				return;
+			}
 			const stepVal = opts.step ?? (unit === '°' ? 0.5 : 0.1);
 			const delta = (e.key === 'ArrowUp' ? 1 : -1) * stepVal;
 			const evalRes = context.sketch.evaluateExpression(input.value.trim());
@@ -230,7 +247,7 @@ export function bindInlineValueControl(
 				else return;
 			}
 			input.value = nextVal.toString();
-			updateExpressionPreview(input.value, unit, previewEl, context.sketch.getParameterValuesMap(), wrapEl);
+			updateExpressionPreview(input.value, unit, previewEl, context.sketch.getParameterValuesMap(), wrapEl, resolve);
 			selectAll();
 		}
 	});

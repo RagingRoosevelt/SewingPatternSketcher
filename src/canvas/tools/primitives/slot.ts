@@ -313,8 +313,17 @@ export class SlotTool extends BaseTool {
 		raw: number | string,
 		fallback: number,
 		min: number,
-		max = Infinity
+		max = Infinity,
+		length = true
 	): { value: number; expression?: string } {
+		const sketch = this.ctx?.sketch;
+		if (typeof raw === 'string' && length && sketch) {
+			const entry = sketch.resolveEntry(raw, 'length');
+			return {
+				value: Math.max(min, Math.min(max, entry.value ?? fallback)),
+				expression: entry.isValid ? entry.text : raw,
+			};
+		}
 		const parsed =
 			typeof raw === 'string'
 				? parseNumericOrExpression(raw, fallback, this.ctx?.sketch?.getParameterValuesMap())
@@ -403,7 +412,7 @@ export class SlotTool extends BaseTool {
 	 */
 	public lockAngle(value?: number | string): void {
 		if (value !== undefined) {
-			const res = this.parseLockedValue(value, this.angle, 0.1, 359.9);
+			const res = this.parseLockedValue(value, this.angle, 0.1, 359.9, false);
 			this.angle = res.value;
 			if (res.expression !== undefined) this.angleExpression = res.expression;
 		}

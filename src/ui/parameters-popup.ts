@@ -4,7 +4,8 @@ import {
 	renameParametersInExpression,
 	type SketchParameter,
 } from '../math/expression';
-import { applySketchParameters, type ParameterDefinition } from '../model/parameterOperations';
+import { applySketchParameters, writeParameterUnits, type ParameterDefinition } from '../model/parameterOperations';
+import { formatLengthWithUnit } from '../model/units';
 import type { SketchDocument } from '../model/sketch';
 import { ICONS } from './icons';
 
@@ -79,7 +80,16 @@ export class ParametersPopup {
 				form.reportValidity();
 				return;
 			}
-			const result = applySketchParameters(this.sketch, draft.definitions, draft.renames);
+			const originals = new Map([...this.sketch.parameters.values()].map(p => [p.id, p.expression]));
+			const definitions = writeParameterUnits(
+				draft.definitions,
+				d => {
+					const original = d.id === undefined ? undefined : originals.get(d.id);
+					return original === undefined || renameParametersInExpression(original, draft.renames) !== d.expression;
+				},
+				this.sketch.displaySettings.unit
+			);
+			const result = applySketchParameters(this.sketch, definitions, draft.renames);
 			if (!result.success) {
 				this.error.textContent = result.error ?? 'Unable to apply parameters';
 				this.error.hidden = false;
@@ -195,9 +205,11 @@ export class ParametersPopup {
 				? '! Error'
 				: value === undefined
 					? '—'
-					: Number.isInteger(value)
-						? value.toFixed(1)
-						: String(Number(value.toFixed(2)));
+					: graph?.dimensions.get(name) === 1
+						? formatLengthWithUnit(value)
+						: Number.isInteger(value)
+							? value.toFixed(1)
+							: String(Number(value.toFixed(2)));
 		}
 	}
 

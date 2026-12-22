@@ -109,7 +109,10 @@ marked "not yet implemented".
   width, and layers (solid geometry, engineering lines, region fills, reference images, dimensions
   and angles). Export settings persist in `localStorage`.
 
-## Units (not yet implemented)
+## Units
+
+Set under View → Units…. Modify-tool parameter fields (offset, fillet, chamfer, pattern spacing)
+are number inputs: they show and take decimals in the display unit, not fractions.
 
 - **UNT-1 Supported units.** Lengths can be entered in inches (`in`, `inch`, `inches`),
   feet (`ft`, `foot`, `feet`), yards (`yd`, `yard`, `yards`), millimeters (`mm`), centimeters
@@ -117,8 +120,9 @@ marked "not yet implemented".
 - **UNT-2 Entered unit is kept.** Every typed measurement (dimension value, parameter, inspector
   field) is stored as typed, so `5 1/2 in` stays inches and is not saved as 139.7 mm (fraction
   input: UNT-9). A typed value without a unit gets the current display unit added when it is
-  entered (`5` in inch mode is stored as `5 in`), so later display-unit changes do not change its
-  meaning. Geometry that was not typed (point coordinates, dragged or snapped sizes) is stored in
+  entered (`5` in inch mode is stored as `5 in`, `waist/4 + 1` as `waist/4 + 1 in`), so later
+  display-unit changes do not change its meaning. A bare number in saved text means millimeters,
+  so text typed in millimeters is stored unchanged. Geometry that was not typed (point coordinates, dragged or snapped sizes) is stored in
   millimeters.
 - **UNT-3 Display unit.** A view setting chooses the unit used to show lengths (dimension labels,
   inspector fields, coordinates): inches, feet, yards, millimeters, centimeters or meters. Changing

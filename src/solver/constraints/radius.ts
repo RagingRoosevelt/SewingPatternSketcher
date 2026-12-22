@@ -1,7 +1,9 @@
+import { formatLength, lengthSuffix } from '../../model/units';
+import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
 import { DIMENSION_EXTERNAL_ARROW_TAIL_PX } from '../../canvas/distances';
-import { distanceToArcDimensionExtension, formatDimensionValue } from '../../canvas/dimensionGeometry';
+import { distanceToArcDimensionExtension } from '../../canvas/dimensionGeometry';
 import type { JacobianEntry } from '../types';
 import { BaseConstraint } from './base';
 import type { ConstraintRenderContext } from './renderContext';
@@ -123,8 +125,8 @@ export class RadiusConstraint extends BaseConstraint {
 		const dir = Vec2.fromPolar(1, angle);
 		const isDiameter = this.displayMode === 'diameter';
 		const num = isDiameter ? this.targetRadius * 2 : this.targetRadius;
-		const numStr = formatDimensionValue(num);
-		const prefix = this.expression ? 'fx: ' : '';
+		const numStr = formatLength(num);
+		const prefix = isFormula(this.expression) ? 'fx: ' : '';
 		const text = this.isReference
 			? `(${isDiameter ? 'Ø' : 'R'}${numStr})`
 			: `${prefix}${isDiameter ? 'Ø' : 'R'}${numStr}`;
@@ -374,7 +376,7 @@ export class RadiusConstraint extends BaseConstraint {
 					`${this.displayMode === 'diameter' ? Number((this.targetRadius * 2).toFixed(2)) : Number(this.targetRadius.toFixed(2))} mm`,
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
-					`<div class="inspector-row"><span>Reference</span><strong>(${this.displayMode === 'diameter' ? 'Ø' : 'R'}${formatDimensionValue(this.targetRadius * (this.displayMode === 'diameter' ? 2 : 1))}) mm</strong></div>`,
+					`<div class="inspector-row"><span>Reference</span><strong>(${this.displayMode === 'diameter' ? 'Ø' : 'R'}${formatLength(this.targetRadius * (this.displayMode === 'diameter' ? 2 : 1))}) ${lengthSuffix()}</strong></div>`,
 			},
 		});
 	}

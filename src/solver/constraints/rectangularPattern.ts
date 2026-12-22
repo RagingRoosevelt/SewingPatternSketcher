@@ -1,3 +1,4 @@
+import { formatLength } from '../../model/units';
 import { prepareCopies } from '../../model/copyGeometry';
 import { patternDirections } from '../../math/copyGeometry';
 import { calculateObjectsCentroid } from '../../canvas/tools/modify/utils';
@@ -17,7 +18,7 @@ import {
 	type ConstraintRenderContext,
 } from './renderContext';
 import { ConstraintPanel } from '../../ui/panels/constraints/constraintPanel';
-import { parseNumericOrExpression, getExpressionIfValid } from '../../math/expression';
+import { getExpressionIfValid } from '../../math/expression';
 import { Vec2 } from '../../math/vector';
 
 export interface RectangularPatternCopyData {
@@ -385,11 +386,12 @@ export class RectangularPatternConstraint extends BasePatternConstraint<Rectangu
 							unit: 'mm',
 							type: 'text',
 							step: 0.5,
-							getValue: () => this[exprKey] ?? Number(this[distKey].toFixed(2)),
+							getValue: () => this[exprKey] ?? formatLength(this[distKey]),
 							onChange: (val: string | number, context: any) => {
-								const text = String(val).trim();
-								const parsed = parseNumericOrExpression(text, this[distKey], context.sketch.getParameterValuesMap());
-								const expr = getExpressionIfValid(text, context.sketch.getParameterValuesMap());
+								const entry = context.sketch.resolveEntry(String(val), 'length');
+								if (!entry.isValid || entry.value === undefined) return;
+								const parsed = entry.value;
+								const expr = getExpressionIfValid(entry.text, context.sketch.getParameterValuesMap());
 								if (!isNaN(parsed) && isFinite(parsed)) {
 									context.sketch.updateRectangularPattern(this.id, {
 										[distKey]: parsed,

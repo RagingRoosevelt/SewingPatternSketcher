@@ -1,3 +1,5 @@
+import { UNITS } from '../../../math/expression';
+import { getDisplaySettings, isLengthField, toDisplayUnit } from '../../../model/units';
 import type { IToolPanel } from './types';
 import { getToolIcon } from './iconProvider';
 
@@ -126,7 +128,13 @@ export class ModifyToolPanel implements IToolPanel {
 					}
 
 					if (param.type === 'field') {
-						const val = param.getValue();
+						const length = isLengthField(param.unit);
+						const raw = param.getValue();
+						// A number input holds decimals only, so a length shows as a decimal in the display unit.
+						const val =
+							length && typeof raw === 'number'
+								? Number(toDisplayUnit(raw).toFixed(getDisplaySettings().decimalPlaces))
+								: raw;
 						const minAttr = param.min !== undefined ? `min="${param.min}"` : '';
 						const maxAttr = param.max !== undefined ? `max="${param.max}"` : '';
 						const stepAttr = param.step !== undefined ? `step="${param.step}"` : '';
@@ -136,7 +144,7 @@ export class ModifyToolPanel implements IToolPanel {
 								<label class="pattern-param-label" for="${param.id}">${param.label}</label>
 								<div class="${wrapperClass}">
 									<input type="number" id="${param.id}" data-param-idx="${idx}" value="${val}" ${minAttr} ${maxAttr} ${stepAttr} class="pattern-num-input" />
-									${param.unit ? `<span class="pattern-input-suffix">${param.unit}</span>` : ''}
+									${param.unit ? `<span class="pattern-input-suffix">${length ? getDisplaySettings().unit : param.unit}</span>` : ''}
 								</div>
 							</div>
 						`;
@@ -232,16 +240,17 @@ export class ModifyToolPanel implements IToolPanel {
 					});
 				} else if (param.type === 'field') {
 					const input = container.querySelector<HTMLInputElement>(`#${param.id}`);
+					const scale = isLengthField(param.unit) ? UNITS[getDisplaySettings().unit] : 1;
 					if (input) {
 						if (param.onInput) {
 							input.addEventListener('input', () => {
-								const val = parseFloat(input.value);
+								const val = parseFloat(input.value) * scale;
 								if (!isNaN(val)) param.onInput!(val);
 							});
 						}
 						if (param.onChange) {
 							input.addEventListener('change', () => {
-								const val = parseFloat(input.value);
+								const val = parseFloat(input.value) * scale;
 								if (!isNaN(val)) param.onChange!(val);
 							});
 						}

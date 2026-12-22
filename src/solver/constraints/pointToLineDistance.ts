@@ -1,3 +1,5 @@
+import { formatLength, lengthSuffix } from '../../model/units';
+import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
 import type { SketchDocument } from '../../model/sketch';
@@ -7,11 +9,7 @@ import type { JacobianEntry } from '../types';
 import { BaseConstraint, computeNumericJacobianForEquation, readParamPoint } from './base';
 import type { ConstraintRenderContext } from './renderContext';
 import { ConstraintPanel } from '../../ui/panels/constraints/constraintPanel';
-import {
-	computePointToLineDimensionGeometry,
-	distanceToLinearDimensionVisual,
-	formatDimensionValue,
-} from '../../canvas/dimensionGeometry';
+import { computePointToLineDimensionGeometry, distanceToLinearDimensionVisual } from '../../canvas/dimensionGeometry';
 
 /**
  * Dimensional constraint: distance from a point to a line segment (infinite line extension) equals value
@@ -225,8 +223,8 @@ export class PointToLineDistanceConstraint extends BaseConstraint {
 			d1: visual.d1,
 			d2: visual.d2,
 			label: this.isReference
-				? `(${formatDimensionValue(this.targetDistance)})`
-				: (this.expression ? 'fx: ' : '') + formatDimensionValue(this.targetDistance),
+				? `(${formatLength(this.targetDistance)})`
+				: (isFormula(this.expression) ? 'fx: ' : '') + formatLength(this.targetDistance),
 			extensionLines: visual.extensionLines,
 			parent: ctx.targetGroup,
 			isSelected: ctx.isSelected,
@@ -250,7 +248,7 @@ export class PointToLineDistanceConstraint extends BaseConstraint {
 				getValue: () => `${Number(this.targetDistance.toFixed(2))} mm`,
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
-					`<div class="inspector-row"><span>Reference</span><strong>(${formatDimensionValue(this.targetDistance)}) mm</strong></div>`,
+					`<div class="inspector-row"><span>Reference</span><strong>(${formatLength(this.targetDistance)}) ${lengthSuffix()}</strong></div>`,
 			},
 		});
 	}

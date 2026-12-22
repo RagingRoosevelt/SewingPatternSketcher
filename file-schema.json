@@ -2,7 +2,7 @@
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "file-schema.json",
 	"title": "SVG Sketcher file metadata",
-	"description": "A Sketcher file is a plain SVG (per the SVG spec) whose visible artwork is regenerated on every export. The editable sketch is this JSON object, stored as CDATA inside <metadata id=\"sketcher-metadata\"> (any ']]>' in the JSON is split across CDATA sections). Source of truth: SketchFileMetadata in src/model/io/svgIO.ts. Serializers copy every data field of a primitive or constraint, so objects may carry fields beyond those listed. On import, lines/circles/arcs may be missing, and their legacy isConstruction / isSplineHandle flags stand in for lineType.",
+	"description": "A Sketcher file is a plain SVG (per the SVG spec) whose visible artwork is regenerated on every export. The editable sketch is this JSON object, stored as CDATA inside <metadata id=\"sketcher-metadata\"> (any ']]>' in the JSON is split across CDATA sections). Source of truth: SketchFileMetadata in src/model/io/svgIO.ts. From version 3, typed values (dimension and parameter expressions) carry their unit as text, e.g. \"5 1/2 in\"; a bare number in an older expression is millimeters. Serializers copy every data field of a primitive or constraint, so objects may carry fields beyond those listed. On import, lines/circles/arcs may be missing, and their legacy isConstruction / isSplineHandle flags stand in for lineType.",
 	"type": "object",
 	"required": [
 		"format",
@@ -14,10 +14,11 @@
 			"const": "svg-sketcher"
 		},
 		"version": {
-			"description": "SKETCH_FILE_VERSION in src/model/io/fileLoader.ts (currently 1). 2 is a legacy number for the version 1 format; the loader upgrades it.",
+			"description": "SKETCH_FILE_VERSION in src/model/io/fileLoader.ts (currently 3). The loader upgrades older files one version at a time: 2 (a legacy number for the version 1 format) to 1, and 1 to 3. Fields marked x-since appear only from that version on.",
 			"enum": [
 				1,
-				2
+				2,
+				3
 			]
 		},
 		"generator": {
@@ -59,8 +60,13 @@
 				}
 			}
 		},
+		"displaySettings": {
+			"$ref": "#/$defs/displaySettings",
+			"x-since": 3
+		},
 		"printSettings": {
-			"$ref": "#/$defs/printSettings"
+			"$ref": "#/$defs/printSettings",
+			"x-since": 3
 		},
 		"snapshot": {
 			"$ref": "#/$defs/snapshot"
@@ -1773,6 +1779,56 @@
 						}
 					],
 					"default": null
+				}
+			}
+		},
+		"displaySettings": {
+			"description": "UNT-3 to UNT-10: how lengths are shown, and the unit a typed bare number means. A file without it is in millimeters. Validated by readDisplaySettings in src/model/units.ts; an invalid field takes its default.",
+			"type": "object",
+			"properties": {
+				"unit": {
+					"enum": [
+						"in",
+						"ft",
+						"yd",
+						"mm",
+						"cm",
+						"m"
+					],
+					"default": "mm"
+				},
+				"decimalPlaces": {
+					"description": "Decimal places in decimal formats; trailing zeros are dropped.",
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 6,
+					"default": 3
+				},
+				"inchFormat": {
+					"description": "Inch display: 4.5\" or 4 1/2\".",
+					"enum": [
+						"decimal",
+						"fractional"
+					],
+					"default": "decimal"
+				},
+				"feetFormat": {
+					"description": "Feet display: 3.375' or 3' 4 1/2\".",
+					"enum": [
+						"decimal",
+						"feet_inches"
+					],
+					"default": "decimal"
+				},
+				"fractionDenominator": {
+					"description": "Fractional formats round to 1/this inch.",
+					"enum": [
+						4,
+						8,
+						16,
+						32
+					],
+					"default": 16
 				}
 			}
 		}

@@ -4,6 +4,7 @@ import {
 	renderInlineValueControl,
 	type InlineValueControlOptions,
 } from '../inspector/inlineValueControl';
+import { formatLength, isLengthField } from '../../../model/units';
 import type { InspectorContext } from '../inspector/types';
 import type { IPrimitivePanel, PrimitiveFieldConfig, PrimitivePanelOptions } from './types';
 
@@ -22,7 +23,10 @@ export class PrimitivePanel implements IPrimitivePanel {
 			unit: f.unit,
 			displayAttr: { name: 'data-field-id', value: f.id },
 			getDisplayValue: () => formatInlineUnitValue(f.getValue(context), f.unit),
-			getInitialInputValue: () => String(f.getValue(context)),
+			getInitialInputValue: () => {
+				const value = f.getValue(context);
+				return isLengthField(f.unit) && typeof value === 'number' ? formatLength(value) : String(value);
+			},
 			validate: f.validate,
 			step: f.unit === '°' ? 0.5 : 0.1,
 			commit: (_text, val) => {

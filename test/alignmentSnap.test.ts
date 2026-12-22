@@ -141,7 +141,7 @@ test('line accepts both guides on Enter and continues from the aligned end', () 
 	click(-36.5, -25);
 	const tool = active as LineTool;
 	tool.onMouseMove(event(35.5, 42.75));
-	assert.equal(tool.popup.getNumericValue('length'), Number(Math.hypot(71, 67).toFixed(1)));
+	assert.equal(tool.popup.getNumericValue('length'), Number(Math.hypot(71, 67).toFixed(3)));
 	enter();
 	assert.ok(tool.popup.isOpen());
 	tool.cancel();

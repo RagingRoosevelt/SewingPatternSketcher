@@ -2,6 +2,9 @@ import type { SketchDocument } from './sketch';
 import { CircularPatternConstraint, RectangularPatternConstraint } from '../solver/constraints';
 import {
 	validateExpression,
+	resolveEntry,
+	type EntryResult,
+	type LengthUnit,
 	evaluateParameterGraph,
 	isValidParameterName,
 	renameParametersInExpression,
@@ -26,6 +29,29 @@ export function evaluateSketchExpression(
 	referencedVars: string[];
 } {
 	return validateExpression(expr, getParameterValuesMap(sketch));
+}
+
+export function resolveSketchEntry(sketch: SketchDocument, text: string, kind: 'length' | 'scalar'): EntryResult {
+	const { dimensions } = evaluateParameterGraph(sketch.parameters);
+	return resolveEntry(text, getParameterValuesMap(sketch), { unit: sketch.displaySettings.unit, kind, dimensions });
+}
+
+/**
+ * Writes the entry unit into the bare numbers that typed parameter expressions combine with lengths
+ * (UNT-2): in inches, `waist/4 + 1` becomes `waist/4 + 1 in`. Unedited expressions keep their text.
+ */
+export function writeParameterUnits(
+	definitions: readonly ParameterDefinition[],
+	isEdited: (definition: ParameterDefinition) => boolean,
+	unit: LengthUnit
+): ParameterDefinition[] {
+	if (unit === 'mm') return [...definitions];
+	const { values, dimensions } = evaluateParameterGraph([...definitions]);
+	return definitions.map(definition => {
+		if (!isEdited(definition)) return definition;
+		const entry = resolveEntry(definition.expression, values, { unit, kind: 'scalar', dimensions });
+		return entry.isValid && entry.text ? { ...definition, expression: entry.text } : definition;
+	});
 }
 
 export function addSketchParameter(

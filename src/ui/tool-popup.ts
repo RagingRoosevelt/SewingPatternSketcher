@@ -1,5 +1,6 @@
 import { Vec2 } from '../math/vector';
 import { parseNumericOrExpression, getExpressionIfValid } from '../math/expression';
+import { formatLength, isLengthField, lengthSuffix } from '../model/units';
 import type { SketchDocument } from '../model/sketch';
 import { updateExpressionPreview } from './expression-preview';
 import type { AABB } from '../math/aabb';
@@ -149,7 +150,12 @@ export class ToolPopup<TFieldId extends string = string> {
 					input.value = field.defaultValue !== undefined ? String(field.defaultValue) : '0';
 				} else {
 					input.type = 'text';
-					input.value = field.defaultValue !== undefined ? String(field.defaultValue) : '';
+					input.value =
+						field.defaultValue === undefined
+							? ''
+							: isLengthField(field.unit) && typeof field.defaultValue === 'number'
+								? formatLength(field.defaultValue)
+								: String(field.defaultValue);
 				}
 
 				if (field.placeholder) {
@@ -161,7 +167,7 @@ export class ToolPopup<TFieldId extends string = string> {
 				if (field.unit) {
 					const unitSpan = document.createElement('span');
 					unitSpan.className = 'tool-popup-unit';
-					unitSpan.textContent = field.unit;
+					unitSpan.textContent = isLengthField(field.unit) ? lengthSuffix() : field.unit;
 					wrapperEl.appendChild(unitSpan);
 				}
 
@@ -495,10 +501,13 @@ export class ToolPopup<TFieldId extends string = string> {
 		const field = this.fieldMap.get(id);
 		if (!field) return fallback;
 
+		const length = isLengthField(field.config.unit) && this.sketch && field.input.value.trim();
 		const val =
 			field.config.type === 'integer'
 				? parseInt(field.input.value, 10)
-				: parseNumericOrExpression(field.input.value, fallback, this.sketch?.getParameterValuesMap());
+				: length
+					? (this.sketch!.resolveEntry(field.input.value, 'length').value ?? fallback)
+					: parseNumericOrExpression(field.input.value, fallback, this.sketch?.getParameterValuesMap());
 		if (isNaN(val)) return fallback;
 		if (field.config.min !== undefined && val < field.config.min) return field.config.min;
 		if (field.config.max !== undefined && val > field.config.max) return field.config.max;
@@ -518,6 +527,10 @@ export class ToolPopup<TFieldId extends string = string> {
 	public getExpression(id: TFieldId): string | undefined {
 		const field = this.fieldMap.get(id);
 		if (!field || field.config.type !== 'dimension') return undefined;
+		if (isLengthField(field.config.unit) && this.sketch) {
+			const entry = this.sketch.resolveEntry(field.input.value, 'length');
+			return entry.isValid ? getExpressionIfValid(entry.text!, this.sketch.getParameterValuesMap()) : undefined;
+		}
 		return getExpressionIfValid(field.input.value, this.sketch?.getParameterValuesMap());
 	}
 
@@ -540,7 +553,9 @@ export class ToolPopup<TFieldId extends string = string> {
 				if (field.config.type === 'integer') {
 					field.input.value = Math.round(value).toString();
 				} else if (formatNumber) {
-					field.input.value = Number(value.toFixed(1)).toString();
+					field.input.value = isLengthField(field.config.unit)
+						? formatLength(value)
+						: Number(value.toFixed(1)).toString();
 				} else {
 					field.input.value = String(value);
 				}
@@ -645,7 +660,8 @@ export class ToolPopup<TFieldId extends string = string> {
 			field.config.unit ?? 'mm',
 			field.evalPreviewEl,
 			this.sketch?.getParameterValuesMap(),
-			field.wrapperEl
+			field.wrapperEl,
+			this.sketch && (text => this.sketch!.resolveEntry(text, 'length'))
 		);
 	}
 

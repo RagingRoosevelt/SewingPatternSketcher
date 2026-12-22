@@ -83,7 +83,7 @@ for (const internal of [false, true]) {
 			click(40, 40 + side * 20);
 			const target = internal ? event(84.6, 40 - side * 8) : event(92.5, 40 + side * 10);
 			tool.onMouseMove(target);
-			assert.equal(tool.popup.getNumericValue('length'), internal ? 40 : 49);
+			assert.equal(tool.popup.getNumericValue('length'), internal ? 40 : 48.99);
 			assert.equal(tool.popup.getNumericValue('angle'), (internal ? -36.9 : -11.5) * side);
 			assert.deepEqual(sketch.takeSnapshot(), before);
 			if (side === 1) tool.onMouseDown(target);

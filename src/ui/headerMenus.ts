@@ -45,7 +45,7 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 				toggle('btn-constraint-badges-header', 'Constraints'),
 				toggle('btn-dimensions-header', 'Dimensions'),
 			],
-			[item('theme', 'Theme', '')],
+			[item('units', 'Units…', ''), item('theme', 'Theme', '')],
 		]),
 	].join('');
 }

@@ -1,10 +1,12 @@
+import { formatLength, lengthSuffix } from '../../model/units';
+import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
 import type { JacobianEntry } from '../types';
 import { BaseConstraint, readParamPoint } from './base';
 import type { ConstraintRenderContext } from './renderContext';
 import { ConstraintPanel } from '../../ui/panels/constraints/constraintPanel';
-import { distanceToLinearDimensionVisual, formatDimensionValue } from '../../canvas/dimensionGeometry';
+import { distanceToLinearDimensionVisual } from '../../canvas/dimensionGeometry';
 import { Vec2, projectPointOntoSegment, projectPointOntoLine, type XY } from '../../math/vector';
 import type { SketchDocument } from '../../model/sketch';
 import type { Viewport } from '../../canvas/viewport';
@@ -493,8 +495,8 @@ export class OffsetConstraint extends BaseConstraint {
 
 	private dimensionText(): string {
 		return this.isReference
-			? `(${formatDimensionValue(this.targetDistance)})`
-			: (this.expression ? 'fx: ' : '') + formatDimensionValue(this.targetDistance);
+			? `(${formatLength(this.targetDistance)})`
+			: (isFormula(this.expression) ? 'fx: ' : '') + formatLength(this.targetDistance);
 	}
 
 	protected override createSidebarPanel(): ConstraintPanel {
@@ -506,7 +508,7 @@ export class OffsetConstraint extends BaseConstraint {
 				getValue: () => `${Number(this.targetDistance.toFixed(2))} mm`,
 				isDisabled: () => !!this.isReference,
 				disabledContent: () =>
-					`<div class="inspector-row"><span>Reference</span><strong>(${formatDimensionValue(this.targetDistance)}) mm</strong></div>`,
+					`<div class="inspector-row"><span>Reference</span><strong>(${formatLength(this.targetDistance)}) ${lengthSuffix()}</strong></div>`,
 			},
 		});
 	}

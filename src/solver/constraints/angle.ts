@@ -1,3 +1,4 @@
+import { isFormula } from '../../math/expression';
 import { measure } from '../../math/measurement';
 import type { ReferenceMeasurement } from '../../kernel/inspectionTypes';
 import { formatDimensionValue, renderAngleDimensionVisual } from '../../canvas/dimensionGeometry';
@@ -285,7 +286,7 @@ export class AngleConstraint extends BaseConstraint {
 		addExt(this.line1Id, this.l1P1, this.l1P2, a1, p1, p2);
 		addExt(this.line2Id, this.l2P1, this.l2P2, a2, p3, p4);
 
-		const prefix = this.expression ? 'fx: ' : '';
+		const prefix = isFormula(this.expression) ? 'fx: ' : '';
 		renderAngleDimensionVisual({
 			parent: ctx.targetGroup,
 			sCenter,

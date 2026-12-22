@@ -15,6 +15,13 @@ import { DimensionModal } from './ui/modal';
 import { DeleteConstraintDialog, type ConfirmConstraintDelete } from './ui/delete-constraint-dialog';
 import { ParametersPopup } from './ui/parameters-popup';
 import { bindHeaderMenus, headerMenus } from './ui/headerMenus';
+import {
+	bindUnitsDialog,
+	loadPreferredDisplaySettings,
+	savePreferredDisplaySettings,
+	unitsDialogMarkup,
+} from './ui/unitsDialog';
+import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
 import { downloadSvg } from './ui/svgSave';
 import { ICONS } from './ui/icons';
 import { setupGridToggle } from './ui/gridToggle';
@@ -144,8 +151,8 @@ function initApp(options: SketcherOptions): void {
 		<!-- BOTTOM STATUS BAR -->
 		<footer class="cad-footer">
 			<div class="footer-coords">
-				<span>X: <strong id="coord-x">0.0</strong> mm</span>
-				<span>Y: <strong id="coord-y">0.0</strong> mm</span>
+				<span>X: <strong id="coord-x">0.0</strong> <span class="coord-unit">mm</span></span>
+				<span>Y: <strong id="coord-y">0.0</strong> <span class="coord-unit">mm</span></span>
 				<span>Zoom: <strong id="zoom-level">${Math.round(DEFAULT_ZOOM * 100)}%</strong></span>
 			</div>
 			<div class="footer-status">
@@ -195,6 +202,7 @@ function initApp(options: SketcherOptions): void {
 				</div>
 			</form>
 		</dialog>
+		${unitsDialogMarkup()}
 	`;
 
 	// Elements
@@ -323,9 +331,10 @@ function initApp(options: SketcherOptions): void {
 		const snap = interaction.isSnappingEnabled ? interaction.findSnap(screen) : null;
 		const world = snap ? snap.worldPos : viewport.screenToWorld(screen);
 		const { subStep } = viewport.getGridStep();
-		const decimals = subStep < 0.1 ? 2 : 1;
-		coordX.textContent = world.x.toFixed(decimals);
-		coordY.textContent = world.y.toFixed(decimals);
+		// Coordinates are decimals in the display unit, at a precision the grid can resolve.
+		const decimals = Math.max(0, Math.ceil(-Math.log10(toDisplayUnit(subStep))));
+		coordX.textContent = toDisplayUnit(world.x).toFixed(decimals);
+		coordY.textContent = toDisplayUnit(world.y).toFixed(decimals);
 		zoomLevel.textContent = `${Math.round(viewport.zoom * 100)}%`;
 	});
 
@@ -414,6 +423,21 @@ function initApp(options: SketcherOptions): void {
 	}
 
 	btnFitView.addEventListener('click', () => fitToView(true));
+
+	function applyDisplaySettings(settings: DisplaySettings): void {
+		sketch.setDisplaySettings(settings);
+		app!.querySelectorAll('.coord-unit').forEach(el => (el.textContent = getDisplaySettings().unit));
+	}
+	const unitsDialog = bindUnitsDialog(
+		document.getElementById('units-dialog') as HTMLDialogElement,
+		() => ({ ...sketch.displaySettings }),
+		settings => {
+			applyDisplaySettings(settings);
+			savePreferredDisplaySettings(settings);
+		}
+	);
+	document.getElementById('btn-units')!.addEventListener('click', () => unitsDialog.open());
+	applyDisplaySettings(loadPreferredDisplaySettings());
 
 	const gridToggle = setupGridToggle(document.getElementById('grid-toggle') as HTMLButtonElement, visible => {
 		updateGridVisibility(visible);
@@ -598,6 +622,7 @@ function initApp(options: SketcherOptions): void {
 		viewport.centerOrigin();
 		sketch.clear();
 		sketch.clearHistory();
+		applyDisplaySettings(loadPreferredDisplaySettings());
 		updateUndoRedoButtons();
 		setFile();
 	}
@@ -690,6 +715,7 @@ function initApp(options: SketcherOptions): void {
 
 			const result = sketch.importSVG(content);
 			if (result.success) {
+				applyDisplaySettings({ ...sketch.displaySettings });
 				setFile(file.name);
 				updateUndoRedoButtons();
 				if (result.exportSettings) {

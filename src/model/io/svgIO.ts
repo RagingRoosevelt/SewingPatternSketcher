@@ -11,6 +11,7 @@ import { DIMENSION_FONT_SIZE, DIMENSION_TEXT_ATTRS, DRAWING_LINE_STYLES, SVG_EXP
 import { getCuttingPlaneMarks } from '../../canvas/cuttingPlane';
 import { DRAWING_LINE_TYPES, isDrawingLineType, type LineType } from '../lineTypes';
 import { loadSketchFile, SKETCH_FILE_VERSION } from './fileLoader';
+import { readDisplaySettings, type DisplaySettings } from '../units';
 import { getFontSync } from '../../canvas/fonts';
 import { generateTextSvgPathData } from '../../math/textPath';
 import type { GeoCurve } from '../../math/intersection';
@@ -27,6 +28,8 @@ export interface SketchFileMetadata {
 		panY: number;
 		zoom: number;
 	};
+	/** Since version 3. */
+	displaySettings?: DisplaySettings;
 	snapshot: SketchSnapshot;
 }
 
@@ -738,6 +741,7 @@ export function exportSketchToSVG(
 		generator: 'SVG Sketcher',
 		createdAt: new Date().toISOString(),
 		viewport: viewportState,
+		displaySettings: { ...sketch.displaySettings },
 		exportSettings: { strokeWidth },
 		snapshot: withoutImageObjectUrls(sketch.takeSnapshot()),
 	};
@@ -1068,6 +1072,7 @@ export function importSketchFromSVG(
 		if ('error' in loaded) return { success: false, error: loaded.error };
 		const data = loaded.file;
 		sketch.restoreSnapshot(withoutImageObjectUrls(data.snapshot));
+		sketch.setDisplaySettings(readDisplaySettings(data.displaySettings));
 		sketch.clearHistory();
 		return {
 			success: true,

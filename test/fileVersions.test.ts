@@ -22,7 +22,10 @@ function load(svg: string): SketchDocument {
 /** Deep equality with a tolerance for solver round-off. */
 function assertClose(actual: unknown, expected: unknown, path = 'snapshot'): void {
 	if (typeof expected === 'number' && typeof actual === 'number') {
-		assert.ok(Math.abs(actual - expected) <= 1e-6 * Math.max(1, Math.abs(expected)), `${path}: ${actual} ≠ ${expected}`);
+		assert.ok(
+			Math.abs(actual - expected) <= 1e-6 * Math.max(1, Math.abs(expected)),
+			`${path}: ${actual} ≠ ${expected}`
+		);
 	} else if (expected && typeof expected === 'object') {
 		assert.ok(actual && typeof actual === 'object', `${path}: expected an object`);
 		const keys = new Set([...Object.keys(expected), ...Object.keys(actual as object)]);
@@ -53,34 +56,44 @@ const COLLECTIONS: Record<string, string> = {
 // The app recomputes these on load, so a stored value never takes effect.
 const DERIVED = new Set(['constraint:offset.emptyDimension']);
 
-/** Every field file-schema.json defines that the metadata never uses. */
+/** Every field file-schema.json defines for the metadata's version that the metadata never uses. */
 function missingSchemaFields(metadata: Record<string, unknown>): string[] {
+	const version = metadata.version === 2 ? 1 : (metadata.version as number);
 	const defs = schema.$defs;
 	const snapshot = metadata.snapshot as Record<string, Array<Record<string, unknown>>>;
 	const missing: string[] = [];
 	const need = (label: string, present: boolean) => {
 		if (!present && !DERIVED.has(label)) missing.push(label);
 	};
-	for (const key of Object.keys(schema.properties)) {
-		if (key !== 'printSettings') need(key, key in metadata); // printSettings is planned (PRT-10).
+	for (const [key, def] of Object.entries<{ 'x-since'?: number }>(schema.properties)) {
+		if ((def['x-since'] ?? 1) <= version) need(key, key in metadata);
 	}
 	for (const key of Object.keys(defs.snapshot.properties)) need(`snapshot.${key}`, key in snapshot);
 	for (const [collection, def] of Object.entries(COLLECTIONS)) {
 		for (const key of Object.keys(defs[def].properties)) {
-			need(`${def}.${key}`, (snapshot[collection] ?? []).some(item => key in item));
+			need(
+				`${def}.${key}`,
+				(snapshot[collection] ?? []).some(item => key in item)
+			);
 		}
 	}
 	const constraints = snapshot.constraints;
 	// Common fields need to appear once; each variant's own fields need to appear on that type.
 	for (const key of Object.keys(defs.constraint.properties)) {
-		need(`constraint.${key}`, constraints.some(c => key in c));
+		need(
+			`constraint.${key}`,
+			constraints.some(c => key in c)
+		);
 	}
 	for (const variant of defs.constraint.oneOf) {
 		for (const type of variant.properties.type.enum ?? [variant.properties.type.const]) {
 			const ofType = constraints.filter(c => c.type === type);
 			need(`constraint:${type}`, ofType.length > 0);
 			for (const key of Object.keys(variant.properties)) {
-				need(`constraint:${type}.${key}`, ofType.some(c => key in c));
+				need(
+					`constraint:${type}.${key}`,
+					ofType.some(c => key in c)
+				);
 			}
 		}
 	}

@@ -1,4 +1,5 @@
-import { validateExpression, type VariableLookup } from '../math/expression';
+import { validateExpression, type EntryResult, type VariableLookup } from '../math/expression';
+import { formatLength, isLengthField, lengthSuffix } from '../model/units';
 
 export interface ExpressionPreviewResult {
 	isValid: boolean;
@@ -17,7 +18,8 @@ export function updateExpressionPreview(
 	unit: string,
 	previewEl: HTMLElement | null,
 	scope?: VariableLookup,
-	wrapperEl?: HTMLElement | null
+	wrapperEl?: HTMLElement | null,
+	resolve?: (text: string) => EntryResult
 ): ExpressionPreviewResult {
 	if (!previewEl) return { isValid: true };
 	const trimmed = text.trim();
@@ -28,7 +30,8 @@ export function updateExpressionPreview(
 		return { isValid: false };
 	}
 
-	const res = validateExpression(trimmed, scope);
+	const length = isLengthField(unit) && resolve !== undefined;
+	const res = length ? resolve(trimmed) : validateExpression(trimmed, scope);
 
 	const isPlainNumber = !isNaN(Number(trimmed.replace(',', '.'))) && res.referencedVars.length === 0;
 
@@ -42,7 +45,9 @@ export function updateExpressionPreview(
 	if (res.isValid && res.value !== undefined) {
 		if (Number.isFinite(res.value)) {
 			const fmtVal = Number.isInteger(res.value) ? res.value.toFixed(1) : Number(res.value.toFixed(2)).toString();
-			previewEl.textContent = `= ${fmtVal} ${unit}`;
+			previewEl.textContent = length
+				? `= ${formatLength(res.value)} ${lengthSuffix()}`.trimEnd()
+				: `= ${fmtVal} ${unit}`;
 			previewEl.classList.remove('hidden', 'error');
 			wrapperEl?.classList.remove('error');
 			return { isValid: true, value: res.value };

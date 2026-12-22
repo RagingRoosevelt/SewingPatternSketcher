@@ -171,7 +171,13 @@ import type { AABB } from '../math/aabb';
 import { serializePrimitive } from './primitives/serialization';
 import { HistoryManager, type ExternalReference, type SketchSnapshot } from './history';
 import { serializeConstraint, deserializeConstraint } from '../solver/constraints/serialization';
-import { evaluateParameterGraph, type SketchParameter, type ParameterGraphResult } from '../math/expression';
+import {
+	evaluateParameterGraph,
+	type EntryResult,
+	type SketchParameter,
+	type ParameterGraphResult,
+} from '../math/expression';
+import { DEFAULT_DISPLAY_SETTINGS, setCurrentDisplaySettings, type DisplaySettings } from './units';
 import {
 	getParameterValuesMap,
 	evaluateSketchExpression,
@@ -179,6 +185,7 @@ import {
 	updateSketchParameter,
 	deleteSketchParameter,
 	recomputeParametersAndConstraints,
+	resolveSketchEntry,
 } from './parameterOperations';
 import {
 	addFitSpline,
@@ -286,8 +293,27 @@ export class SketchDocument {
 	private idCounter = 1;
 	readonly solverCoordinator: SolveCoordinator;
 
+	/** View setting saved with the file, outside undo history. */
+	private displaySettingsState: DisplaySettings = { ...DEFAULT_DISPLAY_SETTINGS };
+
 	constructor(options?: SketchDocumentOptions) {
 		this.solverCoordinator = new SolveCoordinator(this, options?.solver);
+		setCurrentDisplaySettings(this.displaySettingsState);
+	}
+
+	get displaySettings(): Readonly<DisplaySettings> {
+		return this.displaySettingsState;
+	}
+
+	setDisplaySettings(settings: DisplaySettings): void {
+		this.displaySettingsState = { ...settings };
+		setCurrentDisplaySettings(this.displaySettingsState);
+		this.notify();
+	}
+
+	/** Evaluates typed input in the display unit and returns it with that unit written in. */
+	resolveEntry(text: string, kind: 'length' | 'scalar'): EntryResult {
+		return resolveSketchEntry(this, text, kind);
 	}
 
 	get paramManager(): ParamManager {

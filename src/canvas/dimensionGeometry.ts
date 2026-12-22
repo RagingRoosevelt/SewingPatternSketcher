@@ -1,3 +1,4 @@
+import { formatLengthWithUnit } from '../model/units';
 import { DIMENSION_EXTENSION_OVERRUN_PX, DIMENSION_EXTERNAL_ARROW_TAIL_PX } from './distances';
 import { Vec2 } from '../math/vector';
 import { distanceToArc, distanceToLinearDimension } from '../math/hitTest';
@@ -526,7 +527,7 @@ export function renderDistancePreviewVisual(
 	renderLinearDimensionVisual({
 		d1: geom.d1,
 		d2: geom.d2,
-		label: `${labelPrefix}${formatDimensionValue(distVal, 1)} mm`,
+		label: `${labelPrefix}${formatLengthWithUnit(distVal)}`,
 		extensionLines: geom.extensionLines,
 		parent,
 		isPreview: true,
@@ -556,7 +557,7 @@ export function renderPointToLineDistancePreviewVisual(
 	renderLinearDimensionVisual({
 		d1: geom.d1,
 		d2: geom.d2,
-		label: `${formatDimensionValue(distVal, 1)} mm`,
+		label: formatLengthWithUnit(distVal),
 		extensionLines: geom.extensionLines,
 		parent,
 		isPreview: true,

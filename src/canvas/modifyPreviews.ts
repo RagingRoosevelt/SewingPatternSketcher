@@ -1,3 +1,4 @@
+import { formatLengthWithUnit } from '../model/units';
 import { prepareCopies } from '../model/copyGeometry';
 import { patternDirections as computeRectangularPatternDirections } from '../math/copyGeometry';
 import type { ChamferCandidate, ChamferMode } from '../math/chamfer';
@@ -10,7 +11,6 @@ import type { TransformValues } from '../model/transform';
 import { prepareTransformPreview } from '../model/transformPreview';
 import type { GeoCurve } from '../math/intersection';
 import { buildPointParamMap, getPatternBaseColor, renderPatternSuppressionCheckbox } from '../solver/constraints';
-import { formatDimensionValue } from './dimensionGeometry';
 import { GIZMO_DISTANCE_PX } from './distances';
 import {
 	CHAMFER_CUT_LINE_ATTRS,
@@ -421,7 +421,7 @@ export function renderRectangularPatternGizmos(
 			constraintId: options.constraintId,
 		});
 
-		const labelText = `${formatDimensionValue(distVal, 1)} mm`;
+		const labelText = formatLengthWithUnit(distVal);
 		const pillWidth = labelText.length * 6.8 + 14;
 		const isHorizontal = Math.abs(arrowDir.x) >= Math.abs(arrowDir.y);
 

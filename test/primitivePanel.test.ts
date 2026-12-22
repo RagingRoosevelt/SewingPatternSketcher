@@ -134,7 +134,7 @@ describe('PrimitivePanel Integration', () => {
 		input.value = 'span / 2 + 15';
 		input.dispatch('input');
 		assert.equal(previewEl.classList.contains('hidden'), false);
-		assert.equal(previewEl.textContent, '= 75.0 mm');
+		assert.equal(previewEl.textContent, '= 75 mm');
 
 		input.dispatch('keydown', { key: 'Enter' });
 		assert.ok(Math.abs(p1.distanceTo(p2) - 75) < 1e-6);
