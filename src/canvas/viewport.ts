@@ -1,6 +1,8 @@
 import { DEFAULT_ZOOM } from '../constants';
 import { Vec2, type XY } from '../math/vector';
 import { getGridStep } from './gridSpacing';
+import { UNITS } from '../math/expression';
+import { getDisplaySettings } from '../model/units';
 import type { AABB } from '../math/aabb';
 
 export class Viewport {
@@ -166,6 +168,6 @@ export class Viewport {
 	}
 
 	getGridStep(): { step: number; subStep: number } {
-		return getGridStep(this.zoom);
+		return getGridStep(this.zoom, UNITS[getDisplaySettings().unit]);
 	}
 }

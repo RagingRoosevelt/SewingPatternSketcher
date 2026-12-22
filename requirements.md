@@ -107,7 +107,8 @@ marked "not yet implemented".
 
 ## Workspace
 
-- **WSP-1 Grid.** Adaptive grid, toggleable.
+- **WSP-1 Grid.** Adaptive grid, toggleable. Its spacing is a round number of the display unit,
+  and the axis labels are shown in that unit.
 - **WSP-2 View.** Pan, zoom, and fit to the sketch or selection.
 - **WSP-3 Display toggles.** Independently toggle closed-region fills, constraint badges and
   dimension labels.

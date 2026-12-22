@@ -1,7 +1,8 @@
 export const GRID_SUBDIVISIONS = 5;
 
-export function getGridStep(zoom: number): { step: number; subStep: number } {
-	const rawStep = 80 / zoom;
+/** Grid spacing in mm, a round number of `unitMm` (the display unit's length in mm). */
+export function getGridStep(zoom: number, unitMm = 1): { step: number; subStep: number } {
+	const rawStep = 80 / zoom / unitMm;
 	const power = 10 ** Math.floor(Math.log10(rawStep));
 	const fraction = rawStep / power;
 
@@ -16,5 +17,6 @@ export function getGridStep(zoom: number): { step: number; subStep: number } {
 		step = 10 * power;
 	}
 
+	step *= unitMm;
 	return { step, subStep: step / GRID_SUBDIVISIONS };
 }

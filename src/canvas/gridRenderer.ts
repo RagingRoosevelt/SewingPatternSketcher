@@ -1,5 +1,6 @@
 import { ORIGIN, Vec2 } from '../math/vector';
 import type { SketchDocument } from '../model/sketch';
+import { formatLength, getDisplaySettings } from '../model/units';
 import { COLORS, HIT_AREA_STROKE_ATTRS, MIRROR_LINE_ATTRS, STROKE_WIDTH } from './styles';
 import { createSvgCircle, createSvgElement, createSvgLine, createSvgPath, createSvgText } from './svg';
 import { GRID_SUBDIVISIONS } from './gridSpacing';
@@ -31,6 +32,7 @@ export function getGridRenderKey(sketch: SketchDocument, viewport: Viewport, sta
 		isYSelected ? 1 : 0,
 		isOriginSelected ? 1 : 0,
 		isPatternCenter ? 1 : 0,
+		JSON.stringify(getDisplaySettings()),
 	].join('|');
 }
 
@@ -106,13 +108,13 @@ export function renderGridAndAxes(
 					: `M 0 ${s.y.toFixed(1)} L ${viewport.width} ${s.y.toFixed(1)} `;
 			if (isMajor) {
 				dMajor += seg;
-				const cleanVal = parseFloat((Math.round(v / step) * step).toFixed(6));
+				const cleanVal = Math.round(v / step) * step;
 				if (Math.abs(cleanVal) > 1e-4) {
 					if (axis === 'x') {
 						const anchor = new Vec2(s.x, axisY + 4);
 						createSvgText(
 							anchor,
-							cleanVal.toString(),
+							formatLength(cleanVal),
 							{
 								class: 'grid-label',
 								transform: `rotate(-90 ${anchor.x.toFixed(1)} ${anchor.y.toFixed(1)})`,
@@ -123,7 +125,7 @@ export function renderGridAndAxes(
 					} else {
 						createSvgText(
 							new Vec2(axisX + 8, s.y),
-							cleanVal.toString(),
+							formatLength(cleanVal),
 							{
 								class: 'grid-label',
 								'text-anchor': 'start',
