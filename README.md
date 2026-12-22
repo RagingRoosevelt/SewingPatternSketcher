@@ -4,6 +4,8 @@ Sewing Pattern Sketcher is a browser-based 2D CAD editor for drawings that stay 
 
 ## Live Demo
 
+Try it online: **[https://sewing.prunusdomestic.com](https://sewing.prunusdomestic.com)**
+
 Forked from [SVG Sketcher](https://github.com/damir3/SVGSketcher) by damir3.
 
 ![Sewing Pattern Sketcher interface](./docs/screenshot.png)
