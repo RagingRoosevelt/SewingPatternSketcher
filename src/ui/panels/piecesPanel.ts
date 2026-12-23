@@ -76,6 +76,8 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string, ghost = '') =>
 		`<label class="piece-place-field">${label}<input type="text" data-place="${key}"${ghost ? ` data-ghost="${escapeHtml(ghost)}" aria-label="${label} of ghost"` : ''}${key === 'rotation' ? '' : ' data-expression'} value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
+	// The selected piece's own settings sit in their own section, below the picker.
+	const settings = active ? (ghostsMarkup(sketch, active, field, name) + sizeLayoutMarkup(sketch, active)).trim() : '';
 	return `
 		<div class="tree-group pieces-panel" id="pieces-panel">
 			<div class="tree-header"><span class="tree-title">Pieces (${sketch.pieces.length})</span>
@@ -99,9 +101,19 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 					)
 					.join('')}
 			</ol>
-			${
-				active && sketch.pieces.length > 1
-					? `<div class="piece-ghosts">
+			${settings ? `<section class="piece-settings" aria-label="Settings for ${escapeHtml(active.name)}"><div class="tree-title piece-settings-title">${escapeHtml(active.name)}</div>${settings}</section>` : ''}
+		</div>`;
+}
+
+function ghostsMarkup(
+	sketch: SketchDocument,
+	active: PieceRecord | undefined,
+	field: (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string, ghost?: string) => string,
+	name: (id: string) => string
+): string {
+	return `${
+		active && sketch.pieces.length > 1
+			? `<div class="piece-ghosts">
 				<label class="piece-ghost-add">Ghost of
 					<select data-ghost-add aria-label="Show a ghost of another piece">
 						<option value="">Add…</option>
@@ -125,10 +137,8 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 					)
 					.join('')}
 			</div>`
-					: ''
-			}
-			${active ? sizeLayoutMarkup(sketch, active) : ''}
-		</div>`;
+			: ''
+	}`;
 }
 
 export function bindPiecesPanel(
