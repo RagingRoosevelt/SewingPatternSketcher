@@ -70,10 +70,16 @@ describe('size range', () => {
 	});
 
 	it('treats an element with no sizes as on every size', () => {
-		const settings = { ...twoSizes(), hidden: ['s', 'm'] };
+		const settings = { ...twoSizes(), active: 'm', hidden: ['s', 'm'] };
 		assert.equal(isHiddenBySize({ id: 'x' }, settings), false);
 		assert.equal(isHiddenBySize({ id: 'x', sizes: ['s'] }, settings), true);
 		assert.equal(isHiddenBySize({ id: 'x', sizes: ['s', 'm'] }, { ...settings, hidden: ['s'] }), false);
+	});
+
+	it('always shows the active size, keeping its own choice for when another size is active', () => {
+		const settings = { ...twoSizes(), hidden: ['s'] };
+		assert.equal(isHiddenBySize({ id: 'x', sizes: ['s'] }, settings), false);
+		assert.equal(isHiddenBySize({ id: 'x', sizes: ['s'] }, { ...settings, active: 'm' }), true);
 	});
 });
 

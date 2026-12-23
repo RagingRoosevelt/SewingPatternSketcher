@@ -3,7 +3,7 @@ import { readSymbolSettings, symbolsMarkup, type SymbolSettings } from '../symbo
 import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
 import { readPieces, type PieceRecord } from '../pieces';
 import { composePieceArtwork, gradedArtwork } from '../pieceOperations';
-import { readSizeSettings, type SizeSettings } from '../sizes';
+import { hiddenSizes, readSizeSettings, type SizeSettings } from '../sizes';
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
 import { readPrintSettings, type PrintSettings } from '../print/layout';
 import { DEFAULT_ZOOM } from '../../constants';
@@ -1142,7 +1142,7 @@ export function exportSketchToSVG(
 	const strokeWidth = layers.strokeWidth ?? SVG_EXPORT_STYLE.strokeWidth;
 	// Every shown size, nested (SIZ-6, SIZ-9); only the active piece's primary size has dimensions.
 	const shownSizes = sketch.sizeSettings.sizes
-		.filter(size => !sketch.sizeSettings.hidden.includes(size.id))
+		.filter(size => !hiddenSizes(sketch.sizeSettings).includes(size.id))
 		.map(size => size.id);
 	const graded = (pieceSketch: SketchDocument, withDimensions: boolean) =>
 		gradedArtwork(pieceSketch, shownSizes, (sizeSketch, hiddenIds, primary) =>

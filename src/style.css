@@ -3306,6 +3306,11 @@ textarea.pattern-num-input {
 	gap: 12px;
 }
 
+.size-bar-always {
+	/* Keeps the active row's column where its checkbox would be. */
+	width: 13px;
+}
+
 .size-bar-head {
 	color: var(--text-secondary);
 	font-size: 11px;

@@ -120,9 +120,15 @@ export function entitySizes(entity: SizedEntity, settings: SizeSettings): string
 	return known.length ? known : undefined;
 }
 
+/** The sizes not drawn: the hidden ones, less the active size, which is always shown (SIZ-3). */
+export function hiddenSizes(settings: SizeSettings): string[] {
+	return settings.hidden.filter(id => id !== settings.active);
+}
+
 /** True when an entity is only on hidden sizes (SIZ-3). Entities on every size are always shown. */
 export function isHiddenBySize(entity: SizedEntity, settings: SizeSettings): boolean {
-	if (!settings.hidden.length) return false;
+	const hidden = hiddenSizes(settings);
+	if (!hidden.length) return false;
 	const sizes = entitySizes(entity, settings);
-	return !!sizes && sizes.every(id => settings.hidden.includes(id));
+	return !!sizes && sizes.every(id => hidden.includes(id));
 }

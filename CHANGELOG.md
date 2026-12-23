@@ -2,6 +2,12 @@
 
 What changed in each version of Sewing Pattern Sketcher, newest first.
 
+## Unreleased
+
+### Fixes
+
+- The size you're editing is always shown, and the size menu no longer offers to hide it.
+
 ## 0.1.2 (2026-12-23)
 
 ### Fixes
