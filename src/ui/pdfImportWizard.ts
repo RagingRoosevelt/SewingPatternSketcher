@@ -261,12 +261,14 @@ export function bindPdfImportWizard(
 					: '';
 				const title = `<title>${type ? NOTATION_TYPES[type].label : 'Unclassified'}</title>`;
 				if ('text' in el) {
-					const deg = (el.angle * 180) / Math.PI;
-					const lines = el.text
-						.split('\n')
-						.map((l, k) => `<tspan x="${el.x}" dy="${k ? el.size * 1.2 : 0}">${escapeHtml(l)}</tspan>`)
+					// Each piece of the block where the PDF draws it.
+					const runs = (el.runs ?? [el])
+						.map(
+							r =>
+								`<text x="${r.x}" y="${r.y}" font-size="${r.size}" transform="rotate(${(r.angle * 180) / Math.PI} ${r.x} ${r.y})">${escapeHtml(r.text)}</text>`
+						)
 						.join('');
-					return `<text data-e="${i}" class="${cls}" x="${el.x}" y="${el.y}" font-size="${el.size}" transform="rotate(${deg} ${el.x} ${el.y})">${title}${lines}</text>`;
+					return `<g data-e="${i}" class="${cls}">${title}${runs}</g>`;
 				}
 				const d = pathData(el.segments);
 				return `<g data-e="${i}" class="${cls}">${title}<path class="pdf-sheet-hit" d="${d}" vector-effect="non-scaling-stroke" /><path d="${d}" vector-effect="non-scaling-stroke" /></g>`;

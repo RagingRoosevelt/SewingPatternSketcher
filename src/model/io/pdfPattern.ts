@@ -118,7 +118,7 @@ export function assembleText(runs: VectorText[]): VectorText[] {
 		if (b) b.push(r);
 		else baselines.push([r]);
 	}
-	const lines: { run: VectorText; u: number; v: number; text: string; end: number }[] = [];
+	const lines: { run: VectorText; u: number; v: number; text: string; end: number; runs: VectorText[] }[] = [];
 	for (const b of baselines) {
 		let line: (typeof lines)[number] | null = null;
 		for (const r of b.sort((x, y) => x.u - y.u)) {
@@ -126,16 +126,27 @@ export function assembleText(runs: VectorText[]): VectorText[] {
 			if (line && gap < r.run.size * 1.5) {
 				line.text += (gap > r.run.size * 0.2 && !line.text.endsWith(' ') ? ' ' : '') + r.run.text;
 				line.end = Math.max(line.end, r.u + r.run.width);
+				line.runs.push(r.run);
 			} else {
-				line = { ...r, text: r.run.text, end: r.u + r.run.width };
+				line = { ...r, text: r.run.text, end: r.u + r.run.width, runs: [r.run] };
 				lines.push(line);
 			}
 		}
 	}
-	const blocks: { first: (typeof lines)[number]; lastV: number; text: string }[] = [];
+	// A line's layer is the one most of its letters are on, so a stray letter does not move it.
+	const layerOf = (l: (typeof lines)[number]) => {
+		const chars = new Map<string, number>();
+		for (const r of l.runs) chars.set(r.layer, (chars.get(r.layer) ?? 0) + r.text.length);
+		return [...chars].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+	};
+	const blocks: { first: (typeof lines)[number]; layer: string; lastV: number; text: string; runs: VectorText[] }[] =
+		[];
 	for (const l of lines.sort((a, b) => a.v - b.v)) {
+		const layer = layerOf(l);
+		// Lines join into a block only on one layer: size labels stacked by a mark are separate.
 		const block = blocks.find(
 			b =>
+				b.layer === layer &&
 				Math.abs(b.first.run.angle - l.run.angle) < 0.01 &&
 				// A label may set the piece name larger than the title around it.
 				Math.max(b.first.run.size, l.run.size) / Math.min(b.first.run.size, l.run.size) < 1.5 &&
@@ -146,9 +157,10 @@ export function assembleText(runs: VectorText[]): VectorText[] {
 		if (block) {
 			block.text += `\n${l.text.trim()}`;
 			block.lastV = l.v;
-		} else blocks.push({ first: l, lastV: l.v, text: l.text.trim() });
+			block.runs.push(...l.runs);
+		} else blocks.push({ first: l, layer, lastV: l.v, text: l.text.trim(), runs: [...l.runs] });
 	}
-	return blocks.map(b => ({ ...b.first.run, text: b.text }));
+	return blocks.map(b => ({ ...b.first.run, layer: b.layer, text: b.text, runs: b.runs }));
 }
 
 /** Chains one layer's stroked paths into closed loops; returns loops and the paths left over. */

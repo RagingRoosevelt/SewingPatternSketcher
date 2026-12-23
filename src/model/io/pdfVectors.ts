@@ -48,6 +48,8 @@ export interface VectorText {
 	angle: number;
 	/** Advance along the baseline, in mm. */
 	width: number;
+	/** For a block assembled from several shows: those shows, each where the PDF draws it. */
+	runs?: VectorText[];
 }
 
 export interface VectorPage {

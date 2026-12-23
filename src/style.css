@@ -4062,7 +4062,7 @@ input.parameter-name-fixed {
 	stroke-width: 1.75;
 }
 
-.pdf-sheet text.classified {
+.pdf-sheet g.classified text {
 	fill: var(--c);
 }
 
@@ -4071,7 +4071,7 @@ input.parameter-name-fixed {
 	stroke-width: 3;
 }
 
-.pdf-sheet text.active {
+.pdf-sheet g.active text {
 	font-weight: bold;
 }
 
