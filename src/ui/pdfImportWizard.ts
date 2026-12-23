@@ -36,6 +36,24 @@ export function pdfImportWizardMarkup(): string {
 
 type Step = 'layers' | 'pieces' | 'notations';
 
+/** Each notation type's color, on its button and its elements in the sheet. */
+const NOTATION_COLORS: Record<NotationType, string> = {
+	piece_label: '#6d28d9',
+	size_label: '#db2777',
+	notes: '#0891b2',
+	grainline: '#dc2626',
+	place_on_fold: '#ea580c',
+	notch: '#16a34a',
+	button: '#ca8a04',
+	buttonhole: '#92400e',
+	lengthen: '#2563eb',
+	fold: '#0d9488',
+	stitch: '#c026d3',
+	hardware: '#4d7c0f',
+	placement: '#475569',
+	omit: '#9ca3af',
+};
+
 /**
  * The PDF import wizard (PCE-13): confirm which layers are sizes, check each piece's name and the
  * size of each of its outlines, then say what the sheet's markings and text mean. onDone gets the
@@ -219,8 +237,8 @@ export function bindPdfImportWizard(
 		for (const t of notations.values()) counts.set(t, (counts.get(t) ?? 0) + 1);
 		const types = (Object.keys(NOTATION_TYPES) as NotationType[])
 			.map(
-				t => `<label><input type="radio" name="pdf-notation" value="${t}" ${t === activeType ? 'checked' : ''} />
-					${NOTATION_TYPES[t].label} <span class="print-help">${counts.get(t) ?? ''}</span></label>`
+				t => `<button type="button" class="pdf-notation-type" data-notation="${t}" style="--c:${NOTATION_COLORS[t]}" aria-pressed="${t === activeType}">
+					${NOTATION_TYPES[t].label}<span class="pdf-notation-count">${counts.get(t) ?? ''}</span></button>`
 			)
 			.join('');
 		const pts = piece.outlines.flatMap(o => o.polygon);
@@ -238,7 +256,9 @@ export function bindPdfImportWizard(
 		const elements = elementsOf(piece)
 			.map((el, i) => {
 				const type = notations.get(el);
-				const cls = type === activeType ? 'active' : type ? 'other' : '';
+				const cls = type
+					? `classified${type === activeType ? ' active' : ''}" style="--c:${NOTATION_COLORS[type]}`
+					: '';
 				const title = `<title>${type ? NOTATION_TYPES[type].label : 'Unclassified'}</title>`;
 				if ('text' in el) {
 					const deg = (el.angle * 180) / Math.PI;
@@ -253,9 +273,9 @@ export function bindPdfImportWizard(
 			})
 			.join('');
 		body.innerHTML = `<div class="pdf-notations">
-			<fieldset class="pdf-notation-types"><legend>Type</legend>${types}
+			<div class="pdf-notation-types" role="group" aria-label="Notation type">${types}
 				<button type="button" class="btn-header" id="btn-pdf-notation-clear">Clear ${NOTATION_TYPES[activeType].label.toLowerCase()}</button>
-			</fieldset>
+			</div>
 			<div class="pdf-notation-sheet">
 				<label>Piece <select id="pdf-notation-piece">${pieces
 					.map((p, i) => `<option value="${i}" ${i === shownPiece ? 'selected' : ''}>${escapeHtml(p.name)}</option>`)
@@ -304,8 +324,7 @@ export function bindPdfImportWizard(
 			return;
 		}
 		if (step === 'notations') {
-			if (t.name === 'pdf-notation') activeType = t.value as NotationType;
-			else if (t.id === 'pdf-notation-piece') {
+			if (t.id === 'pdf-notation-piece') {
 				shownPiece = Number(t.value);
 				sheetView = null;
 			}
@@ -327,7 +346,9 @@ export function bindPdfImportWizard(
 		const t = e.target as Element;
 		if (step === 'notations') {
 			const hit = t.closest('[data-e]') as HTMLElement | SVGElement | null;
-			if (t.id === 'btn-pdf-notation-clear') {
+			const typeButton = t.closest<HTMLElement>('[data-notation]');
+			if (typeButton) activeType = typeButton.dataset.notation as NotationType;
+			else if (t.id === 'btn-pdf-notation-clear') {
 				for (const [el, type] of notations) if (type === activeType) notations.delete(el);
 			} else if (hit) {
 				const el = elementsOf(pieces[shownPiece])[Number(hit.dataset.e)];

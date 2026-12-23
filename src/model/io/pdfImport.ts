@@ -253,7 +253,7 @@ function drawPiece(
 	}
 	for (const text of piece.texts) {
 		const type = notations.get(text);
-		if (type === 'notes') addNote(sketch, text, toWorld, sizesOf(text.layer));
+		if (type === 'notes' || type === 'hardware') addNote(sketch, text, toWorld, sizesOf(text.layer));
 		else if (type && LINE_SYMBOLS[type]) {
 			// A symbol's wording labels the nearest symbol of its type on the piece.
 			let nearest: (typeof lineSymbols)[number] | undefined;

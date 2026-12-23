@@ -376,7 +376,10 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors.
   3. *Notations.* For each notation type (piece label, size labels, notes text, grainline, place
      on fold, notches, buttons, buttonholes, darts, lengthen and shorten lines, fold and stitch
-     lines, cut lines) the user picks one example on the sheet, or skips the type. The wizard
+     lines, cut lines, hardware callouts, placement marks) the user presses the type's button and
+     picks one example on the sheet, or skips the type. Each type has its own color, on its
+     button and on its elements in the sheet. Hardware callouts and placement marks come in as
+     drawn until pattern symbols exist for them. The wizard
      selects every element like it (same layer, line style and shape kind, or the same text size
      and layer) and highlights them; the user adds or removes elements before confirming.
      Grainline, place on fold and lengthen and shorten lines take text as well as lines: their

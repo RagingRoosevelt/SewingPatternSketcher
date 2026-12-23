@@ -3978,16 +3978,40 @@ input.parameter-name-fixed {
 }
 
 .pdf-notation-types {
-	display: block;
+	display: grid;
+	gap: 4px;
 	align-self: start;
+	align-content: start;
 }
 
-.pdf-notation-types label {
-	display: block;
-	padding: 3px 0;
+.pdf-notation-type {
+	display: flex;
+	justify-content: space-between;
+	padding: 6px 10px;
+	border: 1px solid var(--border-color);
+	border-left: 5px solid var(--c);
+	border-radius: 6px;
+	background: var(--bg-surface);
+	color: var(--text-primary);
+	text-align: left;
+	cursor: pointer;
 }
 
-.pdf-notation-types button {
+.pdf-notation-type:hover {
+	background: var(--bg-surface-hover);
+}
+
+.pdf-notation-type[aria-pressed='true'] {
+	border-color: var(--c);
+	background: var(--c);
+	color: #fff;
+}
+
+.pdf-notation-count {
+	opacity: 0.75;
+}
+
+#btn-pdf-notation-clear {
 	margin-top: 8px;
 }
 
@@ -4033,21 +4057,21 @@ input.parameter-name-fixed {
 	cursor: pointer;
 }
 
-.pdf-sheet g.other path:not(.pdf-sheet-hit) {
-	stroke: var(--text-muted);
+.pdf-sheet g.classified path:not(.pdf-sheet-hit) {
+	stroke: var(--c);
+	stroke-width: 1.75;
 }
 
-.pdf-sheet text.other {
-	fill: var(--text-muted);
+.pdf-sheet text.classified {
+	fill: var(--c);
 }
 
+/* The chosen type's elements stand out from the other types'. */
 .pdf-sheet g.active path:not(.pdf-sheet-hit) {
-	stroke: var(--cad-blue);
-	stroke-width: 2.5;
+	stroke-width: 3;
 }
 
 .pdf-sheet text.active {
-	fill: var(--cad-blue);
 	font-weight: bold;
 }
 

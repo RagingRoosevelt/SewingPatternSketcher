@@ -381,6 +381,10 @@ export const NOTATION_TYPES = {
 	lengthen: { label: 'Lengthen/shorten lines', takes: 'both' },
 	fold: { label: 'Fold lines', takes: 'path' },
 	stitch: { label: 'Stitch lines', takes: 'path' },
+	// shortcut: hardware and placement have no pattern symbols yet, so they come in as drawn
+	// (lines, and hardware text as text); give them symbols when SYM has them.
+	hardware: { label: 'Hardware callouts', takes: 'both' },
+	placement: { label: 'Placement marks', takes: 'path' },
 	omit: { label: 'Leave out', takes: 'both' },
 } as const;
 
