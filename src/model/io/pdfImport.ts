@@ -292,7 +292,8 @@ function drawPiece(
 	}
 	for (const text of piece.texts) {
 		const type = notations.get(text);
-		if (type === 'notes' || type === 'hardware' || type === 'placement')
+		// Text that is its own thing, or the wording of a mark with no label of its own.
+		if (type && ['notes', 'hardware', 'placement', 'fold', 'stitch'].includes(type))
 			addNote(sketch, text, toWorld, sizesOf(text.layer));
 		else if (type && LINE_SYMBOLS[type]) {
 			// A symbol's wording labels the nearest symbol of its type on the piece.

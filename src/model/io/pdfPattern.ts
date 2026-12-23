@@ -391,8 +391,9 @@ export const NOTATION_TYPES = {
 	button: { label: 'Buttons', takes: 'path' },
 	buttonhole: { label: 'Buttonholes', takes: 'path' },
 	lengthen: { label: 'Lengthen/shorten lines', takes: 'both' },
-	fold: { label: 'Fold lines', takes: 'path' },
-	stitch: { label: 'Stitch lines', takes: 'path' },
+	// Sewing lines have no label of their own, so their wording comes in as text beside them.
+	fold: { label: 'Fold lines', takes: 'both' },
+	stitch: { label: 'Stitch lines', takes: 'both' },
 	// shortcut: hardware and placement have no pattern symbols yet, so they come in as drawn
 	// (lines, and their text as text); give them symbols when SYM has them.
 	hardware: { label: 'Hardware callouts', takes: 'both' },
