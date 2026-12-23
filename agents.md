@@ -15,7 +15,7 @@
   - Popup: changes a few settings (Parameters, Project Settings). All popups share one width
     and one max height, and are as tall as their content.
   - Wizard: a place to do work (Print Layouts, Print PDF, Import Pattern PDF). Takes most of the
-    window.
+    window, up to 1600 × 1200.
 - All requirements must be tracked in [requirements.md](requirements.md).
 - File format: base is plain SVG per the SVG spec; our amendment is the JSON payload in
   `<metadata id="sketcher-metadata">` (`src/model/io/svgIO.ts`). Keep
