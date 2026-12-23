@@ -1,25 +1,32 @@
 /**
- * Prototype: turns a vector pattern PDF into a project held in memory, one piece per pattern
- * piece found, with the PDF's size layers as its sizes. The Import Pieces dialog (PCE-9) then
- * brings chosen pieces into the open project.
+ * Turns a vector pattern PDF into a project held in memory (PCE-13): read the pages, find the
+ * pieces for the size layers the user confirms, then build one piece per pattern piece with the
+ * size layers as sizes. The Import Pieces dialog (PCE-9) brings chosen pieces into the project.
  */
 import { Vec2 } from '../../math/vector';
 import { SketchDocument } from '../sketch';
 import { addPiece, deletePiece } from '../pieceOperations';
 import { newSizeId, sizeColor, type SizeDef } from '../sizes';
-import { findPdfPieces, guessSizeLayers, type PdfPiece } from './pdfPattern';
-import { readVectorPages, type VectorPath } from './pdfVectors';
+import { findPdfPieces, type PdfPiece } from './pdfPattern';
+import { readVectorPages, type VectorPage, type VectorPath } from './pdfVectors';
 
-export interface PdfImportSummary {
-	pieces: number;
-	sizes: string[];
-	pages: number;
+export interface PdfPattern {
+	pages: VectorPage[];
+	/** Every page's layers, in first-seen order. */
+	layers: string[];
 }
 
-/** Reads a pattern PDF into a new project: its pieces and its size range. */
-export async function pdfToSketch(bytes: Uint8Array): Promise<{ source: SketchDocument; summary: PdfImportSummary }> {
+export async function readPdfPattern(bytes: Uint8Array): Promise<PdfPattern> {
 	const pages = await readVectorPages(bytes);
-	const sizeLayers = guessSizeLayers([...new Set(pages.flatMap(p => p.layers))]);
+	return { pages, layers: [...new Set(pages.flatMap(p => p.layers))] };
+}
+
+export function findPatternPieces(pattern: PdfPattern, sizeLayers: string[]): PdfPiece[] {
+	return pattern.pages.flatMap(page => findPdfPieces(page, { sizeLayers }));
+}
+
+/** A new project holding the pieces, with the size layers as its sizes. */
+export function piecesToSketch(found: PdfPiece[], sizeLayers: string[]): SketchDocument {
 	const sizes: SizeDef[] = [];
 	for (const [i, name] of sizeLayers.entries()) sizes.push({ id: newSizeId(sizes), name, color: sizeColor(i) });
 	const sizeIdByLayer = new Map(sizeLayers.map((l, i) => [l, sizes[i].id]));
@@ -27,7 +34,6 @@ export async function pdfToSketch(bytes: Uint8Array): Promise<{ source: SketchDo
 
 	const source = new SketchDocument();
 	source.setSizeSettings(settings);
-	const found = pages.flatMap(page => findPdfPieces(page, { sizeLayers }));
 	const firstPieceId = source.activePieceId;
 	for (const piece of found) {
 		const scratch = new SketchDocument();
@@ -39,7 +45,7 @@ export async function pdfToSketch(bytes: Uint8Array): Promise<{ source: SketchDo
 	}
 	// Drop the empty piece a new project starts with.
 	if (found.length) deletePiece(source, firstPieceId, { zoom: 1, panX: 0, panY: 0 });
-	return { source, summary: { pieces: found.length, sizes: sizeLayers, pages: pages.length } };
+	return source;
 }
 
 /** Draws a piece's outlines and markings, centred on the origin, in the sketch's y-up space. */

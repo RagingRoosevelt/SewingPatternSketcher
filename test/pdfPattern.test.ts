@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findPdfPieces, guessSizeLayers } from '../src/model/io/pdfPattern';
+import { findPdfPieces, guessSizeLayers, mergePdfPieces, pieceSizeIssue } from '../src/model/io/pdfPattern';
 import type { VectorPage, VectorPath } from '../src/model/io/pdfVectors';
 
 const square = (layer: string, x: number, y: number, s: number, dash: number[] = []): VectorPath => ({
@@ -44,5 +44,24 @@ describe('findPdfPieces', () => {
 		assert.deepEqual(pieces[0].outlines.map(o => [o.layer, o.paths.length]), [['L', 2], ['M', 1]]);
 		assert.equal(pieces[0].markings.length, 1);
 		assert.equal(pieces[0].name, 'MY PATTERN Front');
+	});
+});
+
+describe('pieceSizeIssue', () => {
+	const outline = (layer: string, area: number, fromLayer?: string) => ({ layer, fromLayer, paths: [], polygon: [], area });
+	const piece = (...outlines: ReturnType<typeof outline>[]) => ({ name: 'P', outlines, markings: [], texts: [] });
+	it('accepts one outline per size, or one for every size', () => {
+		assert.equal(pieceSizeIssue(piece(outline('L', 2), outline('M', 1)), ['M', 'L']), null);
+		assert.equal(pieceSizeIssue(piece(outline('PATTERN', 2)), ['M', 'L']), null);
+	});
+	it('flags a missing or doubled size, and a size matched by style', () => {
+		assert.match(pieceSizeIssue(piece(outline('L', 2)), ['M', 'L'])!, /No outline for M/);
+		assert.match(pieceSizeIssue(piece(outline('L', 2), outline('L', 1)), ['M', 'L'])!, /Two outlines are on size L/);
+		assert.match(pieceSizeIssue(piece(outline('L', 2), outline('M', 1, 'L')), ['M', 'L'])!, /matched by line style/);
+	});
+	it('merges pieces, largest outline first', () => {
+		const a = piece(outline('M', 1));
+		mergePdfPieces(a, piece(outline('L', 2)));
+		assert.deepEqual(a.outlines.map(o => o.layer), ['L', 'M']);
 	});
 });

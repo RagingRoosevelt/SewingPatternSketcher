@@ -357,8 +357,9 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   group.
 - **PCE-13 Import pieces from a pattern PDF.** So a user can alter a PDF pattern they own (for
   example with future fit wizards that guide fit changes), File → Import Pieces… also reads a
-  vector PDF pattern, read here and never sent anywhere, through an import wizard. A prototype (no wizard
-  yet) does steps 1, 2 and 5 automatically.
+  vector PDF pattern, read here and never sent anywhere, through an import wizard, also opened
+  from File → Import Pattern PDF…. Steps 1, 2 and 5 are done; steps 3 and 4, profiles and curves
+  are not yet.
   1. *Layers.* The PDF's layers are listed; the user confirms which are sizes, prefilled from
      names like XS, M, 2XL or 36. Other layers are drawn on all sizes.
   2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The

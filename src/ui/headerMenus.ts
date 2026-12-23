@@ -33,6 +33,7 @@ export function headerMenus(isMac: boolean, svgAction: 'save' | 'export'): strin
 				item('new', 'New', newDocument, 'N'),
 				item('import', 'Open…', ICONS.open, 'O'),
 				item('import-pieces', 'Import Pieces…', ICONS.open),
+				item('import-pdf', 'Import Pattern PDF…', ICONS.open),
 			],
 			[svgAction === 'save' ? item('save', 'Save…', save, 'S') : item('export', 'Export SVG…', ICONS.export, 'E')],
 			[item('print', 'Print PDF…', ICONS.export)],

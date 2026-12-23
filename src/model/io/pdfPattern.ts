@@ -12,7 +12,10 @@ interface Pt {
 }
 
 export interface PdfPieceOutline {
+	/** The size layer the outline is drawn on; another layer draws it on every size. */
 	layer: string;
+	/** Set when the size was taken from the line style, not the layer it sat on. */
+	fromLayer?: string;
 	/** Stroked paths chained into one loop, in drawing order. */
 	paths: VectorPath[];
 	polygon: Pt[];
@@ -294,8 +297,10 @@ export function findPdfPieces(page: VectorPage, options: PdfPatternOptions): Pdf
 			// Its layer already has an outline here: a size drawn on the wrong layer, known by its style.
 			const style = styleOf(o);
 			const size = [...sizeStyle].find(([l, st]) => st === style && !host.outlines.some(q => q.layer === l))?.[0];
-			if (size) o.layer = size;
-			else {
+			if (size) {
+				o.fromLayer = o.layer;
+				o.layer = size;
+			} else {
 				leftovers.push(...o.paths);
 				continue;
 			}
@@ -336,4 +341,26 @@ export function findPdfPieces(page: VectorPage, options: PdfPatternOptions): Pdf
 	}
 	// A shared-layer loop with no label is a test square or a frame, not a piece.
 	return pieces.filter(p => p.label || p.outlines.some(o => isSize.has(o.layer)));
+}
+
+/** Why a piece's outlines need the user's check (PCE-13 step 2), or null when they look right. */
+export function pieceSizeIssue(piece: PdfPiece, sizeLayers: string[]): string | null {
+	const sizes = piece.outlines.map(o => o.layer).filter(l => sizeLayers.includes(l));
+	// One outline on no size layer: the piece is the same for every size.
+	if (!sizes.length) return null;
+	const twice = sizes.find((l, i) => sizes.indexOf(l) !== i);
+	if (twice) return `Two outlines are on size ${twice}.`;
+	const missing = sizeLayers.filter(l => !sizes.includes(l));
+	if (missing.length) return `No outline for ${missing.join(', ')}.`;
+	const guessed = piece.outlines.filter(o => o.fromLayer).map(o => o.layer);
+	if (guessed.length) return `Size ${guessed.join(', ')} was matched by line style, not layer.`;
+	return null;
+}
+
+/** Moves one piece's outlines, markings and text into another, largest outline first. */
+export function mergePdfPieces(into: PdfPiece, from: PdfPiece): void {
+	into.outlines.push(...from.outlines);
+	into.outlines.sort((a, b) => b.area - a.area);
+	into.markings.push(...from.markings);
+	into.texts.push(...from.texts);
 }

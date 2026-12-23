@@ -3880,3 +3880,91 @@ input.parameter-name-fixed {
 	padding: 8px 0;
 	font-size: 12px;
 }
+
+/* Pattern PDF import wizard (PCE-13). */
+.svg-export-dialog.pdf-wizard {
+	width: min(90vw, 1000px);
+	height: min(90dvh, 900px);
+}
+
+.pdf-wizard[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.pdf-wizard form {
+	flex: 1;
+	min-height: 0;
+	grid-template-rows: auto 1fr auto;
+}
+
+.pdf-wizard-body {
+	overflow: auto;
+	min-height: 0;
+	display: grid;
+	gap: 12px;
+	align-content: start;
+}
+
+.pdf-wizard-body fieldset label {
+	display: block;
+	padding: 2px 0;
+}
+
+.pdf-piece {
+	display: grid;
+	grid-template-columns: 180px 1fr;
+	gap: 12px;
+	padding: 10px;
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.pdf-piece.flagged {
+	border-color: var(--warning-color, #d97706);
+}
+
+.pdf-piece-preview {
+	width: 180px;
+	height: 180px;
+}
+
+.pdf-piece-preview polygon {
+	stroke-width: 1;
+}
+
+.pdf-piece-preview polygon.hover {
+	stroke-width: 3;
+}
+
+.pdf-piece-fields {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+}
+
+.pdf-piece-issue {
+	color: var(--warning-color, #d97706);
+}
+
+.pdf-piece-outlines {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	padding: 0;
+	margin: 0;
+}
+
+.pdf-piece-outlines li {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.pdf-swatch {
+	width: 12px;
+	height: 12px;
+	border-radius: 2px;
+	flex: none;
+}

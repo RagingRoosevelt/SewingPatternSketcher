@@ -29,6 +29,7 @@ import { loadPreferredSymbolSettings } from './model/symbols';
 import { symbolSettingsSection } from './ui/symbolSettings';
 import { bindSymbolEditorDialog, symbolEditorDialogMarkup } from './ui/symbolEditorDialog';
 import { bindImportPiecesDialog, importPiecesDialogMarkup } from './ui/importPiecesDialog';
+import { bindPdfImportWizard, pdfImportWizardMarkup } from './ui/pdfImportWizard';
 import {
 	bindUnitsSection,
 	loadPreferredDisplaySettings,
@@ -156,6 +157,7 @@ function initApp(options: SketcherOptions): void {
 				<input type="file" id="file-input-image" accept="image/*" hidden />
 				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
 				<input type="file" id="file-input-pieces" accept=".svg,image/svg+xml,.pdf,application/pdf" hidden />
+				<input type="file" id="file-input-pdf" accept=".pdf,application/pdf" hidden />
 			</div>
 
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
@@ -265,6 +267,7 @@ function initApp(options: SketcherOptions): void {
 		${helpDialogMarkup()}
 		${symbolEditorDialogMarkup()}
 		${importPiecesDialogMarkup()}
+		${pdfImportWizardMarkup()}
 	`;
 
 	// Elements
@@ -1121,27 +1124,44 @@ function initApp(options: SketcherOptions): void {
 		fileInputPieces.value = '';
 		fileInputPieces.click();
 	});
+	// A purchased pattern PDF (PCE-13), read here and never sent anywhere.
+	const pdfWizard = bindPdfImportWizard(
+		document.getElementById('pdf-wizard-dialog') as HTMLDialogElement,
+		(source, name) => {
+			// shortcut: a project without sizes takes the PDF's; otherwise sizes match by name
+			// (PCE-9). Choices belong to the roadmap's import-differences item.
+			if (!sketch.sizeSettings.sizes.length && source.sizeSettings.sizes.length)
+				sketch.setSizeSettings(source.sizeSettings);
+			importPiecesDialog.open(source, name);
+		}
+	);
+	const openPatternPdf = async (file: File) => {
+		try {
+			const io = await import('./model/io/pdfImport');
+			const pattern = await io.readPdfPattern(new Uint8Array(await file.arrayBuffer()));
+			if (!pattern.pages.some(p => p.paths.length)) {
+				showToast(`${file.name} has no vector drawing to import`);
+				return;
+			}
+			pdfWizard.open(pattern, file.name, io);
+		} catch (error) {
+			showToast(`Could not read ${file.name}: ${error instanceof Error ? error.message : 'not a pattern PDF'}`);
+		}
+	};
+	const fileInputPdf = document.getElementById('file-input-pdf') as HTMLInputElement;
+	document.getElementById('btn-import-pdf')!.addEventListener('click', () => {
+		fileInputPdf.value = '';
+		fileInputPdf.click();
+	});
+	fileInputPdf.addEventListener('change', () => {
+		const file = fileInputPdf.files?.[0];
+		if (file) void openPatternPdf(file);
+	});
 	fileInputPieces.addEventListener('change', async () => {
 		const file = fileInputPieces.files?.[0];
 		if (!file) return;
 		if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
-			// Prototype: a vector pattern PDF, its size layers as sizes.
-			try {
-				const { pdfToSketch } = await import('./model/io/pdfImport');
-				const { source, summary } = await pdfToSketch(new Uint8Array(await file.arrayBuffer()));
-				sketch.setDisplaySettings(sketch.displaySettings);
-				if (!summary.pieces) {
-					showToast(`No pattern pieces found in ${file.name}`);
-					return;
-				}
-				// shortcut: a project without sizes takes the PDF's; otherwise sizes match by name
-				// (PCE-9). Choices belong to the roadmap's import-differences item.
-				if (!sketch.sizeSettings.sizes.length && source.sizeSettings.sizes.length)
-					sketch.setSizeSettings(source.sizeSettings);
-				importPiecesDialog.open(source, file.name);
-			} catch (error) {
-				showToast(`Could not read ${file.name}: ${error instanceof Error ? error.message : 'not a pattern PDF'}`);
-			}
+			await openPatternPdf(file);
 			return;
 		}
 		const source = new SketchDocument();

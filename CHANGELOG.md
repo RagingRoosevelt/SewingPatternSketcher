@@ -6,7 +6,7 @@ What changed in each version of Sewing Pattern Sketcher, newest first.
 
 ### New features
 
-- Pattern pieces imported from vector PDF patterns, with their sizes, through File › Import Pieces (prototype).
+- File › Import Pattern PDF… brings in pattern pieces from a vector PDF pattern you own, with their sizes: confirm which layers are sizes, then check each piece's name and outline sizes.
 
 ## 0.1.2 (2026-12-23)
 
