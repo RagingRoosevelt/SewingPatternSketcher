@@ -357,10 +357,11 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      names like XS, M, 2XL or 36. Other layers are drawn on all sizes.
   2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The
      wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" line,
-     less the pattern's title), and assigns each outline of a piece to a size from, in order: its
-     layer, its line style as the sheet's size legend ties styles to sizes, and its place among the
-     piece's nested outlines. A piece whose signals disagree, or whose outline count differs from
-     the size count, is flagged. The user can rename a piece, set any outline's size, drop an
+     less the pattern's title), and assigns each outline of a piece to a size from its layer and
+     its line style, as the sheet's size legend ties styles to sizes. The order of a piece's
+     nested outlines is only a hint (graded outlines do not always nest in size order) and never
+     settles a size on its own. A piece whose signals disagree or leave a size open, or whose
+     outline count differs from the size count, is flagged. The user can rename a piece, set any outline's size, drop an
      outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors.
   3. *Notations.* For each notation type (piece label, size labels, notes text, grainline, place
      on fold, notches, buttons, buttonholes, darts, lengthen and shorten lines, fold and stitch
@@ -368,13 +369,28 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      selects every element like it (same layer, line style and shape kind, or the same text size
      and layer) and highlights them; the user adds or removes elements before confirming.
   4. *Conversion.* Confirmed notations become the matching pattern symbols (SYM) and text on their
-     piece and sizes. Anything left unclassified comes in as plain lines.
+     piece and sizes. Notes text becomes notes (PCE-14); for each note the user picks whether it
+     belongs to the project or to the piece it sits on. Anything left unclassified comes in as
+     plain lines.
   5. *Import.* A preview shows the converted pieces; the chosen ones are added through PCE-9's
      picker, and a project without sizes takes the PDF's.
 
-  Open questions: save the picks per designer as a local profile so later PDFs skip step 3;
-  whether notes become sketch text placed where they were; fitting flattened outlines back into
-  curves, as a step or always. Not yet: pieces split across pages.
+  *Designer profiles.* The step 3 picks can be kept as a profile for a designer (their layers,
+  size legend styles and notation styles), so later PDFs from that designer start with step 3
+  filled in. After an import the wizard asks whether to learn from it: create a profile, update
+  the one used, or not. A settings dialog lists the profiles, and lets the user rename or delete
+  one and review or change its notation types. Profiles are kept in this browser (localStorage)
+  and never sent anywhere.
+
+  Open questions: how a PDF is matched to a profile (chosen by the user, or guessed from its
+  layers and styles); fitting flattened outlines back into curves, as a step or always. Not yet:
+  pieces split across pages.
+- **PCE-14 Notes.** Not yet implemented. Notes are formatted text the user writes, belonging to
+  the project or to one piece. A project can have several project notes, each placed and moved on
+  print layout pages in the layout editor (PRJ-5) like a piece name. A piece note is placed within
+  the piece in its sketch and edited in the piece's section of the sidebar. Notes have basic
+  formatting. Open question: which formatting (bold, italic, headings, lists) and how it is
+  edited.
 - **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
   to the project instead of one piece, and any piece's sketch can show them. They come in through
   an import wizard with tools to set the image's orientation (for example a line that should be
