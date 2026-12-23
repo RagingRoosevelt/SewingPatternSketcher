@@ -64,7 +64,8 @@ export function piecesToSketch(
 	notations: ReadonlyMap<SheetElement, NotationType> = new Map()
 ): SketchDocument {
 	const sizes: SizeDef[] = [];
-	for (const [i, name] of sizeLayers.entries()) sizes.push({ id: newSizeId(sizes), name, color: sizeColor(i) });
+	for (const [i, name] of sizeLayers.entries())
+		sizes.push({ id: newSizeId(sizes), name: name.replace(/^size\s*/i, ''), color: sizeColor(i) });
 	const sizeIdByLayer = new Map(sizeLayers.map((l, i) => [l, sizes[i].id]));
 	const settings = { sizes, active: sizes[0]?.id ?? null, hidden: [] };
 
@@ -135,7 +136,30 @@ function drawPiece(
 			const knots = [0, 0, 0, 0];
 			for (let s = 1; s < spans; s++) knots.push(s, s, s);
 			knots.push(spans, spans, spans, spans);
-			tag(sketch.addControlSpline(pointIds, false, undefined, false, knots).id, 'spline');
+			const id = sketch.addControlSpline(pointIds, false, undefined, false, knots).id;
+			tag(id, 'spline');
+			if (edgeLayer !== null) {
+				// A curved outline edge, as short chords a notch can be found on.
+				for (let k = 0; k + 3 < run.length; k += 3) {
+					const [p0, p1, p2, p3] = run.slice(k, k + 4);
+					const at = (t: number): Pt => {
+						const u = 1 - t;
+						return {
+							x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+							y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
+						};
+					};
+					for (let i = 0; i < 16; i++)
+						edges.push({
+							a: at(i / 16),
+							b: at((i + 1) / 16),
+							aId: i === 0 ? pointIds[k] : undefined,
+							bId: i === 15 ? pointIds[k + 3] : undefined,
+							lineId: id,
+							layer: edgeLayer,
+						});
+				}
+			}
 			run = [];
 		};
 		const line = (a: Pt, b: Pt) => {
@@ -172,8 +196,8 @@ function drawPiece(
 		return id ? [id] : undefined;
 	};
 	// Outline points and the edges through them, so a notch can sit on its edge.
-	// shortcut: only straight outline edges are tracked; notches on curved (Bézier) outlines stay free.
-	const edges: { a: Pt; b: Pt; aId: string; bId: string; lineId: string; layer: string }[] = [];
+	// aId and bId: the sketch points at a chord's ends, where it has them.
+	const edges: { a: Pt; b: Pt; aId?: string; bId?: string; lineId: string; layer: string }[] = [];
 	let edgeLayer: string | null = null;
 	for (const outline of piece.outlines) {
 		edgeLayer = outline.layer;
@@ -231,11 +255,7 @@ function drawPiece(
 			// At an edge's end the notch uses the outline's own point.
 			const pointId = !near
 				? freePoint(pts[0], sizes)
-				: near.t < 0.02
-					? near.edge.aId
-					: near.t > 0.98
-						? near.edge.bId
-						: freePoint(near.at, sizes);
+				: ((near.t < 0.02 ? near.edge.aId : near.t > 0.98 ? near.edge.bId : undefined) ?? freePoint(near.at, sizes));
 			addPointSymbol(sketch, 'notch', pointId, near ? { curveId: near.edge.lineId } : {});
 		} else if (type === 'button' && pts.length) {
 			const xs = pts.map(p => p.x);

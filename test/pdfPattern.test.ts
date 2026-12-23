@@ -29,6 +29,7 @@ const square = (layer: string, x: number, y: number, s: number, dash: number[] =
 describe('findPdfPieces', () => {
 	it('guesses size layers', () => {
 		assert.deepEqual(guessSizeLayers(['LABELS', 'XS', 'M', '2XL', '36', 'Layer 1']), ['XS', 'M', '2XL', '36']);
+		assert.deepEqual(guessSizeLayers(['size 0', 'Size 12', 'size M', 'Labels']), ['size 0', 'Size 12', 'size M']);
 	});
 
 	it('matches nested size outlines, chains open paths, and names the piece from its label', () => {
@@ -270,5 +271,59 @@ describe('findPatternPieces', () => {
 	it('keeps same-named pieces of one file apart', () => {
 		const pattern = { pages: [page('M', 200), page('M', 260)], pageFiles: ['a.pdf', 'a.pdf'], layers: ['M', 'LABELS'] };
 		assert.equal(findPatternPieces(pattern, ['M']).length, 2);
+	});
+});
+
+describe('notches on curves', () => {
+	it('puts a notch on a curved outline edge', () => {
+		// A closed outline: a curved top edge, then straight sides.
+		const outline: VectorPath = {
+			layer: 'M',
+			stroke: 'rgb(0,0,0)',
+			width: 0.5,
+			dash: [],
+			segments: [
+				{ kind: 'M', x: 0, y: 0 },
+				{ kind: 'C', x1: 30, y1: -20, x2: 70, y2: -20, x: 100, y: 0 },
+				{ kind: 'L', x: 100, y: 100 },
+				{ kind: 'L', x: 0, y: 100 },
+				{ kind: 'Z' },
+			],
+		};
+		// The curve's middle is at (50, -15); the notch's open end touches it.
+		const notch: VectorPath = {
+			...outline,
+			segments: [
+				{ kind: 'M', x: 48, y: -15 },
+				{ kind: 'L', x: 50, y: -11 },
+				{ kind: 'L', x: 52, y: -15 },
+			],
+		};
+		const piece = {
+			name: 'P',
+			outlines: [
+				{
+					layer: 'size M',
+					paths: [outline],
+					polygon: [
+						{ x: 0, y: -15 },
+						{ x: 100, y: -15 },
+						{ x: 100, y: 100 },
+						{ x: 0, y: 100 },
+					],
+					area: 10000,
+				},
+			],
+			markings: [{ ...notch, layer: 'size M' }],
+			texts: [],
+		};
+		piece.outlines[0].paths[0] = { ...outline, layer: 'size M' };
+		const source = piecesToSketch([piece], ['size M'], new Map([[piece.markings[0], 'notch' as NotationType]]));
+		const snap = source.takeSnapshot() as unknown as { symbols: { curveId?: string }[]; splines: { id: string }[] };
+		assert.equal(snap.symbols[0].curveId, snap.splines[0].id);
+		assert.deepEqual(
+			source.sizeSettings.sizes.map(s => s.name),
+			['M']
+		);
 	});
 });

@@ -42,9 +42,9 @@ export interface PdfPatternOptions {
 	minPieceArea?: number;
 }
 
-/** Layer names that look like sizes: XS, S, M, L, XL, 2XL, XXL, or 1-3 digit numbers. */
+/** Layer names that look like sizes: XS, S, M, L, XL, 2XL, XXL, or 1-3 digit numbers, maybe after "size". */
 export function guessSizeLayers(layers: string[]): string[] {
-	return layers.filter(l => /^(\d?X{0,3}[SML]|\d{1,3})$/i.test(l.trim()));
+	return layers.filter(l => /^(size\s*)?(\d?X{0,3}[SML]|\d{1,3})$/i.test(l.trim()));
 }
 
 const flatten = (segments: PathSegment[], steps = 8): Pt[][] => {
