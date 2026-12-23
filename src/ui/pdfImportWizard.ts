@@ -6,6 +6,7 @@ import {
 	mergePdfPieces,
 	NOTATION_TYPES,
 	type NotationType,
+	notationTakes,
 	type PdfPiece,
 	pieceSizeIssue,
 	type SheetElement,
@@ -331,11 +332,11 @@ export function bindPdfImportWizard(
 			} else if (hit) {
 				const el = elementsOf(pieces[shownPiece])[Number(hit.dataset.e)];
 				// Text is only ever text notations, and lines only line notations.
-				if ('text' in el !== NOTATION_TYPES[activeType].text) return;
+				if (!notationTakes(activeType, el)) return;
 				if (notations.get(el) === activeType) notations.delete(el);
 				else {
-					// The first example of a type selects everything like it that is not yet classified.
-					if (![...notations.values()].includes(activeType))
+					// A type's first text, or first line, selects everything like it not yet classified.
+					if (![...notations].some(([e, t]) => t === activeType && 'text' in e === 'text' in el))
 						for (const like of likeElements(pieces, el, sizeLayers))
 							if (!notations.has(like)) notations.set(like, activeType);
 					notations.set(el, activeType);

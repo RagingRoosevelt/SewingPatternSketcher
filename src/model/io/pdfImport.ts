@@ -7,7 +7,7 @@ import { Vec2 } from '../../math/vector';
 import { SketchDocument } from '../sketch';
 import { addPiece, deletePiece } from '../pieceOperations';
 import { newSizeId, sizeColor, type SizeDef } from '../sizes';
-import { addLineSymbol, addPointSymbol, type LineSymbolType } from '../symbols';
+import { addLineSymbol, addPointSymbol, type LineSymbol, type LineSymbolType } from '../symbols';
 import {
 	findPdfPieces,
 	mergePdfPieces,
@@ -192,6 +192,7 @@ function drawPiece(
 		lengthen: 'lengthen',
 		buttonhole: 'buttonhole',
 	};
+	const lineSymbols: { symbol: LineSymbol; type: NotationType; mid: Pt }[] = [];
 	for (const marking of piece.markings) {
 		const type = notations.get(marking);
 		const sizes = sizesOf(marking.layer);
@@ -208,6 +209,7 @@ function drawPiece(
 				)
 					best = [pts[i - 1], pts[i]];
 			const symbol = addLineSymbol(sketch, lineSymbol, freePoint(best[0], sizes), freePoint(best[1], sizes));
+			lineSymbols.push({ symbol, type, mid: { x: (best[0].x + best[1].x) / 2, y: (best[0].y + best[1].y) / 2 } });
 			const line = sketch.lines.get(symbol.lineId);
 			if (line && sizes) (line as { sizes?: string[] }).sizes = [...sizes];
 		} else if (type === 'notch' && pts.length) {
@@ -249,8 +251,22 @@ function drawPiece(
 				}
 		}
 	}
-	for (const text of piece.texts)
-		if (notations.get(text) === 'notes') addNote(sketch, text, toWorld, sizesOf(text.layer));
+	for (const text of piece.texts) {
+		const type = notations.get(text);
+		if (type === 'notes') addNote(sketch, text, toWorld, sizesOf(text.layer));
+		else if (type && LINE_SYMBOLS[type]) {
+			// A symbol's wording labels the nearest symbol of its type on the piece.
+			let nearest: (typeof lineSymbols)[number] | undefined;
+			for (const s of lineSymbols)
+				if (
+					s.type === type &&
+					(!nearest ||
+						Math.hypot(s.mid.x - text.x, s.mid.y - text.y) < Math.hypot(nearest.mid.x - text.x, nearest.mid.y - text.y))
+				)
+					nearest = s;
+			if (nearest) nearest.symbol.label = text.text.replace(/\s*\n\s*/g, ' ');
+		}
+	}
 }
 
 /**

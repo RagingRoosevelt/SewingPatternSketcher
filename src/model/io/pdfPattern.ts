@@ -365,21 +365,28 @@ export function mergePdfPieces(into: PdfPiece, from: PdfPiece): void {
 	into.texts.push(...from.texts);
 }
 
-/** What a marking or text on the sheet means (PCE-13 step 3). */
+/**
+ * What a marking or text on the sheet means (PCE-13 step 3), and which it takes: text, lines, or
+ * both (a grainline's or fold bracket's wording becomes the symbol's label).
+ */
 export const NOTATION_TYPES = {
-	piece_label: { label: 'Piece label', text: true },
-	size_label: { label: 'Size labels', text: true },
-	notes: { label: 'Notes text', text: true },
-	grainline: { label: 'Grainline', text: false },
-	place_on_fold: { label: 'Place on fold', text: false },
-	notch: { label: 'Notches', text: false },
-	button: { label: 'Buttons', text: false },
-	buttonhole: { label: 'Buttonholes', text: false },
-	lengthen: { label: 'Lengthen/shorten lines', text: false },
-	fold: { label: 'Fold lines', text: false },
-	stitch: { label: 'Stitch lines', text: false },
-	omit: { label: 'Leave out', text: false },
+	piece_label: { label: 'Piece label', takes: 'text' },
+	size_label: { label: 'Size labels', takes: 'text' },
+	notes: { label: 'Notes text', takes: 'text' },
+	grainline: { label: 'Grainline', takes: 'both' },
+	place_on_fold: { label: 'Place on fold', takes: 'both' },
+	notch: { label: 'Notches', takes: 'path' },
+	button: { label: 'Buttons', takes: 'path' },
+	buttonhole: { label: 'Buttonholes', takes: 'path' },
+	lengthen: { label: 'Lengthen/shorten lines', takes: 'both' },
+	fold: { label: 'Fold lines', takes: 'path' },
+	stitch: { label: 'Stitch lines', takes: 'path' },
+	omit: { label: 'Leave out', takes: 'both' },
 } as const;
+
+/** Whether a notation type can hold the element. */
+export const notationTakes = (type: NotationType, e: SheetElement): boolean =>
+	NOTATION_TYPES[type].takes === 'both' || (NOTATION_TYPES[type].takes === 'text') === isText(e);
 export type NotationType = keyof typeof NOTATION_TYPES;
 export type SheetElement = VectorPath | VectorText;
 

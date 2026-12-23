@@ -194,6 +194,7 @@ describe('notations', () => {
 			[20, 20],
 		]);
 		const note = { layer: 'INFO', text: 'Interface\nboth', x: 20, y: 70, size: 5, angle: 0, width: 20 };
+		const grainText = { layer: 'INFO', text: 'Straight\ngrain', x: 52, y: 50, size: 4, angle: 0, width: 20 };
 		const piece = {
 			name: 'P',
 			outlines: [
@@ -210,22 +211,24 @@ describe('notations', () => {
 				},
 			],
 			markings: [grain, notch, fold, plain],
-			texts: [note],
+			texts: [note, grainText],
 		};
 		const notations = new Map<SheetElement, NotationType>([
 			[grain, 'grainline'],
 			[notch, 'notch'],
 			[fold, 'fold'],
 			[note, 'notes'],
+			[grainText, 'grainline'],
 		]);
 		const source = piecesToSketch([piece], ['M'], notations);
 		// The only piece is the active one, so its geometry is the sketch's own.
 		const snap = source.takeSnapshot() as unknown as {
-			symbols: { type: string; curveId?: string }[];
+			symbols: { type: string; curveId?: string; label?: string }[];
 			lines: { lineType: string }[];
 			texts: { text: string }[];
 		};
 		assert.deepEqual(snap.symbols.map(s => s.type).sort(), ['grainline', 'notch']);
+		assert.equal(snap.symbols.find(s => s.type === 'grainline')!.label, 'Straight grain');
 		assert.ok(snap.symbols.find(s => s.type === 'notch')!.curveId, 'notch sits on the outline edge');
 		assert.equal(snap.lines.filter(l => l.lineType === 'fold').length, 1);
 		assert.deepEqual(

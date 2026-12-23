@@ -379,8 +379,10 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      lines, cut lines) the user picks one example on the sheet, or skips the type. The wizard
      selects every element like it (same layer, line style and shape kind, or the same text size
      and layer) and highlights them; the user adds or removes elements before confirming.
+     Grainline, place on fold and lengthen and shorten lines take text as well as lines: their
+     wording (for example "Cut on fold") is part of the symbol.
   4. *Conversion.* Confirmed notations become the matching pattern symbols (SYM) and text on their
-     piece and sizes. Notes text becomes notes (PCE-14); for each note the user picks whether it
+     piece and sizes; a symbol's wording becomes the label of the nearest symbol of its type. Notes text becomes notes (PCE-14); for each note the user picks whether it
      belongs to the project or to the piece it sits on. Anything left unclassified comes in as
      plain lines.
   5. *Import.* A preview shows the converted pieces; the chosen ones are added through PCE-9's
