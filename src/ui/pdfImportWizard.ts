@@ -360,7 +360,7 @@ export function bindPdfImportWizard(
 				else {
 					// A type's first text, or first line, selects everything like it not yet classified.
 					if (![...notations].some(([e, t]) => t === activeType && 'text' in e === 'text' in el))
-						for (const like of likeElements(pieces, el, sizeLayers))
+						for (const like of likeElements(pieces, el, sizeLayers, activeType))
 							if (!notations.has(like)) notations.set(like, activeType);
 					notations.set(el, activeType);
 				}

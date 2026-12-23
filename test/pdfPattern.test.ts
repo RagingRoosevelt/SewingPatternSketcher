@@ -327,3 +327,14 @@ describe('notches on curves', () => {
 		);
 	});
 });
+
+describe('text matching', () => {
+	const t = (text: string) => ({ layer: 'INFO', text, x: 0, y: 0, size: 4.9, angle: 0, width: 10 });
+	it('matches a symbol wording by what it says, numbers aside; notes by style', () => {
+		const [fold1, fold2, v1, v2, note] = [t('cut on fold'), t('Cut  on fold'), t('V1'), t('V2'), t('Interface')];
+		const piece = { name: 'P', outlines: [], markings: [], texts: [fold1, fold2, v1, v2, note] };
+		assert.deepEqual(likeElements([piece], fold1, [], 'place_on_fold'), [fold1, fold2]);
+		assert.deepEqual(likeElements([piece], v1, [], 'omit'), [v1, v2]);
+		assert.equal(likeElements([piece], note, [], 'notes').length, 5);
+	});
+});

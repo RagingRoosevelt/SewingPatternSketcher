@@ -394,9 +394,9 @@ export const NOTATION_TYPES = {
 	fold: { label: 'Fold lines', takes: 'path' },
 	stitch: { label: 'Stitch lines', takes: 'path' },
 	// shortcut: hardware and placement have no pattern symbols yet, so they come in as drawn
-	// (lines, and hardware text as text); give them symbols when SYM has them.
+	// (lines, and their text as text); give them symbols when SYM has them.
 	hardware: { label: 'Hardware callouts', takes: 'both' },
-	placement: { label: 'Placement marks', takes: 'path' },
+	placement: { label: 'Placement marks', takes: 'both' },
 	omit: { label: 'Leave out', takes: 'both' },
 } as const;
 
@@ -417,9 +417,11 @@ export const pathPoints = (p: VectorPath): Pt[] =>
  * size. All size layers count as one, and their line style is left out, since each size draws its
  * copy of a mark in its own style. Small marks also match by size; long lines match at any length.
  */
-export function notationKey(e: SheetElement, sizeLayers: string[]): string {
+export function notationKey(e: SheetElement, sizeLayers: string[], byWording = false): string {
 	const layer = sizeLayers.includes(e.layer) ? '#size' : e.layer;
-	if (isText(e)) return `text|${layer}|${e.size.toFixed(1)}`;
+	// By wording, text must also say the same, numbers aside ("V1" is like "V2").
+	const wording = byWording && isText(e) ? `|${e.text.toLowerCase().replace(/\s+/g, ' ').replace(/\d+/g, '#')}` : '';
+	if (isText(e)) return `text|${layer}|${e.size.toFixed(1)}${wording}`;
 	const style = layer === '#size' ? '' : `${e.stroke}|${e.fill}|${e.width.toFixed(2)}|${e.dash.map(d => d.toFixed(1))}`;
 	const pts = pathPoints(e);
 	const xs = pts.map(p => p.x);
@@ -429,8 +431,18 @@ export function notationKey(e: SheetElement, sizeLayers: string[]): string {
 	return `path|${layer}|${style}|${e.segments.map(s => s.kind).join('')}|${bucket}`;
 }
 
-/** Every element of every piece that is like the example. */
-export function likeElements(pieces: PdfPiece[], example: SheetElement, sizeLayers: string[]): SheetElement[] {
-	const key = notationKey(example, sizeLayers);
-	return pieces.flatMap(p => [...p.markings, ...p.texts]).filter(e => notationKey(e, sizeLayers) === key);
+/**
+ * Every element of every piece that is like the example. A type that takes both lines and text
+ * (a symbol and its wording) matches text by wording too: one layer and text size often hold
+ * every small label on the sheet, while notes and labels are alike by style alone.
+ */
+export function likeElements(
+	pieces: PdfPiece[],
+	example: SheetElement,
+	sizeLayers: string[],
+	type?: NotationType
+): SheetElement[] {
+	const byWording = type !== undefined && NOTATION_TYPES[type].takes === 'both';
+	const key = notationKey(example, sizeLayers, byWording);
+	return pieces.flatMap(p => [...p.markings, ...p.texts]).filter(e => notationKey(e, sizeLayers, byWording) === key);
 }
