@@ -15,6 +15,8 @@ here may move to another version, arrive in a different form, or not at all.
 
 - Pattern pieces imported from PDF patterns you own, through a wizard that sorts out sizes and markings.
 - Fit wizards that guide you through altering a pattern for a better fit.
+- Views (a pattern's variations): which pieces and marks each view uses, shown and printed by view.
+- Parameter values that differ by view, like those that differ by size.
 - Notes for the whole pattern and for each piece, and your own artwork (such as a logo) placed on printed pages.
 
 - Moving a dart: pivot its intake to another edge, turning the outline around the dart's tip.

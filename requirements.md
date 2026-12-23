@@ -467,6 +467,35 @@ images come from one size only.
   draws each size's geometry in its own style (SIZ-5) and group (SIZ-6), so the sizes nest on one
   page.
 
+## Views
+
+Not yet implemented. A pattern's views are its variations (View A with a pocket, View B without):
+which pieces and marks each one uses. Views work like sizes (SIZ-2, SIZ-3) and are independent of
+them: an element can be on size M and in View B.
+
+- **VIEW-1 View list.** Project Settings lists the project's views, each with a name and color;
+  the user adds, renames, reorders and deletes them. With no views, everything is in one implicit
+  view. Deleting a view takes it out of every piece and element; those only in it are then in
+  every view.
+- **VIEW-2 What is in a view.** Pieces and elements (lines, curves, points, text, images, and the
+  marks built from them: symbols, placement marks, hardware) are each in one view, several, or
+  all; all is the default. Elements are set from the inspector and the right-click menu, as sizes
+  are; pieces from the piece's section of the pieces panel.
+- **VIEW-3 Active and shown views.** A header picker beside the size picker chooses the view being
+  edited and, with a checkbox per other view, which views are shown, as sizes do (SIZ-3): the
+  active view is always shown, and elements only in hidden views are not drawn and cannot be
+  selected. Pieces in no shown view are dimmed in the pieces panel.
+- **VIEW-4 Printing by view.** The print dialog chooses which views to print. Only pieces in a
+  chosen view are printed, with only their elements in a chosen view.
+- **VIEW-5 The word.** Project Settings chooses the word the app uses for views: View, Version,
+  Variation, or the user's own. It names them in the header picker, the settings, the inspector,
+  the pieces panel and the print dialog.
+- **VIEW-6 File.** Views add optional fields to the file payload: the project's view settings and
+  a view list on pieces and elements. Files without them open with no views.
+
+Open: per-view parameter values (for example a different `length` per view), like per-size
+parameters (SIZ-7).
+
 ## Pattern symbols
 
 SYM-1 to SYM-12 are done, except: copying geometry does not copy its symbols, curved dart legs
