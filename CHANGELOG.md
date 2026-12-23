@@ -10,6 +10,7 @@ What changed in each version of Sewing Pattern Sketcher, newest first.
 
 ### Changes
 
+- Dialogs come in two sizes: settings dialogs share one width and grow only as tall as they need; Print PDF, Print Layouts and Import Pattern PDF take most of the window.
 - Each size has its own line style for printing, set in Project Settings › Sizes. Sizes imported from a pattern PDF keep the PDF's line styles.
 
 ## 0.1.2 (2026-12-23)

@@ -8,6 +8,14 @@
 - Warn before discarding unsaved work; SW update prompts, never auto-reloads.
 - Wrap `localStorage` access in try/catch; fall back to defaults.
 - No new dependencies (npm packages or Rust crates) without explicit user approval.
+- Reuse components: extend the dialogs, lists, pickers and controls the app already has rather
+  than making a new component for each task or concept. When in doubt about a big flow or
+  interface (a new dialog, wizard, panel or way of working), consult the user first.
+- Two dialog kinds only, sized by the `--popup-*` and `--wizard-*` variables in `src/style.css`:
+  - Popup: changes a few settings (Parameters, Project Settings). All popups share one width
+    and one max height, and are as tall as their content.
+  - Wizard: a place to do work (Print Layouts, Print PDF, Import Pattern PDF). Takes most of the
+    window.
 - All requirements must be tracked in [requirements.md](requirements.md).
 - File format: base is plain SVG per the SVG spec; our amendment is the JSON payload in
   `<metadata id="sketcher-metadata">` (`src/model/io/svgIO.ts`). Keep
