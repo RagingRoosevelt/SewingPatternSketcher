@@ -302,7 +302,7 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 ## Pattern pieces
 
-Done except PCE-12. Switching pieces starts a new undo history.
+Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
   Front, Back, Sleeve, Facing). A new sketch starts with one piece.
@@ -350,6 +350,15 @@ Done except PCE-12. Switching pieces starts a new undo history.
   parallel edge of another size (co-linear), with a guide showing the snap. Nest all puts them
   back. The arrangement is saved with the piece and printed. Not yet: rotating a size within its
   group.
+- **PCE-13 Import pieces from a pattern PDF.** Prototype. File → Import Pieces… also reads a
+  vector PDF pattern, read here and never sent anywhere. Layers named like sizes (XS, M, 2XL, 36)
+  become sizes; every other layer is drawn on all sizes. A piece is a large closed outline,
+  chained from the layer's stroked paths; each size's outline of it nests, and outlines are
+  matched by containment, or by the size's line style when a size was drawn on the wrong layer.
+  Smaller paths inside the piece come in as markings. The piece is named from its label (the text
+  with a "Cut 2 Self" line, less the pattern's title). The pieces then go through PCE-9's picker,
+  and a project without sizes takes the PDF's. Not yet: text and symbols, fitting flattened
+  outlines back into curves, and pieces split across pages.
 - **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
   to the project instead of one piece, and any piece's sketch can show them. They come in through
   an import wizard with tools to set the image's orientation (for example a line that should be

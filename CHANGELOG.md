@@ -2,6 +2,12 @@
 
 What changed in each version of Sewing Pattern Sketcher, newest first.
 
+## Unreleased
+
+### New features
+
+- Pattern pieces imported from vector PDF patterns, with their sizes, through File › Import Pieces (prototype).
+
 ## 0.1.2 (2026-12-23)
 
 ### Fixes

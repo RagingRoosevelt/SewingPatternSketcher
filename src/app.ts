@@ -155,7 +155,7 @@ function initApp(options: SketcherOptions): void {
 				${headerMenus(isMac, svgAction)}
 				<input type="file" id="file-input-image" accept="image/*" hidden />
 				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
-				<input type="file" id="file-input-pieces" accept=".svg,image/svg+xml" hidden />
+				<input type="file" id="file-input-pieces" accept=".svg,image/svg+xml,.pdf,application/pdf" hidden />
 			</div>
 
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
@@ -1124,6 +1124,26 @@ function initApp(options: SketcherOptions): void {
 	fileInputPieces.addEventListener('change', async () => {
 		const file = fileInputPieces.files?.[0];
 		if (!file) return;
+		if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+			// Prototype: a vector pattern PDF, its size layers as sizes.
+			try {
+				const { pdfToSketch } = await import('./model/io/pdfImport');
+				const { source, summary } = await pdfToSketch(new Uint8Array(await file.arrayBuffer()));
+				sketch.setDisplaySettings(sketch.displaySettings);
+				if (!summary.pieces) {
+					showToast(`No pattern pieces found in ${file.name}`);
+					return;
+				}
+				// shortcut: a project without sizes takes the PDF's; otherwise sizes match by name
+				// (PCE-9). Choices belong to the roadmap's import-differences item.
+				if (!sketch.sizeSettings.sizes.length && source.sizeSettings.sizes.length)
+					sketch.setSizeSettings(source.sizeSettings);
+				importPiecesDialog.open(source, file.name);
+			} catch (error) {
+				showToast(`Could not read ${file.name}: ${error instanceof Error ? error.message : 'not a pattern PDF'}`);
+			}
+			return;
+		}
 		const source = new SketchDocument();
 		const result = source.importSVG(await file.text());
 		// Reading another file must not change this project's units (a new sketch resets them).
