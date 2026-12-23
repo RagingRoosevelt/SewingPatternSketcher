@@ -355,8 +355,9 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   parallel edge of another size (co-linear), with a guide showing the snap. Nest all puts them
   back. The arrangement is saved with the piece and printed. Not yet: rotating a size within its
   group.
-- **PCE-13 Import pieces from a pattern PDF.** File → Import Pieces… also reads a vector PDF
-  pattern, read here and never sent anywhere, through an import wizard. A prototype (no wizard
+- **PCE-13 Import pieces from a pattern PDF.** So a user can alter a PDF pattern they own (for
+  example with future fit wizards that guide fit changes), File → Import Pieces… also reads a
+  vector PDF pattern, read here and never sent anywhere, through an import wizard. A prototype (no wizard
   yet) does steps 1, 2 and 5 automatically.
   1. *Layers.* The PDF's layers are listed; the user confirms which are sizes, prefilled from
      names like XS, M, 2XL or 36. Other layers are drawn on all sizes.

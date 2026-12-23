@@ -13,5 +13,9 @@ here may move to another version, arrive in a different form, or not at all.
 
 ## Later
 
+- Pattern pieces imported from PDF patterns you own, through a wizard that sorts out sizes and markings.
+- Fit wizards that guide you through altering a pattern for a better fit.
+- Notes for the whole pattern and for each piece, and your own artwork (such as a logo) placed on printed pages.
+
 - Moving a dart: pivot its intake to another edge, turning the outline around the dart's tip.
 - Page joins decided from a piece's outline instead of its bounding box.
