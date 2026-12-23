@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { piecesToSketch } from '../src/model/io/pdfImport';
+import { findPatternPieces, piecesToSketch } from '../src/model/io/pdfImport';
 import {
 	findPdfPieces,
 	guessSizeLayers,
@@ -232,5 +232,40 @@ describe('notations', () => {
 			snap.texts.map(t => t.text),
 			['Interface\nboth']
 		);
+	});
+});
+
+describe('findPatternPieces', () => {
+	const page = (size: string, s: number): VectorPage => ({
+		widthMm: 800,
+		heightMm: 1100,
+		layers: [size, 'LABELS'],
+		paths: [square(size, 100, 100, s)],
+		texts: ['MY PATTERN', 'Front', 'Cut 2 Self'].map((text, i) => ({
+			layer: 'LABELS',
+			text,
+			x: 150,
+			y: 200 + 7 * i,
+			size: 5,
+			angle: 0,
+			width: text.length * 2.5,
+		})),
+	});
+	it("joins a piece's sizes from several files, by name", () => {
+		const pattern = {
+			pages: [page('M', 200), page('XL', 260)],
+			pageFiles: ['a.pdf', 'b.pdf'],
+			layers: ['M', 'LABELS', 'XL'],
+		};
+		const pieces = findPatternPieces(pattern, ['M', 'XL']);
+		assert.equal(pieces.length, 1);
+		assert.deepEqual(
+			pieces[0].outlines.map(o => o.layer),
+			['XL', 'M']
+		);
+	});
+	it('keeps same-named pieces of one file apart', () => {
+		const pattern = { pages: [page('M', 200), page('M', 260)], pageFiles: ['a.pdf', 'a.pdf'], layers: ['M', 'LABELS'] };
+		assert.equal(findPatternPieces(pattern, ['M']).length, 2);
 	});
 });

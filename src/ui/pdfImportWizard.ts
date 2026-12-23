@@ -49,7 +49,7 @@ export function bindPdfImportWizard(
 	const stepText = dialog.querySelector<HTMLElement>('#pdf-wizard-step')!;
 	const back = dialog.querySelector<HTMLButtonElement>('#btn-pdf-wizard-back')!;
 	const next = dialog.querySelector<HTMLButtonElement>('#btn-pdf-wizard-next')!;
-	let pattern: PdfPattern = { pages: [], layers: [] };
+	let pattern: PdfPattern = { pages: [], pageFiles: [], layers: [] };
 	let fileName = '';
 	let step: Step = 'layers';
 	let sizeLayers: string[] = [];
@@ -120,7 +120,10 @@ export function bindPdfImportWizard(
 				${
 					pattern.pages.length > 1
 						? `<label>Page <select id="pdf-layer-page">${pattern.pages
-								.map((_, i) => `<option value="${i}" ${i === shownPage ? 'selected' : ''}>${i + 1}</option>`)
+								.map(
+									(_, i) =>
+										`<option value="${i}" ${i === shownPage ? 'selected' : ''}>${escapeHtml(pattern.pageFiles[i])} · ${pattern.pageFiles.slice(0, i + 1).filter(f => f === pattern.pageFiles[i]).length}</option>`
+								)
 								.join('')}</select></label>`
 						: ''
 				}

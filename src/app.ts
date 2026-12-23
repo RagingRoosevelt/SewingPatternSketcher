@@ -157,7 +157,7 @@ function initApp(options: SketcherOptions): void {
 				<input type="file" id="file-input-image" accept="image/*" hidden />
 				<input type="file" id="file-input-svg" accept=".svg,image/svg+xml" hidden />
 				<input type="file" id="file-input-pieces" accept=".svg,image/svg+xml,.pdf,application/pdf" hidden />
-				<input type="file" id="file-input-pdf" accept=".pdf,application/pdf" hidden />
+				<input type="file" id="file-input-pdf" accept=".pdf,application/pdf" multiple hidden />
 			</div>
 
 			<div class="sketch-name" id="sketch-name">Untitled Sketch</div>
@@ -1135,17 +1135,21 @@ function initApp(options: SketcherOptions): void {
 			importPiecesDialog.open(source, name);
 		}
 	);
-	const openPatternPdf = async (file: File) => {
+	// Several files when a pattern's sizes are split across PDFs.
+	const openPatternPdf = async (files: File[]) => {
+		const names = files.map(f => f.name).join(', ');
 		try {
 			const io = await import('./model/io/pdfImport');
-			const pattern = await io.readPdfPattern(new Uint8Array(await file.arrayBuffer()));
+			const pattern = await io.readPdfPattern(
+				await Promise.all(files.map(async f => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))
+			);
 			if (!pattern.pages.some(p => p.paths.length)) {
-				showToast(`${file.name} has no vector drawing to import`);
+				showToast(`${names}: no vector drawing to import`);
 				return;
 			}
-			pdfWizard.open(pattern, file.name, io);
+			pdfWizard.open(pattern, names, io);
 		} catch (error) {
-			showToast(`Could not read ${file.name}: ${error instanceof Error ? error.message : 'not a pattern PDF'}`);
+			showToast(`Could not read ${names}: ${error instanceof Error ? error.message : 'not a pattern PDF'}`);
 		}
 	};
 	const fileInputPdf = document.getElementById('file-input-pdf') as HTMLInputElement;
@@ -1154,14 +1158,14 @@ function initApp(options: SketcherOptions): void {
 		fileInputPdf.click();
 	});
 	fileInputPdf.addEventListener('change', () => {
-		const file = fileInputPdf.files?.[0];
-		if (file) void openPatternPdf(file);
+		const files = Array.from(fileInputPdf.files ?? []);
+		if (files.length) void openPatternPdf(files);
 	});
 	fileInputPieces.addEventListener('change', async () => {
 		const file = fileInputPieces.files?.[0];
 		if (!file) return;
 		if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
-			await openPatternPdf(file);
+			await openPatternPdf([file]);
 			return;
 		}
 		const source = new SketchDocument();

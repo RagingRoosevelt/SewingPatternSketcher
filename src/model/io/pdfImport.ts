@@ -8,22 +8,50 @@ import { SketchDocument } from '../sketch';
 import { addPiece, deletePiece } from '../pieceOperations';
 import { newSizeId, sizeColor, type SizeDef } from '../sizes';
 import { addLineSymbol, addPointSymbol, type LineSymbolType } from '../symbols';
-import { findPdfPieces, type NotationType, type PdfPiece, pathPoints, type SheetElement } from './pdfPattern';
+import {
+	findPdfPieces,
+	mergePdfPieces,
+	type NotationType,
+	type PdfPiece,
+	pathPoints,
+	type SheetElement,
+} from './pdfPattern';
 import { readVectorPages, type VectorPage, type VectorPath, type VectorText } from './pdfVectors';
 
 export interface PdfPattern {
 	pages: VectorPage[];
-	/** Every page's layers, in first-seen order. */
+	/** The file each page came from: a pattern's sizes may be split across several PDFs. */
+	pageFiles: string[];
+	/** Every page's layers, in first-seen order; layers of the same name in several files are one. */
 	layers: string[];
 }
 
-export async function readPdfPattern(bytes: Uint8Array): Promise<PdfPattern> {
-	const pages = await readVectorPages(bytes);
-	return { pages, layers: [...new Set(pages.flatMap(p => p.layers))] };
+export async function readPdfPattern(files: { name: string; bytes: Uint8Array }[]): Promise<PdfPattern> {
+	const pages: VectorPage[] = [];
+	const pageFiles: string[] = [];
+	for (const file of files)
+		for (const page of await readVectorPages(file.bytes)) {
+			pages.push(page);
+			pageFiles.push(file.name);
+		}
+	return { pages, pageFiles, layers: [...new Set(pages.flatMap(p => p.layers))] };
 }
 
+/** The pieces on every page; a piece named the same in another file (its other sizes) joins it. */
 export function findPatternPieces(pattern: PdfPattern, sizeLayers: string[]): PdfPiece[] {
-	return pattern.pages.flatMap(page => findPdfPieces(page, { sizeLayers }));
+	const pieces: PdfPiece[] = [];
+	const byName = new Map<string, { piece: PdfPiece; file: string }>();
+	for (const [i, page] of pattern.pages.entries())
+		for (const piece of findPdfPieces(page, { sizeLayers })) {
+			const key = piece.name.trim().toLowerCase();
+			const same = byName.get(key);
+			if (same && same.file !== pattern.pageFiles[i]) mergePdfPieces(same.piece, piece);
+			else {
+				pieces.push(piece);
+				if (!same) byName.set(key, { piece, file: pattern.pageFiles[i] });
+			}
+		}
+	return pieces;
 }
 
 /**

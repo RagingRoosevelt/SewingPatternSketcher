@@ -363,7 +363,9 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   1. *Layers.* The PDF's layers are listed beside the page drawn in them, sizes in their size
      colors; the user confirms which are sizes, prefilled from names like XS, M, 2XL or 36, and
      can hide layers to inspect the others. Other layers are drawn on all sizes. The wizard's
-     title names the PDF.
+     title names the PDF. Several PDFs can be chosen at once, for a pattern whose sizes are split
+     across files: layers of the same name are one layer, and pieces of the same name in
+     different files are one piece with all their sizes.
   2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The
      wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" line,
      less the pattern's title), and assigns each outline of a piece to a size from its layer and
