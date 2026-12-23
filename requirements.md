@@ -360,8 +360,10 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   vector PDF pattern, read here and never sent anywhere, through an import wizard, also opened
   from File → Import Pattern PDF…. Done except: darts and cut lines in steps 3 and 4; notes come
   in as plain text on their piece until PCE-14 exists; profiles and curves.
-  1. *Layers.* The PDF's layers are listed; the user confirms which are sizes, prefilled from
-     names like XS, M, 2XL or 36. Other layers are drawn on all sizes.
+  1. *Layers.* The PDF's layers are listed beside the page drawn in them, sizes in their size
+     colors; the user confirms which are sizes, prefilled from names like XS, M, 2XL or 36, and
+     can hide layers to inspect the others. Other layers are drawn on all sizes. The wizard's
+     title names the PDF.
   2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The
      wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" line,
      less the pattern's title), and assigns each outline of a piece to a size from its layer and

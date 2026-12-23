@@ -4050,3 +4050,29 @@ input.parameter-name-fixed {
 	fill: var(--cad-blue);
 	font-weight: bold;
 }
+
+.pdf-page path {
+	stroke-width: 1px;
+	vector-effect: non-scaling-stroke;
+}
+
+.pdf-layers {
+	border-collapse: collapse;
+	width: 100%;
+}
+
+.pdf-layers th {
+	text-align: left;
+	font-weight: 600;
+	color: var(--text-secondary);
+	padding: 0 6px 4px 0;
+}
+
+.pdf-layers td {
+	padding: 2px 6px 2px 0;
+}
+
+.pdf-layers .pdf-swatch {
+	display: inline-block;
+	vertical-align: middle;
+}

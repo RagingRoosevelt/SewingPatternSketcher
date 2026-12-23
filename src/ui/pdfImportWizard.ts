@@ -67,18 +67,66 @@ export function bindPdfImportWizard(
 		return i < 0 ? 'var(--text-secondary)' : sizeColor(i);
 	};
 
+	// Step 1's page, and the layers hidden to inspect the others.
+	let shownPage = 0;
+	const hiddenLayers = new Set<string>();
+
 	const renderLayers = () => {
-		stepText.textContent = 'Step 1 of 3 · Which layers are sizes? Other layers are drawn on every size.';
-		const count = (layer: string) =>
-			pattern.pages.reduce((n, p) => n + p.paths.filter(x => x.layer === layer).length, 0);
-		body.innerHTML = pattern.layers.length
-			? `<fieldset><legend>Layers</legend>${pattern.layers
-					.map(
-						l => `<label><input type="checkbox" value="${escapeHtml(l)}" ${sizeLayers.includes(l) ? 'checked' : ''} />
-							${escapeHtml(l)} <span class="print-help">${count(l)} paths</span></label>`
-					)
-					.join('')}</fieldset>`
-			: '<p>This PDF has no layers, so every piece is drawn on every size.</p>';
+		stepText.textContent =
+			'Step 1 of 3 · Which layers are sizes? Other layers are drawn on every size. Untick Show to inspect a layer; scroll to zoom, middle-drag to pan.';
+		const page = pattern.pages[shownPage];
+		const count = (layer: string) => page.paths.filter(x => x.layer === layer).length;
+		const rows = pattern.layers
+			.map(
+				(l, i) => `<tr>
+					<td><input type="checkbox" class="pdf-layer-show" data-l="${i}" aria-label="Show ${escapeHtml(l)}" ${hiddenLayers.has(l) ? '' : 'checked'} /></td>
+					<td><input type="checkbox" class="pdf-layer-size" data-l="${i}" aria-label="${escapeHtml(l)} is a size" ${sizeLayers.includes(l) ? 'checked' : ''} /></td>
+					<td><span class="pdf-swatch" style="background:${color(l)}"></span> ${escapeHtml(l)} <span class="print-help">${count(l)} paths</span></td>
+				</tr>`
+			)
+			.join('');
+		// One group per layer, so Show toggles it without redrawing the page.
+		const layerOf = (l: string) => pattern.layers.indexOf(l);
+		const groups = new Map<number, string[]>();
+		for (const p of page.paths) {
+			const paint = `style="stroke:${p.stroke ? color(p.layer) : 'none'};fill:${p.fill ? color(p.layer) : 'none'}"`;
+			const k = layerOf(p.layer);
+			groups.set(k, [...(groups.get(k) ?? []), `<path d="${pathData(p.segments)}" ${paint} />`]);
+		}
+		for (const t of page.texts) {
+			const k = layerOf(t.layer);
+			const deg = (t.angle * 180) / Math.PI;
+			groups.set(k, [
+				...(groups.get(k) ?? []),
+				`<text x="${t.x}" y="${t.y}" font-size="${t.size}" style="fill:${color(t.layer)}" transform="rotate(${deg} ${t.x} ${t.y})">${escapeHtml(t.text)}</text>`,
+			]);
+		}
+		const art = [...groups]
+			.map(
+				([k, parts]) =>
+					`<g data-l="${k}" ${hiddenLayers.has(pattern.layers[k]) ? 'display="none"' : ''}>${parts.join('')}</g>`
+			)
+			.join('');
+		const v = sheetView ?? { x: 0, y: 0, w: page.widthMm, h: page.heightMm };
+		body.innerHTML = `<div class="pdf-notations">
+			<div class="pdf-notation-types">
+				${
+					pattern.layers.length
+						? `<table class="pdf-layers"><thead><tr><th>Show</th><th>Size</th><th>Layer</th></tr></thead><tbody>${rows}</tbody></table>`
+						: '<p>This PDF has no layers, so every piece is drawn on every size.</p>'
+				}
+			</div>
+			<div class="pdf-notation-sheet">
+				${
+					pattern.pages.length > 1
+						? `<label>Page <select id="pdf-layer-page">${pattern.pages
+								.map((_, i) => `<option value="${i}" ${i === shownPage ? 'selected' : ''}>${i + 1}</option>`)
+								.join('')}</select></label>`
+						: ''
+				}
+				<svg class="pdf-sheet pdf-page" viewBox="${v.x} ${v.y} ${v.w} ${v.h}">${art}</svg>
+			</div>
+		</div>`;
 		back.hidden = true;
 		next.textContent = 'Next';
 	};
@@ -95,7 +143,7 @@ export function bindPdfImportWizard(
 		const outlines = piece.outlines
 			.map(
 				(o, j) =>
-					`<polygon data-o="${j}" points="${poly(o.polygon)}" stroke="${color(o.layer)}" fill="none" vector-effect="non-scaling-stroke" />`
+					`<polygon data-o="${j}" points="${poly(o.polygon)}" style="stroke:${color(o.layer)}" fill="none" vector-effect="non-scaling-stroke" />`
 			)
 			.join('');
 		return `<svg class="pdf-piece-preview" viewBox="${x0 - pad} ${y0 - pad} ${w + 2 * pad} ${h + 2 * pad}" aria-hidden="true">${outlines}</svg>`;
@@ -230,6 +278,27 @@ export function bindPdfImportWizard(
 	});
 	body.addEventListener('change', e => {
 		const t = e.target as HTMLSelectElement;
+		if (step === 'layers') {
+			const layer = pattern.layers[Number(t.dataset.l)];
+			if (t.matches('.pdf-layer-show')) {
+				if ((t as unknown as HTMLInputElement).checked) hiddenLayers.delete(layer);
+				else hiddenLayers.add(layer);
+				body
+					.querySelector(`.pdf-page g[data-l="${t.dataset.l}"]`)
+					?.setAttribute('display', hiddenLayers.has(layer) ? 'none' : 'inline');
+				return;
+			}
+			if (t.matches('.pdf-layer-size')) {
+				// Keep the layers' order, so sizes come out in the PDF's order.
+				const on = (t as unknown as HTMLInputElement).checked;
+				sizeLayers = pattern.layers.filter(l => (l === layer ? on : sizeLayers.includes(l)));
+			} else if (t.id === 'pdf-layer-page') {
+				shownPage = Number(t.value);
+				sheetView = null;
+			}
+			renderLayers();
+			return;
+		}
 		if (step === 'notations') {
 			if (t.name === 'pdf-notation') activeType = t.value as NotationType;
 			else if (t.id === 'pdf-notation-piece') {
@@ -326,7 +395,7 @@ export function bindPdfImportWizard(
 	form.addEventListener('submit', e => {
 		e.preventDefault();
 		if (step === 'layers') {
-			sizeLayers = Array.from(body.querySelectorAll<HTMLInputElement>('input:checked'), i => i.value);
+			sheetView = null;
 			pieces = io.findPatternPieces(pattern, sizeLayers);
 			notations.clear();
 			step = 'pieces';
@@ -336,6 +405,7 @@ export function bindPdfImportWizard(
 		if (step === 'pieces') {
 			for (const p of pieces) p.name = p.name.trim() || 'Piece';
 			step = 'notations';
+			sheetView = null;
 			render();
 			return;
 		}
@@ -345,6 +415,7 @@ export function bindPdfImportWizard(
 	back.addEventListener('click', () => {
 		// Going back to the layers re-finds the pieces, so later steps' choices are redone.
 		step = step === 'notations' ? 'pieces' : 'layers';
+		sheetView = null;
 		render();
 	});
 	dialog.querySelector('#btn-pdf-wizard-cancel')!.addEventListener('click', () => dialog.close());
@@ -355,6 +426,10 @@ export function bindPdfImportWizard(
 			pattern = from;
 			io = reader;
 			fileName = name;
+			dialog.querySelector('#pdf-wizard-title')!.textContent = `Import pattern PDF: ${name}`;
+			shownPage = 0;
+			hiddenLayers.clear();
+			sheetView = null;
 			sizeLayers = guessSizeLayers(from.layers);
 			step = 'layers';
 			render();
