@@ -157,10 +157,10 @@ export function bindPdfImportWizard(
 			'Step 2 of 3 · Check each piece: its name, and the size of each outline. Flagged pieces need a look.';
 		const sizeOptions = (layer: string) =>
 			[
+				`<option value="" ${sizeLayers.includes(layer) ? '' : 'selected'}>All sizes</option>`,
 				...sizeLayers.map(
 					l => `<option value="${escapeHtml(l)}" ${l === layer ? 'selected' : ''}>${escapeHtml(l)}</option>`
 				),
-				`<option value="" ${sizeLayers.includes(layer) ? '' : 'selected'}>All sizes</option>`,
 			].join('');
 		body.innerHTML = pieces.length
 			? pieces
