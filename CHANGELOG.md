@@ -2,6 +2,12 @@
 
 What changed in each version of Sewing Pattern Sketcher, newest first.
 
+## 0.1.2 (2026-12-23)
+
+### Fixes
+
+- Links to the app show a title, description and preview image when shared.
+
 ## 0.1.1 (2026-12-22)
 
 ### Fixes
