@@ -3,9 +3,9 @@
 Work through these steps in order, and stop to ask the user where a step says so.
 Adapted from RRQuilts' release process.
 
-1. **Check the state.** `git status` must be clean. Changes reach `main` from a feature branch: if
-   the work to release is still on one, merge it (`git checkout main && git merge --no-ff <branch>`,
-   asking the user which branch if it's unclear). Then `git checkout -b release/X.Y.Z`.
+1. **Check the state.** `git status` must be clean. `main` moves only at step 8, so branch the
+   release from the work to release: `git checkout -b release/X.Y.Z <branch>` (ask the user which
+   branch if it's unclear; merge several first with `git merge --no-ff`).
 2. **Find what changed.** The last release is the newest `v*` tag
    (`git describe --tags --abbrev=0 --match 'v*'`; none means everything is new). Read
    `git log <tag>..HEAD` and the current `CHANGELOG.md`.

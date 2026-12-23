@@ -15,6 +15,9 @@
   When a change breaks old files, bump `SKETCH_FILE_VERSION` and add an upgrade step in
   `src/model/io/fileLoader.ts`, plus a fixture of the new version in `test/fixtures/file-versions/`.
   Fixtures of published versions are frozen: never regenerate or edit one.
+- `main` deploys the live site on every push, so it receives only releases, each a major, minor
+  or hotfix version bump. Work happens on feature branches. Add each user-facing change to
+  `## Unreleased` in `CHANGELOG.md` when it's made.
 - Releases follow [scripts/release.md](scripts/release.md). `CHANGELOG.md` is for people sewing,
   not a commit log: features and fixes in plain words, written at release time (work in progress
   may collect under `## Unreleased`). The user picks which lines are `[major]`. `package.json`'s
