@@ -364,3 +364,50 @@ export function mergePdfPieces(into: PdfPiece, from: PdfPiece): void {
 	into.markings.push(...from.markings);
 	into.texts.push(...from.texts);
 }
+
+/** What a marking or text on the sheet means (PCE-13 step 3). */
+export const NOTATION_TYPES = {
+	piece_label: { label: 'Piece label', text: true },
+	size_label: { label: 'Size labels', text: true },
+	notes: { label: 'Notes text', text: true },
+	grainline: { label: 'Grainline', text: false },
+	place_on_fold: { label: 'Place on fold', text: false },
+	notch: { label: 'Notches', text: false },
+	button: { label: 'Buttons', text: false },
+	buttonhole: { label: 'Buttonholes', text: false },
+	lengthen: { label: 'Lengthen/shorten lines', text: false },
+	fold: { label: 'Fold lines', text: false },
+	stitch: { label: 'Stitch lines', text: false },
+	omit: { label: 'Leave out', text: false },
+} as const;
+export type NotationType = keyof typeof NOTATION_TYPES;
+export type SheetElement = VectorPath | VectorText;
+
+const isText = (e: SheetElement): e is VectorText => 'text' in e;
+
+/** A path's points, curve controls left out. */
+export const pathPoints = (p: VectorPath): Pt[] =>
+	p.segments.flatMap(s => (s.kind === 'Z' ? [] : [{ x: s.x, y: s.y }]));
+
+/**
+ * What makes elements alike: the same layer, line style and shape, or for text the same layer and
+ * size. All size layers count as one, and their line style is left out, since each size draws its
+ * copy of a mark in its own style. Small marks also match by size; long lines match at any length.
+ */
+export function notationKey(e: SheetElement, sizeLayers: string[]): string {
+	const layer = sizeLayers.includes(e.layer) ? '#size' : e.layer;
+	if (isText(e)) return `text|${layer}|${e.size.toFixed(1)}`;
+	const style = layer === '#size' ? '' : `${e.stroke}|${e.fill}|${e.width.toFixed(2)}|${e.dash.map(d => d.toFixed(1))}`;
+	const pts = pathPoints(e);
+	const xs = pts.map(p => p.x);
+	const ys = pts.map(p => p.y);
+	const size = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+	const bucket = size < 25 ? Math.round(Math.log2(Math.max(size, 0.1)) * 3) : 'long';
+	return `path|${layer}|${style}|${e.segments.map(s => s.kind).join('')}|${bucket}`;
+}
+
+/** Every element of every piece that is like the example. */
+export function likeElements(pieces: PdfPiece[], example: SheetElement, sizeLayers: string[]): SheetElement[] {
+	const key = notationKey(example, sizeLayers);
+	return pieces.flatMap(p => [...p.markings, ...p.texts]).filter(e => notationKey(e, sizeLayers) === key);
+}

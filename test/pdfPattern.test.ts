@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { findPdfPieces, guessSizeLayers, mergePdfPieces, pieceSizeIssue } from '../src/model/io/pdfPattern';
+import { piecesToSketch } from '../src/model/io/pdfImport';
+import {
+	findPdfPieces,
+	guessSizeLayers,
+	likeElements,
+	mergePdfPieces,
+	type NotationType,
+	pieceSizeIssue,
+	type SheetElement,
+} from '../src/model/io/pdfPattern';
 import type { VectorPage, VectorPath } from '../src/model/io/pdfVectors';
 
 const square = (layer: string, x: number, y: number, s: number, dash: number[] = []): VectorPath => ({
@@ -26,11 +35,39 @@ describe('findPdfPieces', () => {
 		// Size M as one closed path; size L as two open halves meeting at the corners.
 		const m = square('M', 110, 110, 180);
 		const l: VectorPath[] = [
-			{ ...square('L', 100, 100, 200, [2, 1]), segments: [{ kind: 'M', x: 100, y: 100 }, { kind: 'L', x: 300, y: 100 }, { kind: 'L', x: 300, y: 300 }] },
-			{ ...square('L', 100, 100, 200, [2, 1]), segments: [{ kind: 'M', x: 100, y: 100 }, { kind: 'L', x: 100, y: 300 }, { kind: 'L', x: 300, y: 300 }] },
+			{
+				...square('L', 100, 100, 200, [2, 1]),
+				segments: [
+					{ kind: 'M', x: 100, y: 100 },
+					{ kind: 'L', x: 300, y: 100 },
+					{ kind: 'L', x: 300, y: 300 },
+				],
+			},
+			{
+				...square('L', 100, 100, 200, [2, 1]),
+				segments: [
+					{ kind: 'M', x: 100, y: 100 },
+					{ kind: 'L', x: 100, y: 300 },
+					{ kind: 'L', x: 300, y: 300 },
+				],
+			},
 		];
-		const notch = { ...square('M', 150, 110, 2), segments: [{ kind: 'M' as const, x: 150, y: 110 }, { kind: 'L' as const, x: 150, y: 114 }] };
-		const label = (text: string, y: number) => ({ layer: 'LABELS', text, x: 150, y, size: 5, angle: 0, width: text.length * 2.5 });
+		const notch = {
+			...square('M', 150, 110, 2),
+			segments: [
+				{ kind: 'M' as const, x: 150, y: 110 },
+				{ kind: 'L' as const, x: 150, y: 114 },
+			],
+		};
+		const label = (text: string, y: number) => ({
+			layer: 'LABELS',
+			text,
+			x: 150,
+			y,
+			size: 5,
+			angle: 0,
+			width: text.length * 2.5,
+		});
 		const page: VectorPage = {
 			widthMm: 800,
 			heightMm: 1100,
@@ -41,14 +78,26 @@ describe('findPdfPieces', () => {
 		const pieces = findPdfPieces(page, { sizeLayers: ['M', 'L'] });
 		// The labelless square on the shared layer (a test square) is not a piece.
 		assert.equal(pieces.length, 1);
-		assert.deepEqual(pieces[0].outlines.map(o => [o.layer, o.paths.length]), [['L', 2], ['M', 1]]);
+		assert.deepEqual(
+			pieces[0].outlines.map(o => [o.layer, o.paths.length]),
+			[
+				['L', 2],
+				['M', 1],
+			]
+		);
 		assert.equal(pieces[0].markings.length, 1);
 		assert.equal(pieces[0].name, 'MY PATTERN Front');
 	});
 });
 
 describe('pieceSizeIssue', () => {
-	const outline = (layer: string, area: number, fromLayer?: string) => ({ layer, fromLayer, paths: [], polygon: [], area });
+	const outline = (layer: string, area: number, fromLayer?: string) => ({
+		layer,
+		fromLayer,
+		paths: [],
+		polygon: [],
+		area,
+	});
 	const piece = (...outlines: ReturnType<typeof outline>[]) => ({ name: 'P', outlines, markings: [], texts: [] });
 	it('accepts one outline per size, or one for every size', () => {
 		assert.equal(pieceSizeIssue(piece(outline('L', 2), outline('M', 1)), ['M', 'L']), null);
@@ -62,6 +111,126 @@ describe('pieceSizeIssue', () => {
 	it('merges pieces, largest outline first', () => {
 		const a = piece(outline('M', 1));
 		mergePdfPieces(a, piece(outline('L', 2)));
-		assert.deepEqual(a.outlines.map(o => o.layer), ['L', 'M']);
+		assert.deepEqual(
+			a.outlines.map(o => o.layer),
+			['L', 'M']
+		);
+	});
+});
+
+describe('notations', () => {
+	const mark = (layer: string, pts: [number, number][], width = 0.35, dash: number[] = []): VectorPath => ({
+		layer,
+		stroke: 'rgb(0,0,0)',
+		width,
+		dash,
+		segments: pts.map(([x, y], i) => ({ kind: i ? ('L' as const) : ('M' as const), x, y })),
+	});
+	it('matches marks of any size layer by shape and size, and long lines at any length', () => {
+		const notchM = mark('M', [
+			[0, 0],
+			[2, 4],
+			[4, 0],
+		]);
+		const notchL = mark(
+			'L',
+			[
+				[10, 0],
+				[12, 4],
+				[14, 0],
+			],
+			0.5,
+			[2, 1]
+		);
+		const bigV = mark('M', [
+			[0, 0],
+			[20, 40],
+			[40, 0],
+		]);
+		const grain1 = mark('INFO', [
+			[0, 0],
+			[0, 100],
+		]);
+		const grain2 = mark('INFO', [
+			[5, 0],
+			[5, 160],
+		]);
+		const dashed = mark(
+			'INFO',
+			[
+				[9, 0],
+				[9, 160],
+			],
+			0.35,
+			[2, 1]
+		);
+		const piece = { name: 'P', outlines: [], markings: [notchM, notchL, bigV, grain1, grain2, dashed], texts: [] };
+		assert.deepEqual(likeElements([piece], notchM, ['M', 'L']), [notchM, notchL]);
+		assert.deepEqual(likeElements([piece], grain1, ['M', 'L']), [grain1, grain2]);
+	});
+
+	it('converts classified markings to pattern symbols, sewing lines and notes', () => {
+		const outline = square('M', 0, 0, 100);
+		const grain = mark('INFO', [
+			[50, 10],
+			[50, 90],
+		]);
+		const notch = mark('M', [
+			[30, 0],
+			[32, 4],
+			[34, 0],
+		]);
+		const fold = mark(
+			'INFO',
+			[
+				[10, 50],
+				[90, 50],
+			],
+			0.35,
+			[2, 1]
+		);
+		const plain = mark('INFO', [
+			[10, 20],
+			[20, 20],
+		]);
+		const note = { layer: 'INFO', text: 'Interface\nboth', x: 20, y: 70, size: 5, angle: 0, width: 20 };
+		const piece = {
+			name: 'P',
+			outlines: [
+				{
+					layer: 'M',
+					paths: [outline],
+					polygon: [
+						{ x: 0, y: 0 },
+						{ x: 100, y: 0 },
+						{ x: 100, y: 100 },
+						{ x: 0, y: 100 },
+					],
+					area: 10000,
+				},
+			],
+			markings: [grain, notch, fold, plain],
+			texts: [note],
+		};
+		const notations = new Map<SheetElement, NotationType>([
+			[grain, 'grainline'],
+			[notch, 'notch'],
+			[fold, 'fold'],
+			[note, 'notes'],
+		]);
+		const source = piecesToSketch([piece], ['M'], notations);
+		// The only piece is the active one, so its geometry is the sketch's own.
+		const snap = source.takeSnapshot() as unknown as {
+			symbols: { type: string; curveId?: string }[];
+			lines: { lineType: string }[];
+			texts: { text: string }[];
+		};
+		assert.deepEqual(snap.symbols.map(s => s.type).sort(), ['grainline', 'notch']);
+		assert.ok(snap.symbols.find(s => s.type === 'notch')!.curveId, 'notch sits on the outline edge');
+		assert.equal(snap.lines.filter(l => l.lineType === 'fold').length, 1);
+		assert.deepEqual(
+			snap.texts.map(t => t.text),
+			['Interface\nboth']
+		);
 	});
 });

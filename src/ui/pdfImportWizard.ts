@@ -1,6 +1,16 @@
 type PdfImport = typeof import('../model/io/pdfImport');
 type PdfPattern = import('../model/io/pdfImport').PdfPattern;
-import { guessSizeLayers, mergePdfPieces, type PdfPiece, pieceSizeIssue } from '../model/io/pdfPattern';
+import {
+	guessSizeLayers,
+	likeElements,
+	mergePdfPieces,
+	NOTATION_TYPES,
+	type NotationType,
+	type PdfPiece,
+	pieceSizeIssue,
+	type SheetElement,
+} from '../model/io/pdfPattern';
+import type { PathSegment } from '../model/io/pdfVectors';
 import type { SketchDocument } from '../model/sketch';
 import { sizeColor } from '../model/sizes';
 import { escapeHtml } from './panels/inspector/inlineValueControl';
@@ -23,12 +33,12 @@ export function pdfImportWizardMarkup(): string {
 		</dialog>`;
 }
 
-type Step = 'layers' | 'pieces';
+type Step = 'layers' | 'pieces' | 'notations';
 
 /**
- * The PDF import wizard (PCE-13): confirm which layers are sizes, then check each piece's name
- * and the size of each of its outlines. onDone gets the pieces as a project, for the Import
- * Pieces picker (PCE-9).
+ * The PDF import wizard (PCE-13): confirm which layers are sizes, check each piece's name and the
+ * size of each of its outlines, then say what the sheet's markings and text mean. onDone gets the
+ * pieces as a project, for the Import Pieces picker (PCE-9).
  */
 export function bindPdfImportWizard(
 	dialog: HTMLDialogElement,
@@ -46,6 +56,11 @@ export function bindPdfImportWizard(
 	let pieces: PdfPiece[] = [];
 	// The PDF reader loads on demand, so the wizard gets it with the pattern.
 	let io: PdfImport;
+	const notations = new Map<SheetElement, NotationType>();
+	let activeType: NotationType = 'piece_label';
+	let shownPiece = 0;
+	// The sheet's zoomed or panned viewBox; null fits the piece.
+	let sheetView: { x: number; y: number; w: number; h: number } | null = null;
 
 	const color = (layer: string) => {
 		const i = sizeLayers.indexOf(layer);
@@ -53,7 +68,7 @@ export function bindPdfImportWizard(
 	};
 
 	const renderLayers = () => {
-		stepText.textContent = 'Step 1 of 2 · Which layers are sizes? Other layers are drawn on every size.';
+		stepText.textContent = 'Step 1 of 3 · Which layers are sizes? Other layers are drawn on every size.';
 		const count = (layer: string) =>
 			pattern.pages.reduce((n, p) => n + p.paths.filter(x => x.layer === layer).length, 0);
 		body.innerHTML = pattern.layers.length
@@ -88,7 +103,7 @@ export function bindPdfImportWizard(
 
 	const renderPieces = () => {
 		stepText.textContent =
-			'Step 2 of 2 · Check each piece: its name, and the size of each outline. Flagged pieces need a look.';
+			'Step 2 of 3 · Check each piece: its name, and the size of each outline. Flagged pieces need a look.';
 		const sizeOptions = (layer: string) =>
 			[
 				...sizeLayers.map(
@@ -127,14 +142,84 @@ export function bindPdfImportWizard(
 					.join('')
 			: '<p>No pattern pieces were found with these size layers.</p>';
 		back.hidden = false;
-		next.textContent = 'Import…';
+		next.textContent = 'Next';
 		next.disabled = !pieces.length;
+	};
+
+	const pathData = (segments: PathSegment[]) =>
+		segments
+			.map(s =>
+				s.kind === 'Z'
+					? 'Z'
+					: s.kind === 'C'
+						? `C${s.x1.toFixed(2)} ${s.y1.toFixed(2)} ${s.x2.toFixed(2)} ${s.y2.toFixed(2)} ${s.x.toFixed(2)} ${s.y.toFixed(2)}`
+						: `${s.kind}${s.x.toFixed(2)} ${s.y.toFixed(2)}`
+			)
+			.join('');
+	const elementsOf = (piece: PdfPiece): SheetElement[] => [...piece.markings, ...piece.texts];
+
+	const renderNotations = () => {
+		stepText.textContent =
+			'Step 3 of 3 · What do the markings mean? Choose a type and click one example: everything like it is selected. Click others to add or remove them. Scroll to zoom, middle-drag to pan. Unclassified markings come in as lines.';
+		shownPiece = Math.min(shownPiece, pieces.length - 1);
+		const piece = pieces[shownPiece];
+		const counts = new Map<NotationType, number>();
+		for (const t of notations.values()) counts.set(t, (counts.get(t) ?? 0) + 1);
+		const types = (Object.keys(NOTATION_TYPES) as NotationType[])
+			.map(
+				t => `<label><input type="radio" name="pdf-notation" value="${t}" ${t === activeType ? 'checked' : ''} />
+					${NOTATION_TYPES[t].label} <span class="print-help">${counts.get(t) ?? ''}</span></label>`
+			)
+			.join('');
+		const pts = piece.outlines.flatMap(o => o.polygon);
+		const xs = pts.map(p => p.x);
+		const ys = pts.map(p => p.y);
+		const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+		const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
+		const pad = Math.max(w, h) * 0.03;
+		const outlines = piece.outlines
+			.map(
+				o =>
+					`<polygon points="${o.polygon.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" class="pdf-sheet-outline" vector-effect="non-scaling-stroke" />`
+			)
+			.join('');
+		const elements = elementsOf(piece)
+			.map((el, i) => {
+				const type = notations.get(el);
+				const cls = type === activeType ? 'active' : type ? 'other' : '';
+				const title = `<title>${type ? NOTATION_TYPES[type].label : 'Unclassified'}</title>`;
+				if ('text' in el) {
+					const deg = (el.angle * 180) / Math.PI;
+					const lines = el.text
+						.split('\n')
+						.map((l, k) => `<tspan x="${el.x}" dy="${k ? el.size * 1.2 : 0}">${escapeHtml(l)}</tspan>`)
+						.join('');
+					return `<text data-e="${i}" class="${cls}" x="${el.x}" y="${el.y}" font-size="${el.size}" transform="rotate(${deg} ${el.x} ${el.y})">${title}${lines}</text>`;
+				}
+				const d = pathData(el.segments);
+				return `<g data-e="${i}" class="${cls}">${title}<path class="pdf-sheet-hit" d="${d}" vector-effect="non-scaling-stroke" /><path d="${d}" vector-effect="non-scaling-stroke" /></g>`;
+			})
+			.join('');
+		body.innerHTML = `<div class="pdf-notations">
+			<fieldset class="pdf-notation-types"><legend>Type</legend>${types}
+				<button type="button" class="btn-header" id="btn-pdf-notation-clear">Clear ${NOTATION_TYPES[activeType].label.toLowerCase()}</button>
+			</fieldset>
+			<div class="pdf-notation-sheet">
+				<label>Piece <select id="pdf-notation-piece">${pieces
+					.map((p, i) => `<option value="${i}" ${i === shownPiece ? 'selected' : ''}>${escapeHtml(p.name)}</option>`)
+					.join('')}</select></label>
+				<svg class="pdf-sheet" viewBox="${sheetView ? `${sheetView.x} ${sheetView.y} ${sheetView.w} ${sheetView.h}` : `${x0 - pad} ${y0 - pad} ${w + 2 * pad} ${h + 2 * pad}`}">${outlines}${elements}</svg>
+			</div>
+		</div>`;
+		back.hidden = false;
+		next.textContent = 'Import…';
 	};
 
 	const render = () => {
 		next.disabled = false;
 		if (step === 'layers') renderLayers();
-		else renderPieces();
+		else if (step === 'pieces') renderPieces();
+		else renderNotations();
 	};
 
 	const pieceOf = (el: Element) => Number((el.closest('[data-i]') as HTMLElement).dataset.i);
@@ -145,6 +230,15 @@ export function bindPdfImportWizard(
 	});
 	body.addEventListener('change', e => {
 		const t = e.target as HTMLSelectElement;
+		if (step === 'notations') {
+			if (t.name === 'pdf-notation') activeType = t.value as NotationType;
+			else if (t.id === 'pdf-notation-piece') {
+				shownPiece = Number(t.value);
+				sheetView = null;
+			}
+			renderNotations();
+			return;
+		}
 		if (t.matches('.pdf-outline-size')) {
 			const outline = pieces[pieceOf(t)].outlines[outlineOf(t)];
 			outline.layer = t.value;
@@ -157,7 +251,27 @@ export function bindPdfImportWizard(
 		renderPieces();
 	});
 	body.addEventListener('click', e => {
-		const t = e.target as HTMLElement;
+		const t = e.target as Element;
+		if (step === 'notations') {
+			const hit = t.closest('[data-e]') as HTMLElement | SVGElement | null;
+			if (t.id === 'btn-pdf-notation-clear') {
+				for (const [el, type] of notations) if (type === activeType) notations.delete(el);
+			} else if (hit) {
+				const el = elementsOf(pieces[shownPiece])[Number(hit.dataset.e)];
+				// Text is only ever text notations, and lines only line notations.
+				if ('text' in el !== NOTATION_TYPES[activeType].text) return;
+				if (notations.get(el) === activeType) notations.delete(el);
+				else {
+					// The first example of a type selects everything like it that is not yet classified.
+					if (![...notations.values()].includes(activeType))
+						for (const like of likeElements(pieces, el, sizeLayers))
+							if (!notations.has(like)) notations.set(like, activeType);
+					notations.set(el, activeType);
+				}
+			} else return;
+			renderNotations();
+			return;
+		}
 		if (!t.matches('.pdf-outline-drop')) return;
 		const piece = pieces[pieceOf(t)];
 		piece.outlines.splice(outlineOf(t), 1);
@@ -175,22 +289,62 @@ export function bindPdfImportWizard(
 				?.classList.add('hover');
 	});
 
+	// Scroll zooms the sheet about the pointer; the middle button pans it.
+	const sheet = () => body.querySelector<SVGSVGElement>('.pdf-sheet');
+	const setView = (svg: SVGSVGElement, v: NonNullable<typeof sheetView>) => {
+		sheetView = v;
+		svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+	};
+	body.addEventListener(
+		'wheel',
+		e => {
+			const svg = sheet();
+			if (!svg || !svg.contains(e.target as Node)) return;
+			e.preventDefault();
+			const vb = svg.viewBox.baseVal;
+			const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+			const f = Math.exp(Math.sign(e.deltaY) * 0.15);
+			setView(svg, { x: p.x - (p.x - vb.x) * f, y: p.y - (p.y - vb.y) * f, w: vb.width * f, h: vb.height * f });
+		},
+		{ passive: false }
+	);
+	body.addEventListener('pointerdown', e => {
+		const svg = sheet();
+		if (e.button !== 1 || !svg || !svg.contains(e.target as Node)) return;
+		e.preventDefault();
+		const vb = svg.viewBox.baseVal;
+		const start = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+		const scale = svg.getScreenCTM()!.a;
+		const [x, y] = [e.clientX, e.clientY];
+		const move = (m: PointerEvent) =>
+			setView(svg, { ...start, x: start.x - (m.clientX - x) / scale, y: start.y - (m.clientY - y) / scale });
+		svg.setPointerCapture(e.pointerId);
+		svg.addEventListener('pointermove', move);
+		svg.addEventListener('pointerup', () => svg.removeEventListener('pointermove', move), { once: true });
+	});
+
 	form.addEventListener('submit', e => {
 		e.preventDefault();
 		if (step === 'layers') {
 			sizeLayers = Array.from(body.querySelectorAll<HTMLInputElement>('input:checked'), i => i.value);
 			pieces = io.findPatternPieces(pattern, sizeLayers);
+			notations.clear();
 			step = 'pieces';
 			render();
 			return;
 		}
-		for (const p of pieces) p.name = p.name.trim() || 'Piece';
+		if (step === 'pieces') {
+			for (const p of pieces) p.name = p.name.trim() || 'Piece';
+			step = 'notations';
+			render();
+			return;
+		}
 		dialog.close();
-		onDone(io.piecesToSketch(pieces, sizeLayers), fileName);
+		onDone(io.piecesToSketch(pieces, sizeLayers, notations), fileName);
 	});
 	back.addEventListener('click', () => {
-		// Going back re-finds the pieces from the layers, so step 2's edits are redone.
-		step = 'layers';
+		// Going back to the layers re-finds the pieces, so later steps' choices are redone.
+		step = step === 'notations' ? 'pieces' : 'layers';
 		render();
 	});
 	dialog.querySelector('#btn-pdf-wizard-cancel')!.addEventListener('click', () => dialog.close());

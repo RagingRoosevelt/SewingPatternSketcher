@@ -7,8 +7,9 @@ import { Vec2 } from '../../math/vector';
 import { SketchDocument } from '../sketch';
 import { addPiece, deletePiece } from '../pieceOperations';
 import { newSizeId, sizeColor, type SizeDef } from '../sizes';
-import { findPdfPieces, type PdfPiece } from './pdfPattern';
-import { readVectorPages, type VectorPage, type VectorPath } from './pdfVectors';
+import { addLineSymbol, addPointSymbol, type LineSymbolType } from '../symbols';
+import { findPdfPieces, type NotationType, type PdfPiece, pathPoints, type SheetElement } from './pdfPattern';
+import { readVectorPages, type VectorPage, type VectorPath, type VectorText } from './pdfVectors';
 
 export interface PdfPattern {
 	pages: VectorPage[];
@@ -25,8 +26,15 @@ export function findPatternPieces(pattern: PdfPattern, sizeLayers: string[]): Pd
 	return pattern.pages.flatMap(page => findPdfPieces(page, { sizeLayers }));
 }
 
-/** A new project holding the pieces, with the size layers as its sizes. */
-export function piecesToSketch(found: PdfPiece[], sizeLayers: string[]): SketchDocument {
+/**
+ * A new project holding the pieces, with the size layers as its sizes. Markings the user
+ * classified become pattern symbols, sewing lines or text (PCE-13 step 4); the rest are lines.
+ */
+export function piecesToSketch(
+	found: PdfPiece[],
+	sizeLayers: string[],
+	notations: ReadonlyMap<SheetElement, NotationType> = new Map()
+): SketchDocument {
 	const sizes: SizeDef[] = [];
 	for (const [i, name] of sizeLayers.entries()) sizes.push({ id: newSizeId(sizes), name, color: sizeColor(i) });
 	const sizeIdByLayer = new Map(sizeLayers.map((l, i) => [l, sizes[i].id]));
@@ -39,7 +47,7 @@ export function piecesToSketch(found: PdfPiece[], sizeLayers: string[]): SketchD
 		const scratch = new SketchDocument();
 		scratch.setSizeSettings(settings);
 		// Thousands of points and curves: no undo snapshots, solves or notifications while drawing.
-		scratch.runSilentDerivedUpdate(() => drawPiece(scratch, piece, sizeIdByLayer));
+		scratch.runSilentDerivedUpdate(() => drawPiece(scratch, piece, sizeIdByLayer, notations));
 		const record = addPiece(source, piece.name);
 		record.snapshot = { ...scratch.takeSnapshot(), parameters: undefined };
 	}
@@ -48,8 +56,18 @@ export function piecesToSketch(found: PdfPiece[], sizeLayers: string[]): SketchD
 	return source;
 }
 
+interface Pt {
+	x: number;
+	y: number;
+}
+
 /** Draws a piece's outlines and markings, centred on the origin, in the sketch's y-up space. */
-function drawPiece(sketch: SketchDocument, piece: PdfPiece, sizeIdByLayer: Map<string, string>): void {
+function drawPiece(
+	sketch: SketchDocument,
+	piece: PdfPiece,
+	sizeIdByLayer: Map<string, string>,
+	notations: ReadonlyMap<SheetElement, NotationType>
+): void {
 	const outer = piece.outlines[0].polygon;
 	const xs = outer.map(p => p.x);
 	const ys = outer.map(p => p.y);
@@ -72,10 +90,10 @@ function drawPiece(sketch: SketchDocument, piece: PdfPiece, sizeIdByLayer: Map<s
 	const draw = (path: VectorPath, sizes: string[] | undefined) => {
 		const ids: string[] = [];
 		const tag = (id: string, kind: 'line' | 'spline') => {
+			ids.push(id);
 			if (!sizes) return;
 			const entity = kind === 'line' ? sketch.lines.get(id) : sketch.splines.get(id);
 			if (entity) (entity as { sizes?: string[] }).sizes = [...sizes];
-			ids.push(id);
 		};
 		let start: { x: number; y: number } | null = null;
 		let cur: { x: number; y: number } | null = null;
@@ -92,9 +110,12 @@ function drawPiece(sketch: SketchDocument, piece: PdfPiece, sizeIdByLayer: Map<s
 			tag(sketch.addControlSpline(pointIds, false, undefined, false, knots).id, 'spline');
 			run = [];
 		};
-		const line = (a: { x: number; y: number }, b: { x: number; y: number }) => {
+		const line = (a: Pt, b: Pt) => {
 			if (Math.hypot(a.x - b.x, a.y - b.y) < 0.01) return;
-			tag(sketch.addLine(point(a.x, a.y), point(b.x, b.y)).id, 'line');
+			const [p1, p2] = [point(a.x, a.y), point(b.x, b.y)];
+			const id = sketch.addLine(p1, p2).id;
+			tag(id, 'line');
+			if (edgeLayer !== null) edges.push({ a, b, aId: p1, bId: p2, lineId: id, layer: edgeLayer });
 		};
 		for (const s of path.segments) {
 			if (s.kind === 'M') {
@@ -115,12 +136,138 @@ function drawPiece(sketch: SketchDocument, piece: PdfPiece, sizeIdByLayer: Map<s
 			}
 		}
 		flush();
+		return ids;
 	};
 
 	const sizesOf = (layer: string) => {
 		const id = sizeIdByLayer.get(layer);
 		return id ? [id] : undefined;
 	};
-	for (const outline of piece.outlines) for (const path of outline.paths) draw(path, sizesOf(outline.layer));
-	for (const marking of piece.markings) draw(marking, sizesOf(marking.layer));
+	// Outline points and the edges through them, so a notch can sit on its edge.
+	// shortcut: only straight outline edges are tracked; notches on curved (Bézier) outlines stay free.
+	const edges: { a: Pt; b: Pt; aId: string; bId: string; lineId: string; layer: string }[] = [];
+	let edgeLayer: string | null = null;
+	for (const outline of piece.outlines) {
+		edgeLayer = outline.layer;
+		for (const path of outline.paths) draw(path, sizesOf(outline.layer));
+	}
+	edgeLayer = null;
+
+	const freePoint = (at: { x: number; y: number }, sizes: string[] | undefined) => {
+		const pt = sketch.addPoint(toWorld(at.x, at.y));
+		if (sizes) (pt as { sizes?: string[] }).sizes = [...sizes];
+		return pt.id;
+	};
+	const LINE_SYMBOLS: Partial<Record<NotationType, LineSymbolType>> = {
+		grainline: 'grainline',
+		place_on_fold: 'place_on_fold',
+		lengthen: 'lengthen',
+		buttonhole: 'buttonhole',
+	};
+	for (const marking of piece.markings) {
+		const type = notations.get(marking);
+		const sizes = sizesOf(marking.layer);
+		const pts = pathPoints(marking);
+		const lineSymbol = type && LINE_SYMBOLS[type];
+		if (type === 'omit') continue;
+		if (lineSymbol && pts.length > 1) {
+			// The mark's longest straight run is the symbol's line (a fold bracket's long side).
+			let best = [pts[0], pts[1]];
+			for (let i = 1; i < pts.length; i++)
+				if (
+					Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) >
+					Math.hypot(best[1].x - best[0].x, best[1].y - best[0].y)
+				)
+					best = [pts[i - 1], pts[i]];
+			const symbol = addLineSymbol(sketch, lineSymbol, freePoint(best[0], sizes), freePoint(best[1], sizes));
+			const line = sketch.lines.get(symbol.lineId);
+			if (line && sizes) (line as { sizes?: string[] }).sizes = [...sizes];
+		} else if (type === 'notch' && pts.length) {
+			// On the nearest outline edge of its own size, within 1.5 mm; else where it is drawn.
+			let near: { edge: (typeof edges)[number]; at: Pt; t: number } | undefined;
+			let d = 1.5;
+			for (const p of pts)
+				for (const edge of edges) {
+					if (sizes && edge.layer !== marking.layer && sizeIdByLayer.has(edge.layer)) continue;
+					const [dx, dy] = [edge.b.x - edge.a.x, edge.b.y - edge.a.y];
+					const t = Math.max(
+						0,
+						Math.min(1, ((p.x - edge.a.x) * dx + (p.y - edge.a.y) * dy) / (dx * dx + dy * dy || 1))
+					);
+					const at = { x: edge.a.x + t * dx, y: edge.a.y + t * dy };
+					const dd = Math.hypot(at.x - p.x, at.y - p.y);
+					if (dd < d) [d, near] = [dd, { edge, at, t }];
+				}
+			// At an edge's end the notch uses the outline's own point.
+			const pointId = !near
+				? freePoint(pts[0], sizes)
+				: near.t < 0.02
+					? near.edge.aId
+					: near.t > 0.98
+						? near.edge.bId
+						: freePoint(near.at, sizes);
+			addPointSymbol(sketch, 'notch', pointId, near ? { curveId: near.edge.lineId } : {});
+		} else if (type === 'button' && pts.length) {
+			const xs = pts.map(p => p.x);
+			const ys = pts.map(p => p.y);
+			const center = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+			addPointSymbol(sketch, 'button', freePoint(center, sizes), { diameter: Math.max(...xs) - Math.min(...xs) });
+		} else {
+			const ids = draw(marking, sizes);
+			if (type === 'fold' || type === 'stitch')
+				for (const id of ids) {
+					const line = sketch.lines.get(id);
+					if (line) line.lineType = type;
+				}
+		}
+	}
+	for (const text of piece.texts)
+		if (notations.get(text) === 'notes') addNote(sketch, text, toWorld, sizesOf(text.layer));
+}
+
+/**
+ * A notes block as a text box on the piece.
+ * shortcut: plain text in the piece; becomes a project or piece note once notes exist (PCE-14).
+ */
+function addNote(
+	sketch: SketchDocument,
+	text: VectorText,
+	toWorld: (x: number, y: number) => Vec2,
+	sizes: string[] | undefined
+): void {
+	const lines = text.text.split('\n');
+	const w = Math.max(...lines.map(l => l.length)) * text.size * 0.55;
+	const h = lines.length * text.size * 1.25;
+	// Box corners from the first baseline, along the text's direction (y down on the sheet).
+	const [c, s] = [Math.cos(text.angle), Math.sin(text.angle)];
+	const at = (u: number, v: number) => toWorld(text.x + u * c - v * s, text.y + u * s + v * c);
+	const corners = [at(0, -text.size), at(w, -text.size), at(w, h - text.size), at(0, h - text.size)];
+	const ids = corners.map(p => sketch.addPoint(p, false).id) as [string, string, string, string];
+	const lineIds = ids.map((id, i) => sketch.addLine(id, ids[(i + 1) % 4], 'construction').id) as [
+		string,
+		string,
+		string,
+		string,
+	];
+	sketch.addParallelConstraint(lineIds[0], lineIds[2]);
+	sketch.addParallelConstraint(lineIds[1], lineIds[3]);
+	sketch.addPerpendicularConstraint(lineIds[0], lineIds[1]);
+	sketch.addText({
+		mode: 'text',
+		sizes,
+		text: text.text,
+		fontFamily: 'Arial',
+		bold: false,
+		italic: false,
+		height: text.size,
+		characterSpacing: 0,
+		verticalAlignment: 'top',
+		placement: 'above',
+		fitToPath: false,
+		flipHorizontal: false,
+		flipVertical: false,
+		alignment: 'left',
+		rectanglePointIds: ids,
+		rectangleLineIds: lineIds,
+	});
 }

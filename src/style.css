@@ -3968,3 +3968,85 @@ input.parameter-name-fixed {
 	border-radius: 2px;
 	flex: none;
 }
+
+.pdf-notations {
+	display: grid;
+	grid-template-columns: 220px 1fr;
+	gap: 16px;
+	min-height: 0;
+	height: 100%;
+}
+
+.pdf-notation-types {
+	display: block;
+	align-self: start;
+}
+
+.pdf-notation-types label {
+	display: block;
+	padding: 3px 0;
+}
+
+.pdf-notation-types button {
+	margin-top: 8px;
+}
+
+.pdf-notation-sheet {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 0;
+}
+
+.pdf-sheet {
+	flex: 1;
+	min-height: 360px;
+	width: 100%;
+	background: var(--bg-surface);
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+}
+
+.pdf-sheet .pdf-sheet-outline {
+	fill: none;
+	stroke: var(--text-secondary);
+	stroke-width: 0.75;
+	opacity: 0.5;
+}
+
+.pdf-sheet g path {
+	fill: none;
+	stroke: var(--text-primary);
+	stroke-width: 1;
+}
+
+.pdf-sheet g .pdf-sheet-hit {
+	stroke: transparent;
+	stroke-width: 9;
+}
+
+.pdf-sheet text {
+	fill: var(--text-primary);
+}
+
+.pdf-sheet [data-e] {
+	cursor: pointer;
+}
+
+.pdf-sheet g.other path:not(.pdf-sheet-hit) {
+	stroke: var(--text-muted);
+}
+
+.pdf-sheet text.other {
+	fill: var(--text-muted);
+}
+
+.pdf-sheet g.active path:not(.pdf-sheet-hit) {
+	stroke: var(--cad-blue);
+	stroke-width: 2.5;
+}
+
+.pdf-sheet text.active {
+	fill: var(--cad-blue);
+	font-weight: bold;
+}
