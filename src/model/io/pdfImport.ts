@@ -241,7 +241,7 @@ function drawPiece(
 		const sizes = sizesOf(marking.layer);
 		const pts = pathPoints(marking);
 		const lineSymbol = type && LINE_SYMBOLS[type];
-		if (type === 'omit') continue;
+		if (type === 'omit' || type === 'scale_box') continue;
 		if (lineSymbol && pts.length > 1) {
 			// The mark's longest straight run is the symbol's line (a fold bracket's long side).
 			let best = [pts[0], pts[1]];

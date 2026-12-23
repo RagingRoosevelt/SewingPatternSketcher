@@ -51,6 +51,7 @@ const NOTATION_COLORS: Record<NotationType, string> = {
 	stitch: '#c026d3',
 	hardware: '#4d7c0f',
 	placement: '#475569',
+	scale_box: '#be123c',
 	omit: '#9ca3af',
 };
 

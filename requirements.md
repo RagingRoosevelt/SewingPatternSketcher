@@ -377,7 +377,7 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors.
   3. *Notations.* For each notation type (piece label, size labels, notes text, grainline, place
      on fold, notches, buttons, buttonholes, darts, lengthen and shorten lines, fold and stitch
-     lines, cut lines, hardware callouts, placement marks) the user presses the type's button and
+     lines, cut lines, hardware callouts, placement marks, scale test squares) the user presses the type's button and
      picks one example on the sheet, or skips the type. Each type has its own color, on its
      button and on its elements in the sheet. Hardware callouts and placement marks come in as
      drawn until pattern symbols exist for them. Types that take text and lines (a mark and its
@@ -387,7 +387,8 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      and layer) and highlights them; the user adds or removes elements before confirming.
      Grainline, place on fold and lengthen and shorten lines take text as well as lines: their
      wording (for example "Cut on fold") is part of the symbol. Fold and stitch lines take text
-     too; it comes in as text beside the line.
+     too; it comes in as text beside the line. Scale test squares are left out, as print layouts
+     place their own scale boxes (PRJ-5).
   4. *Conversion.* Confirmed notations become the matching pattern symbols (SYM) and text on their
      piece and sizes; a symbol's wording becomes the label of the nearest symbol of its type. Notes text becomes notes (PCE-14); for each note the user picks whether it
      belongs to the project or to the piece it sits on. Anything left unclassified comes in as

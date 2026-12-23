@@ -398,6 +398,8 @@ export const NOTATION_TYPES = {
 	// (lines, and their text as text); give them symbols when SYM has them.
 	hardware: { label: 'Hardware callouts', takes: 'both' },
 	placement: { label: 'Placement marks', takes: 'both' },
+	// The app prints its own scale boxes on layout pages (PRJ-5), so the sheet's are left out.
+	scale_box: { label: 'Scale test squares', takes: 'both' },
 	omit: { label: 'Leave out', takes: 'both' },
 } as const;
 
