@@ -4,7 +4,9 @@ import { SketchDocument } from '../src/model/sketch';
 import {
 	SIZE_TEMPLATES,
 	isHiddenBySize,
+	lineStyleName,
 	readSizeSettings,
+	sizeDash,
 	sizesFromTemplate,
 	type SizeSettings,
 } from '../src/model/sizes';
@@ -157,5 +159,23 @@ describe('per-size parameters', () => {
 		]);
 		assert.equal(updateSketchParameter(sketch, 'w', 'waist', '10').success, true);
 		assert.deepEqual(sketch.parameters.get('h')!.sizeExpressions, { s: 'waist', m: 'waist * 2' });
+	});
+});
+
+describe('size line styles', () => {
+	it('uses a size’s own dash, else the style for its place; reads only valid dashes', () => {
+		const settings = readSizeSettings({
+			sizes: [
+				{ id: 'a', name: 'S', color: '#000000' },
+				{ id: 'b', name: 'M', color: '#000000', dash: [4.23, 1.69] },
+				{ id: 'c', name: 'L', color: '#000000', dash: ['x'] },
+			],
+		});
+		const [s, m, l] = settings.sizes;
+		assert.deepEqual(sizeDash(settings.sizes, s), []);
+		assert.deepEqual(sizeDash(settings.sizes, m), [4.23, 1.69]);
+		assert.deepEqual(sizeDash(settings.sizes, l), [0.8, 0.8]);
+		assert.equal(lineStyleName(sizeDash(settings.sizes, l)), 'dotted');
+		assert.equal(lineStyleName([4.23, 1.69]), 'dashes 4.23/1.69 mm');
 	});
 });

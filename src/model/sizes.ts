@@ -3,6 +3,31 @@ export interface SizeDef {
 	id: string;
 	name: string;
 	color: string;
+	/** The size's line style: a dash pattern in mm, [] solid (SIZ-5). Absent: by its place in the range. */
+	dash?: number[];
+}
+
+/** Named line styles, given to sizes in turn so they stay apart in black and white (SIZ-5). */
+export const SIZE_LINE_STYLES: ReadonlyArray<{ name: string; dash: readonly number[] }> = [
+	{ name: 'solid', dash: [] },
+	{ name: 'dashed', dash: [3, 1] },
+	{ name: 'dotted', dash: [0.8, 0.8] },
+	{ name: 'dash-dot', dash: [4, 1, 0.8, 1] },
+	{ name: 'even dashes', dash: [2, 2] },
+	{ name: 'long dashes', dash: [5, 1.5] },
+	{ name: 'fine dots', dash: [0.5, 1.5] },
+	{ name: 'dash-dot-dot', dash: [3, 1, 0.8, 1, 0.8, 1] },
+];
+
+/** A size's dash pattern: its own, or the style for its place in the range. */
+export function sizeDash(sizes: readonly SizeDef[], size: SizeDef): readonly number[] {
+	return size.dash ?? SIZE_LINE_STYLES[Math.max(0, sizes.indexOf(size)) % SIZE_LINE_STYLES.length].dash;
+}
+
+/** A dash pattern's name: a named style's, or its lengths in mm. */
+export function lineStyleName(dash: readonly number[]): string {
+	const named = SIZE_LINE_STYLES.find(s => s.dash.join() === dash.join());
+	return named ? named.name : `dashes ${dash.map(d => Number(d.toFixed(2))).join('/')} mm`;
 }
 
 /** The project's size range and how the editor shows it (SIZ-1, SIZ-3, SIZ-8). */
@@ -99,13 +124,18 @@ export function readSizeSettings(raw: unknown): SizeSettings {
 	const seen = new Set<string>();
 	for (const s of Array.isArray(r.sizes) ? r.sizes : []) {
 		if (!s || typeof s !== 'object') continue;
-		const { id, name, color } = s as Record<string, unknown>;
+		const { id, name, color, dash } = s as Record<string, unknown>;
 		if (typeof id !== 'string' || !id || seen.has(id) || typeof name !== 'string') continue;
 		seen.add(id);
 		sizes.push({
 			id,
 			name,
 			color: typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) ? color : sizeColor(sizes.length),
+			...(Array.isArray(dash) &&
+			dash.length <= 12 &&
+			dash.every(d => typeof d === 'number' && Number.isFinite(d) && d >= 0)
+				? { dash: dash as number[] }
+				: {}),
 		});
 	}
 	const active = typeof r.active === 'string' && seen.has(r.active) ? r.active : (sizes[0]?.id ?? null);

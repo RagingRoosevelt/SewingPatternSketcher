@@ -322,8 +322,8 @@ describe('notches on curves', () => {
 		const snap = source.takeSnapshot() as unknown as { symbols: { curveId?: string }[]; splines: { id: string }[] };
 		assert.equal(snap.symbols[0].curveId, snap.splines[0].id);
 		assert.deepEqual(
-			source.sizeSettings.sizes.map(s => s.name),
-			['M']
+			source.sizeSettings.sizes.map(s => [s.name, s.dash]),
+			[['M', []]]
 		);
 	});
 });

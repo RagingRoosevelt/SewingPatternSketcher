@@ -3347,6 +3347,13 @@ textarea.pattern-num-input {
 	font: inherit;
 }
 
+.size-list select[data-dash] {
+	flex: none;
+	width: 150px;
+	min-width: 0;
+	text-overflow: ellipsis;
+}
+
 .size-list input[type="color"] {
 	width: 28px;
 	height: 24px;

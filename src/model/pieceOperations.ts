@@ -7,7 +7,7 @@ import {
 	type ParameterDefinition,
 } from './parameterOperations';
 import type { SketchSnapshot } from './history';
-import { entitySizes } from './sizes';
+import { entitySizes, lineStyleName, sizeDash } from './sizes';
 import {
 	layoutGroups,
 	newPieceId,
@@ -80,18 +80,6 @@ export function composePieceArtwork(
 	return { bounds: [0, 0, Math.max(0, x - PIECE_GAP), height], body: parts.join('\n  ') };
 }
 
-/** Print dash patterns in mm, one per size in turn, so sizes stay apart in black and white (SIZ-5). */
-export const SIZE_PRINT_DASHES: ReadonlyArray<readonly number[]> = [
-	[],
-	[3, 1],
-	[0.8, 0.8],
-	[4, 1, 0.8, 1],
-	[2, 2],
-	[5, 1.5],
-	[0.5, 1.5],
-	[3, 1, 0.8, 1, 0.8, 1],
-];
-
 /**
  * A piece's artwork graded across sizes (SIZ-6, SIZ-9): the sketch is solved once per size with that
  * size's parameter values, and each size's elements go in their own group. With no sizes, or none
@@ -116,7 +104,7 @@ export function gradedArtwork(
 	let maxY = -Infinity;
 	let images: string[] = [];
 	const groups: string[] = [];
-	sizes.forEach((size, i) => {
+	sizes.forEach(size => {
 		const scratch = new SketchDocument();
 		scratch.setDisplaySettings(pieceSketch.displaySettings);
 		scratch.setSizeSettings(settings);
@@ -148,7 +136,7 @@ export function gradedArtwork(
 		minY = Math.min(minY, y + shift.y);
 		maxX = Math.max(maxX, x + w + shift.x);
 		maxY = Math.max(maxY, y + h + shift.y);
-		const dash = SIZE_PRINT_DASHES[i % SIZE_PRINT_DASHES.length];
+		const dash = sizeDash(settings.sizes, size);
 		const inner = art.groups.map(g => g.replace(/<g id="/g, `<g id="${size.id}-`)).join('\n    ');
 		const moved = shift.x || shift.y ? ` transform="translate(${shift.x} ${shift.y})"` : '';
 		groups.push(
@@ -160,10 +148,11 @@ export function gradedArtwork(
 
 /** The legend naming each printed size and its line style (SIZ-5). */
 export function sizeLegend(pieceSketch: SketchDocument, sizeIds: readonly string[]): string {
-	const sizes = pieceSketch.sizeSettings.sizes.filter(size => sizeIds.includes(size.id));
-	const style = (i: number) =>
-		['solid', 'dashed', 'dotted', 'dash-dot', 'even dashes', 'long dashes', 'fine dots', 'dash-dot-dot'][i % 8];
-	return sizes.length > 1 ? `Sizes: ${sizes.map((size, i) => `${size.name} ${style(i)}`).join(', ')}` : '';
+	const all = pieceSketch.sizeSettings.sizes;
+	const sizes = all.filter(size => sizeIds.includes(size.id));
+	return sizes.length > 1
+		? `Sizes: ${sizes.map(size => `${size.name} ${lineStyleName(sizeDash(all, size))}`).join(', ')}`
+		: '';
 }
 
 /** The active piece's ghosts (PCE-10), in its frame: millimeters, y down. Display only. */

@@ -359,7 +359,8 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   example with future fit wizards that guide fit changes), File → Import Pieces… also reads a
   vector PDF pattern, read here and never sent anywhere, through an import wizard, also opened
   from File → Import Pattern PDF…. Done except: darts and cut lines in steps 3 and 4; notes come
-  in as plain text on their piece until PCE-14 exists; profiles and curves.
+  in as plain text on their piece until PCE-14 exists; profiles and curves. Each size keeps the
+  line style (dash pattern) its outlines have in the PDF (SIZ-5).
   1. *Layers.* The PDF's layers are listed beside the page drawn in them, sizes in their size
      colors; the user confirms which are sizes, prefilled from names like XS, M, 2XL or 36, and
      can hide layers to inspect the others. Other layers are drawn on all sizes. The wizard's
@@ -446,7 +447,9 @@ images come from one size only.
   Deleting a size that elements use asks first and says how many elements would be removed.
 - **SIZ-5 Print by size.** The print dialog chooses which sizes to print: one, several or all.
   Each printed size uses its own line style (dash pattern) as well as its color, so sizes stay
-  apart on a black-and-white printer, and a legend on the first page names them.
+  apart on a black-and-white printer, and a legend on the first page names them. A size's line
+  style is set in Project Settings › Sizes: Auto (a named style by its place in the range), one
+  of the named styles, or its own dash pattern (as brought in from a PDF, PCE-13).
 - **SIZ-6 Export by size.** The SVG export puts each size's elements in their own group, nested in
   the piece's group (PCE-2), so other tools can show or hide sizes.
 - **SIZ-7 Per-size parameters.** A parameter can be marked per size. It then has a value or

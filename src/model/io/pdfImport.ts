@@ -65,7 +65,12 @@ export function piecesToSketch(
 ): SketchDocument {
 	const sizes: SizeDef[] = [];
 	for (const [i, name] of sizeLayers.entries())
-		sizes.push({ id: newSizeId(sizes), name: name.replace(/^size\s*/i, ''), color: sizeColor(i) });
+		sizes.push({
+			id: newSizeId(sizes),
+			name: name.replace(/^size\s*/i, ''),
+			color: sizeColor(i),
+			dash: outlineDash(found, name),
+		});
 	const sizeIdByLayer = new Map(sizeLayers.map((l, i) => [l, sizes[i].id]));
 	const settings = { sizes, active: sizes[0]?.id ?? null, hidden: [] };
 
@@ -88,6 +93,20 @@ export function piecesToSketch(
 interface Pt {
 	x: number;
 	y: number;
+}
+
+/** A size layer's line style: the dash its outlines use most (the sheet's size legend). */
+function outlineDash(found: PdfPiece[], layer: string): number[] {
+	const counts = new Map<string, { dash: number[]; n: number }>();
+	for (const piece of found)
+		for (const o of piece.outlines) {
+			if (o.layer !== layer) continue;
+			const longest = o.paths.reduce((x, y) => (y.segments.length > x.segments.length ? y : x));
+			const dash = longest.dash.map(d => Number(d.toFixed(2)));
+			const key = dash.join();
+			counts.set(key, { dash, n: (counts.get(key)?.n ?? 0) + 1 });
+		}
+	return [...counts.values()].reduce((x, y) => (y.n > x.n ? y : x), { dash: [], n: 0 }).dash;
 }
 
 /** Draws a piece's outlines and markings, centred on the origin, in the sketch's y-up space. */
@@ -273,7 +292,8 @@ function drawPiece(
 	}
 	for (const text of piece.texts) {
 		const type = notations.get(text);
-		if (type === 'notes' || type === 'hardware' || type === 'placement') addNote(sketch, text, toWorld, sizesOf(text.layer));
+		if (type === 'notes' || type === 'hardware' || type === 'placement')
+			addNote(sketch, text, toWorld, sizesOf(text.layer));
 		else if (type && LINE_SYMBOLS[type]) {
 			// A symbol's wording labels the nearest symbol of its type on the piece.
 			let nearest: (typeof lineSymbols)[number] | undefined;

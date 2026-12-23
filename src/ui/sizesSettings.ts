@@ -1,5 +1,14 @@
 import type { SketchDocument } from '../model/sketch';
-import { SIZE_TEMPLATES, newSizeId, sizeColor, sizesFromTemplate, type SizeDef } from '../model/sizes';
+import {
+	SIZE_LINE_STYLES,
+	SIZE_TEMPLATES,
+	lineStyleName,
+	newSizeId,
+	sizeColor,
+	sizeDash,
+	sizesFromTemplate,
+	type SizeDef,
+} from '../model/sizes';
 import type { SettingsSection } from './projectSettingsDialog';
 import { escapeHtml } from './panels/inspector/inlineValueControl';
 
@@ -37,6 +46,18 @@ export function sizesSection(getSketch: () => SketchDocument): SettingsSection {
 				sketch.deleteSize(size.id);
 				return true;
 			};
+			// Line style choices: by place in the range, the named styles, and the size's own pattern if not one of them.
+			const styleOptions = (sizes: SizeDef[], s: SizeDef) => {
+				const own = s.dash && !SIZE_LINE_STYLES.some(n => n.dash.join() === s.dash!.join());
+				return [
+					`<option value="auto" ${s.dash ? '' : 'selected'}>Auto (${lineStyleName(sizeDash(sizes, { ...s, dash: undefined }))})</option>`,
+					...SIZE_LINE_STYLES.map(
+						n =>
+							`<option value="${JSON.stringify(n.dash)}" ${s.dash && !own && n.dash.join() === s.dash.join() ? 'selected' : ''}>${n.name}</option>`
+					),
+					own ? `<option value="${JSON.stringify(s.dash)}" selected>${lineStyleName(s.dash!)}</option>` : '',
+				].join('');
+			};
 			const fill = () => {
 				const { sizes } = getSketch().sizeSettings;
 				list.innerHTML = sizes.length
@@ -46,6 +67,7 @@ export function sizesSection(getSketch: () => SketchDocument): SettingsSection {
 						<li data-size-id="${escapeHtml(s.id)}">
 							<input type="color" value="${s.color}" aria-label="Color of ${escapeHtml(s.name)}" />
 							<input type="text" value="${escapeHtml(s.name)}" aria-label="Size name" required />
+							<select data-dash aria-label="Line style of ${escapeHtml(s.name)}">${styleOptions(sizes, s)}</select>
 							<button type="button" class="btn-header btn-icon" data-move="-1" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
 							<button type="button" class="btn-header btn-icon" data-move="1" aria-label="Move down" ${i === sizes.length - 1 ? 'disabled' : ''}>↓</button>
 							<button type="button" class="btn-header btn-icon" data-delete aria-label="Delete ${escapeHtml(s.name)}">×</button>
@@ -75,8 +97,17 @@ export function sizesSection(getSketch: () => SketchDocument): SettingsSection {
 				const id = item.dataset.sizeId!;
 				const name = item.querySelector<HTMLInputElement>('input[type="text"]')!.value.trim();
 				const color = item.querySelector<HTMLInputElement>('input[type="color"]')!.value;
+				const style = item.querySelector<HTMLSelectElement>('select[data-dash]')!.value;
 				if (!name) return;
-				set(getSketch().sizeSettings.sizes.map(s => (s.id === id ? { ...s, name, color } : s)));
+				set(
+					getSketch().sizeSettings.sizes.map(s => {
+						if (s.id !== id) return s;
+						const { dash: _old, ...rest } = s;
+						return style === 'auto'
+							? { ...rest, name, color }
+							: { ...rest, name, color, dash: JSON.parse(style) as number[] };
+					})
+				);
 			});
 			list.addEventListener('click', e => {
 				const button = (e.target as HTMLElement).closest<HTMLButtonElement>('button');

@@ -2014,6 +2014,15 @@
 							"color": {
 								"type": "string",
 								"pattern": "^#[0-9a-fA-F]{6}$"
+							},
+							"dash": {
+								"description": "SIZ-5. The size's line style: a dash pattern in mm, empty for solid. Absent: the named style for its place in the range.",
+								"type": "array",
+								"maxItems": 12,
+								"items": {
+									"type": "number",
+									"minimum": 0
+								}
 							}
 						}
 					}

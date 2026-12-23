@@ -8,6 +8,10 @@ What changed in each version of Sewing Pattern Sketcher, newest first.
 
 - File › Import Pattern PDF… brings in pattern pieces from a vector PDF pattern you own, with their sizes, from one PDF or several when the sizes are split across files: confirm which layers are sizes while viewing the PDF with layers shown or hidden, check each piece's name and outline sizes, then say what the markings mean: grainlines, fold brackets, notches, buttons, buttonholes, lengthen lines, fold and stitch lines and notes come in as pattern symbols, sewing lines and text, and a grainline's or fold bracket's wording becomes its label.
 
+### Changes
+
+- Each size has its own line style for printing, set in Project Settings › Sizes. Sizes imported from a pattern PDF keep the PDF's line styles.
+
 ## 0.1.2 (2026-12-23)
 
 ### Fixes
