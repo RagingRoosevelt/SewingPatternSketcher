@@ -2,6 +2,12 @@
 
 What changed in each version of Sewing Pattern Sketcher, newest first.
 
+## 0.1.1 (2026-12-22)
+
+### Fixes
+
+- The grid is spaced and labeled in the project's units, not always millimeters.
+
 ## 0.1.0 (2026-12-22)
 
 ### New features
