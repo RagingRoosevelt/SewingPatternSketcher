@@ -264,7 +264,7 @@ link below the app's folder would not find its assets. Add routing and an absolu
 
 ## Project settings
 
-Done. Page sizes and print layouts are edited in Project → Print Layouts…, a full-window editor;
+Done except PRJ-6. Page sizes and print layouts are edited in Project → Print Layouts…, a full-window editor;
 the print dialog's Arrange pieces… button opens it on the chosen page size.
 
 - **PRJ-1 Project menu.** A Project menu in the header holds the settings that belong to the whole
@@ -299,6 +299,11 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   The page map gets most of the window (a full-size editor, not a panel squeezed beside the
   settings), so pieces and pages are big enough to place precisely; the print dialog's current
   page map is too cramped for this.
+- **PRJ-6 Placed artwork.** Not yet implemented. The user uploads SVG files (branding, a logo, a
+  cover) to the project and places them on print layout pages in the layout editor, moved and
+  sized like a scale box; they print on those pages at that size, as vectors. The SVG is
+  untrusted: it is cleaned of scripts, links and external references before it is shown or
+  saved, and it is stored in the file.
 
 ## Pattern pieces
 
@@ -382,15 +387,21 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   one and review or change its notation types. Profiles are kept in this browser (localStorage)
   and never sent anywhere.
 
-  Open questions: how a PDF is matched to a profile (chosen by the user, or guessed from its
-  layers and styles); fitting flattened outlines back into curves, as a step or always. Not yet:
-  pieces split across pages.
+  The user chooses the profile for a PDF; the wizard suggests the one whose layers and styles best
+  match it.
+
+  *Curves.* Outlines and markings drawn as runs of short straight segments are curves flattened by
+  the PDF's maker. The wizard finds such runs, shows each one with the curve it would fit, and the
+  user confirms which to replace with curves (all, none or chosen ones); a run with a corner keeps
+  the corner.
+
+  Not yet: pieces split across pages.
 - **PCE-14 Notes.** Not yet implemented. Notes are formatted text the user writes, belonging to
   the project or to one piece. A project can have several project notes, each placed and moved on
   print layout pages in the layout editor (PRJ-5) like a piece name. A piece note is placed within
-  the piece in its sketch and edited in the piece's section of the sidebar. Notes have basic
-  formatting. Open question: which formatting (bold, italic, headings, lists) and how it is
-  edited.
+  the piece in its sketch and edited in the piece's section of the sidebar. Notes keep newlines
+  and support bold, italic, headings and lists, written in a Markdown subset in a plain text box
+  with a preview (the subset Help's pages use), and print with that formatting.
 - **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
   to the project instead of one piece, and any piece's sketch can show them. They come in through
   an import wizard with tools to set the image's orientation (for example a line that should be
