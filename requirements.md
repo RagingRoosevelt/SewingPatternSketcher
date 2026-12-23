@@ -350,15 +350,31 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   parallel edge of another size (co-linear), with a guide showing the snap. Nest all puts them
   back. The arrangement is saved with the piece and printed. Not yet: rotating a size within its
   group.
-- **PCE-13 Import pieces from a pattern PDF.** Prototype. File → Import Pieces… also reads a
-  vector PDF pattern, read here and never sent anywhere. Layers named like sizes (XS, M, 2XL, 36)
-  become sizes; every other layer is drawn on all sizes. A piece is a large closed outline,
-  chained from the layer's stroked paths; each size's outline of it nests, and outlines are
-  matched by containment, or by the size's line style when a size was drawn on the wrong layer.
-  Smaller paths inside the piece come in as markings. The piece is named from its label (the text
-  with a "Cut 2 Self" line, less the pattern's title). The pieces then go through PCE-9's picker,
-  and a project without sizes takes the PDF's. Not yet: text and symbols, fitting flattened
-  outlines back into curves, and pieces split across pages.
+- **PCE-13 Import pieces from a pattern PDF.** File → Import Pieces… also reads a vector PDF
+  pattern, read here and never sent anywhere, through an import wizard. A prototype (no wizard
+  yet) does steps 1, 2 and 5 automatically.
+  1. *Layers.* The PDF's layers are listed; the user confirms which are sizes, prefilled from
+     names like XS, M, 2XL or 36. Other layers are drawn on all sizes.
+  2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The
+     wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" line,
+     less the pattern's title), and assigns each outline of a piece to a size from, in order: its
+     layer, its line style as the sheet's size legend ties styles to sizes, and its place among the
+     piece's nested outlines. A piece whose signals disagree, or whose outline count differs from
+     the size count, is flagged. The user can rename a piece, set any outline's size, drop an
+     outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors.
+  3. *Notations.* For each notation type (piece label, size labels, notes text, grainline, place
+     on fold, notches, buttons, buttonholes, darts, lengthen and shorten lines, fold and stitch
+     lines, cut lines) the user picks one example on the sheet, or skips the type. The wizard
+     selects every element like it (same layer, line style and shape kind, or the same text size
+     and layer) and highlights them; the user adds or removes elements before confirming.
+  4. *Conversion.* Confirmed notations become the matching pattern symbols (SYM) and text on their
+     piece and sizes. Anything left unclassified comes in as plain lines.
+  5. *Import.* A preview shows the converted pieces; the chosen ones are added through PCE-9's
+     picker, and a project without sizes takes the PDF's.
+
+  Open questions: save the picks per designer as a local profile so later PDFs skip step 3;
+  whether notes become sketch text placed where they were; fitting flattened outlines back into
+  curves, as a step or always. Not yet: pieces split across pages.
 - **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
   to the project instead of one piece, and any piece's sketch can show them. They come in through
   an import wizard with tools to set the image's orientation (for example a line that should be
