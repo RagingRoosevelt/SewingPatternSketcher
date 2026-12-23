@@ -28,7 +28,12 @@ export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError
 					s => `
 				<div class="size-bar-row" style="--size-color: ${s.color}">
 					<label><input type="radio" name="activeSize" value="${escapeHtml(s.id)}" ${s.id === active ? 'checked' : ''} /> ${escapeHtml(s.name)}</label>
-					<input type="checkbox" data-visible="${escapeHtml(s.id)}" aria-label="Show ${escapeHtml(s.name)}" ${hidden.includes(s.id) ? '' : 'checked'} />
+					${
+						// The active size is always shown; its own choice comes back when another size is active.
+						s.id === active
+							? '<span class="size-bar-always" aria-hidden="true"></span>'
+							: `<input type="checkbox" data-visible="${escapeHtml(s.id)}" aria-label="Show ${escapeHtml(s.name)}" ${hidden.includes(s.id) ? '' : 'checked'} />`
+					}
 				</div>`
 				)
 				.join('')}

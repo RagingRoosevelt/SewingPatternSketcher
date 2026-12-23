@@ -10,7 +10,7 @@ import type { CircleDistanceMode } from '../math/circleDistance';
 import { readPrintSettings, type PrintSettings } from './print/layout';
 import { defaultPieces, type PieceRecord } from './pieces';
 import { defaultPrintLayouts, type PrintLayouts } from './print/printLayouts';
-import { entitySizes, isHiddenBySize, readSizeSettings, type SizeSettings, type SizedEntity } from './sizes';
+import { entitySizes, hiddenSizes, isHiddenBySize, readSizeSettings, type SizeSettings, type SizedEntity } from './sizes';
 
 function stripSize(entity: SizedEntity, sizeId: string): void {
 	if (!entity.sizes) return;
@@ -1907,7 +1907,7 @@ export class SketchDocument {
 		if (this.hiddenBySizeCache) return this.hiddenBySizeCache;
 		const hidden = new Set<string>();
 		const settings = this.sizeSettingsState;
-		if (settings.hidden.length) {
+		if (hiddenSizes(settings).length) {
 			const usedByVisible = new Set<string>();
 			const usedByHidden = new Set<string>();
 			for (const curve of this.getCurvePrimitives()) {

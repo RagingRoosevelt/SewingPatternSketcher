@@ -443,8 +443,10 @@ images come from one size only.
   is on all sizes by default, or on a chosen set of sizes. The user sets this from the element's
   inspector and from its right-click menu, for one element or a selection.
 - **SIZ-3 Show and hide.** The user shows or hides each size. Elements on a hidden size are not
-  drawn and cannot be selected; elements on all sizes are always shown. Elements on chosen sizes
-  are drawn in their size's color (or a mix when on several).
+  drawn and cannot be selected; elements on all sizes are always shown. The active size (SIZ-8) is
+  always shown and has no show checkbox; its own show choice is kept, and applies again (with its
+  checkbox back) once another size is active. Elements on chosen sizes are drawn in their size's
+  color (or a mix when on several).
 - **SIZ-4 Editing a size range.** Deleting or renaming a size updates every element that uses it.
   Deleting a size that elements use asks first and says how many elements would be removed.
 - **SIZ-5 Print by size.** The print dialog chooses which sizes to print: one, several or all.
