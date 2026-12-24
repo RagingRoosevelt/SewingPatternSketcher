@@ -14,8 +14,10 @@ import type { LayoutPiece } from './printLayoutsDialog';
 /** What the print dialog prints from; layouts are edited in the layout editor (PRJ-5). */
 export interface PrintSource {
 	/** Each piece's artwork with the given sizes nested (SIZ-9), and the optional layers (PRT-1). */
-	getPieces(sizeIds: readonly string[], layers?: PrintLayers): LayoutPiece[];
+	getPieces(sizeIds: readonly string[], layers?: PrintLayers, viewIds?: readonly string[]): LayoutPiece[];
 	getSizes(): Array<{ id: string; name: string }>;
+	/** The project's views and their word (VIEW-4, VIEW-5). */
+	getViews(): { word: string; views: Array<{ id: string; name: string }> };
 	/** The first page's legend naming the sizes' line styles (SIZ-5). */
 	legend(sizeIds: readonly string[]): string;
 	getLayouts(): PrintLayouts;
@@ -59,6 +61,10 @@ export function printDialogMarkup(): string {
 							${check('joinLabels', 'Join labels')}
 						</fieldset>
 						${check('scaleBar', 'Scale box on each page')}
+						<fieldset id="print-views">
+							<legend id="print-views-legend">Views</legend>
+							<div id="print-view-list"></div>
+						</fieldset>
 						<fieldset id="print-sizes">
 							<legend>Sizes</legend>
 							<div id="print-size-list"></div>
@@ -108,6 +114,12 @@ export function bindPrintDialog(
 	let sizes: Array<{ id: string; name: string }> = [];
 	let chosenSizes = new Set<string>();
 	const sizeIds = () => sizes.filter(size => chosenSizes.has(size.id)).map(size => size.id);
+	const viewList = dialog.querySelector<HTMLElement>('#print-view-list')!;
+	let views: Array<{ id: string; name: string }> = [];
+	let chosenViews = new Set<string>();
+	// With no views, nothing is filtered by view.
+	const viewIds = () => (views.length ? views.filter(v => chosenViews.has(v.id)).map(v => v.id) : undefined);
+	const loadPieces = () => source.getPieces(sizeIds(), base, viewIds());
 	let layouts: PrintLayouts = source.getLayouts();
 	let base = readPrintSettings(DEFAULT_PRINT_SETTINGS);
 	let previewUrl: string | null = null;
@@ -162,7 +174,7 @@ export function bindPrintDialog(
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
 		});
-		const checks = (items: Array<{ id: string; name: string }>, on: Set<string>, key: 'piece' | 'size') =>
+		const checks = (items: Array<{ id: string; name: string }>, on: Set<string>, key: 'piece' | 'size' | 'view') =>
 			items.map(item => {
 				const label = document.createElement('label');
 				const box = document.createElement('input');
@@ -174,6 +186,8 @@ export function bindPrintDialog(
 			});
 		pieceList.replaceChildren(...checks(pieces, chosen, 'piece'));
 		sizeList.replaceChildren(...checks(sizes, chosenSizes, 'size'));
+		viewList.replaceChildren(...checks(views, chosenViews, 'view'));
+		dialog.querySelector<HTMLElement>('#print-views')!.hidden = views.length === 0;
 		dialog.querySelector<HTMLElement>('#print-pieces')!.hidden = pieces.length < 2;
 		dialog.querySelector<HTMLElement>('#print-sizes')!.hidden = sizes.length === 0;
 	};
@@ -230,11 +244,21 @@ export function bindPrintDialog(
 
 	form.addEventListener('change', e => {
 		const target = e.target as HTMLInputElement | HTMLSelectElement;
+		if (target.dataset.view && target instanceof HTMLInputElement) {
+			if (target.checked) chosenViews.add(target.dataset.view);
+			else chosenViews.delete(target.dataset.view);
+			pieces = loadPieces();
+			chosen = new Set(pieces.map(p => p.id));
+			fill();
+			render();
+			rebuildPreview();
+			return;
+		}
 		if (target.dataset.size && target instanceof HTMLInputElement) {
 			if (target.checked) chosenSizes.add(target.dataset.size);
 			else chosenSizes.delete(target.dataset.size);
 			// shortcut: re-solves every piece per size on each change; cache per size if this gets slow.
-			pieces = source.getPieces(sizeIds(), base);
+			pieces = loadPieces();
 			render();
 			rebuildPreview();
 			return;
@@ -261,7 +285,7 @@ export function bindPrintDialog(
 			// What is drawn is the project's choice, the same for every page size.
 			base = { ...base, [target.name]: (target as HTMLInputElement).checked };
 			source.setSettings(base);
-			pieces = source.getPieces(sizeIds(), base);
+			pieces = loadPieces();
 			refresh();
 			return;
 		}
@@ -281,7 +305,7 @@ export function bindPrintDialog(
 	dialog.querySelector('#btn-print-arrange')!.addEventListener('click', () => {
 		source.arrange(activeLayout(layouts)?.pageId ?? '', () => {
 			layouts = source.getLayouts();
-			pieces = source.getPieces(sizeIds(), base);
+			pieces = loadPieces();
 			refresh();
 		});
 	});
@@ -307,8 +331,12 @@ export function bindPrintDialog(
 		open: () => {
 			sizes = source.getSizes();
 			chosenSizes = new Set(sizes.map(size => size.id));
+			const viewInfo = source.getViews();
+			views = viewInfo.views;
+			chosenViews = new Set(views.map(v => v.id));
+			dialog.querySelector<HTMLElement>('#print-views-legend')!.textContent = `${viewInfo.word}s`;
 			base = readPrintSettings(source.getSettings());
-			pieces = source.getPieces(sizeIds(), base);
+			pieces = loadPieces();
 			chosen = new Set(pieces.map(p => p.id));
 			layouts = source.getLayouts();
 			refresh();

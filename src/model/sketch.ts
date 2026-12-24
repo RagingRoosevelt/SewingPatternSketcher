@@ -1944,30 +1944,39 @@ export class SketchDocument {
 	/** Entities not drawn or picked because they are only on hidden sizes (SIZ-3) or views (VIEW-3). */
 	getHiddenBySizeIds(): ReadonlySet<string> {
 		if (this.hiddenBySizeCache) return this.hiddenBySizeCache;
-		const hidden = new Set<string>();
 		const settings = this.sizeSettingsState;
 		const views = this.viewSettingsState;
-		const isHidden = (e: SizedEntity & ViewedEntity) => isHiddenBySize(e, settings) || isHiddenByView(e, views);
-		if (hiddenSizes(settings).length || hiddenViews(views).length) {
-			const usedByVisible = new Set<string>();
-			const usedByHidden = new Set<string>();
-			for (const curve of this.getCurvePrimitives()) {
-				const curveHidden = isHidden(curve as SizedEntity);
-				if (curveHidden) hidden.add(curve.id);
-				for (const pid of curve.getPointIds(this)) (curveHidden ? usedByHidden : usedByVisible).add(pid);
-			}
-			// A point is hidden when it is on hidden sizes or views, or when only hidden curves use it.
-			for (const point of this.points.values()) {
-				const own = entitySizes(point as SizedEntity, settings) || entityViews(point as ViewedEntity, views);
-				if (own ? isHidden(point as SizedEntity) : usedByHidden.has(point.id) && !usedByVisible.has(point.id)) {
-					hidden.add(point.id);
-				}
-			}
-			for (const entity of [...this.texts.values(), ...this.images.values()]) {
-				if (isHidden(entity)) hidden.add(entity.id);
-			}
+		this.hiddenBySizeCache =
+			hiddenSizes(settings).length || hiddenViews(views).length
+				? this.hiddenIdsWhere(e =>
+						entitySizes(e, settings) || entityViews(e, views)
+							? isHiddenBySize(e, settings) || isHiddenByView(e, views)
+							: undefined
+					)
+				: new Set();
+		return this.hiddenBySizeCache;
+	}
+
+	/**
+	 * Entities `hiddenBy` hides: it says true or false for an entity with its own sizes or views, and
+	 * undefined for one on all. A point on all is hidden when only hidden curves use it.
+	 */
+	hiddenIdsWhere(hiddenBy: (entity: SizedEntity & ViewedEntity) => boolean | undefined): Set<string> {
+		const hidden = new Set<string>();
+		const usedByVisible = new Set<string>();
+		const usedByHidden = new Set<string>();
+		for (const curve of this.getCurvePrimitives()) {
+			const curveHidden = !!hiddenBy(curve as SizedEntity);
+			if (curveHidden) hidden.add(curve.id);
+			for (const pid of curve.getPointIds(this)) (curveHidden ? usedByHidden : usedByVisible).add(pid);
 		}
-		this.hiddenBySizeCache = hidden;
+		for (const point of this.points.values()) {
+			const own = hiddenBy(point as SizedEntity);
+			if (own ?? (usedByHidden.has(point.id) && !usedByVisible.has(point.id))) hidden.add(point.id);
+		}
+		for (const entity of [...this.texts.values(), ...this.images.values()]) {
+			if (hiddenBy(entity)) hidden.add(entity.id);
+		}
 		return hidden;
 	}
 

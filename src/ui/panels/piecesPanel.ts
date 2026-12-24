@@ -7,8 +7,10 @@ import {
 	removeGhost,
 	renamePiece,
 	setGhostPlacement,
+	setPieceViews,
 	setSizeGrouping,
 } from '../../model/pieceOperations';
+import { entityViews, isHiddenByView } from '../../model/views';
 import { formatLength, lengthSuffix } from '../../model/units';
 import { escapeHtml } from './inspector/inlineValueControl';
 
@@ -19,6 +21,26 @@ export interface PieceActions {
 	remove(id: string): void;
 	/** Opens the editor that places a size group's sizes relative to each other (PCE-11). */
 	arrange(pieceId: string, groupId: string): void;
+}
+
+/** Which views the piece is in (VIEW-2): all, or the checked ones. */
+function pieceViewsMarkup(sketch: SketchDocument, piece: PieceRecord): string {
+	const { views, word } = sketch.viewSettings;
+	if (!views.length) return '';
+	const on = entityViews(piece, sketch.viewSettings);
+	const title = escapeHtml(`${word}s`);
+	return `<div class="size-membership piece-views">
+		<div class="inspector-row"><span class="inspector-param-label">${title}</span></div>
+		<label class="size-membership-all"><input type="checkbox" data-piece-views-all ${on ? '' : 'checked'} /> All ${title.toLowerCase()}</label>
+		<div class="size-membership-list">
+			${views
+				.map(
+					v =>
+						`<label style="--size-color: ${v.color}"><input type="checkbox" data-piece-view="${escapeHtml(v.id)}" ${on?.includes(v.id) ? 'checked' : ''} ${on ? '' : 'disabled'} /> ${escapeHtml(v.name)}</label>`
+				)
+				.join('')}
+		</div>
+	</div>`;
 }
 
 /** How a piece's sizes print as layout elements: together, each apart, or in custom groups (PCE-11). */
@@ -77,7 +99,13 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 	const field = (key: 'x' | 'y' | 'rotation', label: string, value: number, suffix: string, ghost = '') =>
 		`<label class="piece-place-field">${label}<input type="text" data-place="${key}"${ghost ? ` data-ghost="${escapeHtml(ghost)}" aria-label="${label} of ghost"` : ''}${key === 'rotation' ? '' : ' data-expression'} value="${escapeHtml(value === 0 ? '0' : key === 'rotation' ? String(Number(value.toFixed(2))) : formatLength(value))}" autocomplete="off" spellcheck="false" /><span>${suffix}</span></label>`;
 	// The selected piece's own settings sit in their own section, below the picker.
-	const settings = active ? (ghostsMarkup(sketch, active, field, name) + sizeLayoutMarkup(sketch, active)).trim() : '';
+	const settings = active
+		? (
+				pieceViewsMarkup(sketch, active) +
+				ghostsMarkup(sketch, active, field, name) +
+				sizeLayoutMarkup(sketch, active)
+			).trim()
+		: '';
 	return `
 		<div class="tree-group pieces-panel" id="pieces-panel">
 			<div class="tree-header"><span class="tree-title">Pieces (${sketch.pieces.length})</span>
@@ -87,7 +115,7 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 				${sketch.pieces
 					.map(
 						(p, i) => `
-					<li class="piece-item${p.id === sketch.activePieceId ? ' is-active' : ''}" data-piece-id="${escapeHtml(p.id)}">
+					<li class="piece-item${p.id === sketch.activePieceId ? ' is-active' : ''}${isHiddenByView(p, sketch.viewSettings) ? ' is-dimmed' : ''}" data-piece-id="${escapeHtml(p.id)}">
 						${
 							p.id === sketch.activePieceId
 								? `<input type="text" class="piece-name" value="${escapeHtml(p.name)}" aria-label="Piece name" />`
@@ -169,6 +197,19 @@ export function bindPiecesPanel(
 		const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 		if (!active) return;
 		input.blur();
+		if (input.matches('[data-piece-views-all]')) {
+			// Leaving "All" starts the piece in the active view alone.
+			const first = sketch.viewSettings.active ?? sketch.viewSettings.views[0]?.id;
+			setPieceViews(sketch, active.id, input.checked || !first ? [] : [first]);
+			return;
+		}
+		if (input.matches('[data-piece-view]')) {
+			const chosen = Array.from(panel.querySelectorAll<HTMLInputElement>('[data-piece-view]'))
+				.filter(box => box.checked)
+				.map(box => box.dataset.pieceView!);
+			setPieceViews(sketch, active.id, chosen);
+			return;
+		}
 		if (input.matches('[data-size-grouping]')) {
 			const mode = input.value;
 			setSizeGrouping(sketch, active.id, mode === 'separate' || mode === 'custom' ? mode : 'together');

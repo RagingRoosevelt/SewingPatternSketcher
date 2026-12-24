@@ -469,7 +469,7 @@ images come from one size only.
 
 ## Views
 
-Not yet implemented. A pattern's views are its variations (View A with a pocket, View B without):
+A pattern's views are its variations (View A with a pocket, View B without):
 which pieces and marks each one uses. Views work like sizes (SIZ-2, SIZ-3) and are independent of
 them: an element can be on size M and in View B.
 

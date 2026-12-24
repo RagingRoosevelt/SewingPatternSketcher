@@ -360,6 +360,15 @@ export function renamePiece(sketch: SketchDocument, id: string, name: string): v
 	sketch.notify();
 }
 
+/** Puts a piece in the given views, or in every view when empty (VIEW-2). */
+export function setPieceViews(sketch: SketchDocument, id: string, views: readonly string[]): void {
+	const piece = sketch.pieces.find(p => p.id === id);
+	if (!piece) return;
+	if (views.length && views.length < sketch.viewSettings.views.length) piece.views = [...views];
+	else delete piece.views;
+	sketch.notify();
+}
+
 export function movePieceInList(sketch: SketchDocument, id: string, by: number): void {
 	const i = sketch.pieces.findIndex(p => p.id === id);
 	const j = i + by;

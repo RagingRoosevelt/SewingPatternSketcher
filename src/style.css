@@ -4113,3 +4113,13 @@ input.parameter-name-fixed {
 	display: inline-block;
 	vertical-align: middle;
 }
+
+.view-word {
+	display: flex;
+	gap: 6px;
+}
+
+/* A piece in no shown view (VIEW-3). */
+.piece-item.is-dimmed {
+	opacity: 0.5;
+}

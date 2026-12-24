@@ -5,7 +5,7 @@ import { addDart } from '../src/model/symbols';
 import { findAllSelectableNear } from '../src/canvas/hitTesting';
 import { Viewport } from '../src/canvas/viewport';
 import { elementLabel } from '../src/ui/selectOtherMenu';
-import { sizeMenuEntries } from '../src/ui/panels/sizeMembership';
+import { layerAxes, sizeMenuEntries } from '../src/ui/panels/sizeMembership';
 
 describe('select other', () => {
 	it('lists every element stacked under the pointer, points first', () => {
@@ -43,7 +43,7 @@ describe('select other', () => {
 		const b = sketch.addPoint({ x: 10, y: 0 });
 		const line = sketch.addLine(a.id, b.id);
 		const sizes = () => sketch.lines.get(line.id)!.sizes;
-		const pick = (label: string) => sizeMenuEntries(sketch, [line.id]).find(e => e.label === label)!;
+		const pick = (label: string) => sizeMenuEntries(layerAxes(sketch)[0], [line.id]).find(e => e.label === label)!;
 		assert.equal(pick('All sizes').checked, true);
 		// From all sizes, unchecking M leaves S and L.
 		pick('M').run();

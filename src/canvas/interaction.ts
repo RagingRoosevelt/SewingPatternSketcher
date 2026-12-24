@@ -1,4 +1,4 @@
-import { selectedSizedIds, sizeMenuEntries } from '../ui/panels/sizeMembership';
+import { layerAxes, selectedSizedIds, sizeMenuEntries } from '../ui/panels/sizeMembership';
 import { closeSelectMenu, elementLabel, showSelectMenu } from '../ui/selectOtherMenu';
 import type { SketchDocument } from '../model/sketch';
 import type { SketchSnapshot } from '../model/history';
@@ -977,10 +977,10 @@ export class CanvasInteraction implements SelectInteractionHost {
 						},
 					})),
 				},
-				{
-					title: onSelection && sizeTargets.length > 1 ? `Sizes (${sizeTargets.length} selected)` : 'Sizes',
-					entries: sizeMenuEntries(this.sketch, sizeTargets),
-				},
+				...layerAxes(this.sketch).map(axis => ({
+					title: onSelection && sizeTargets.length > 1 ? `${axis.title} (${sizeTargets.length} selected)` : axis.title,
+					entries: sizeMenuEntries(axis, sizeTargets),
+				})),
 			],
 			e.clientX,
 			e.clientY

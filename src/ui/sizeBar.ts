@@ -2,34 +2,59 @@ import type { SketchDocument } from '../model/sketch';
 import { setActiveSize } from '../model/parameterOperations';
 import { escapeHtml } from './panels/inspector/inlineValueControl';
 
-/** Header control for the active size and which sizes are shown (SIZ-3, SIZ-8). */
-export function sizeBarMarkup(): string {
+/**
+ * A header picker for a layer kind: the active one, and which others are shown. Used for sizes
+ * (SIZ-3, SIZ-8) and views (VIEW-3).
+ */
+interface LayerBarConfig {
+	/** Element id prefix: `${key}-bar`. */
+	key: string;
+	/** The kind's name, for the button and menu. */
+	label: () => string;
+	settings: () => Readonly<{
+		items: readonly { id: string; name: string; color: string }[];
+		active: string | null;
+		hidden: readonly string[];
+	}>;
+	setActive: (id: string) => { success: boolean; error?: string };
+	setHidden: (hidden: string[]) => void;
+}
+
+function layerBarMarkup(key: string): string {
 	return `
-		<div class="size-bar" id="size-bar" hidden>
-			<button type="button" class="btn-header" id="btn-size-bar" aria-haspopup="true" aria-expanded="false" aria-controls="size-bar-menu">
-				Size: <strong id="size-bar-active"></strong>
+		<div class="size-bar" id="${key}-bar" hidden>
+			<button type="button" class="btn-header" id="btn-${key}-bar" aria-haspopup="true" aria-expanded="false" aria-controls="${key}-bar-menu">
+				<span id="${key}-bar-label"></span><strong id="${key}-bar-active"></strong>
 			</button>
-			<div class="size-bar-menu" id="size-bar-menu" role="group" aria-label="Sizes" hidden></div>
+			<div class="size-bar-menu" id="${key}-bar-menu" role="group" hidden></div>
 		</div>`;
 }
 
-export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError: (message: string) => void): void {
-	const bar = root.querySelector<HTMLElement>('#size-bar')!;
-	const button = root.querySelector<HTMLButtonElement>('#btn-size-bar')!;
-	const menu = root.querySelector<HTMLElement>('#size-bar-menu')!;
-	const activeLabel = root.querySelector<HTMLElement>('#size-bar-active')!;
+function bindLayerBar(
+	root: HTMLElement,
+	sketch: SketchDocument,
+	config: LayerBarConfig,
+	showError: (m: string) => void
+) {
+	const { key } = config;
+	const bar = root.querySelector<HTMLElement>(`#${key}-bar`)!;
+	const button = root.querySelector<HTMLButtonElement>(`#btn-${key}-bar`)!;
+	const menu = root.querySelector<HTMLElement>(`#${key}-bar-menu`)!;
+	const label = root.querySelector<HTMLElement>(`#${key}-bar-label`)!;
+	const activeLabel = root.querySelector<HTMLElement>(`#${key}-bar-active`)!;
 
 	const renderMenu = () => {
-		const { sizes, active, hidden } = sketch.sizeSettings;
+		const { items, active, hidden } = config.settings();
+		menu.setAttribute('aria-label', config.label());
 		menu.innerHTML = `
 			<div class="size-bar-head"><span>Active</span><span>Shown</span></div>
-			${sizes
+			${items
 				.map(
 					s => `
 				<div class="size-bar-row" style="--size-color: ${s.color}">
-					<label><input type="radio" name="activeSize" value="${escapeHtml(s.id)}" ${s.id === active ? 'checked' : ''} /> ${escapeHtml(s.name)}</label>
+					<label><input type="radio" name="active-${key}" value="${escapeHtml(s.id)}" ${s.id === active ? 'checked' : ''} /> ${escapeHtml(s.name)}</label>
 					${
-						// The active size is always shown; its own choice comes back when another size is active.
+						// The active one is always shown; its own choice comes back when another is active.
 						s.id === active
 							? '<span class="size-bar-always" aria-hidden="true"></span>'
 							: `<input type="checkbox" data-visible="${escapeHtml(s.id)}" aria-label="Show ${escapeHtml(s.name)}" ${hidden.includes(s.id) ? '' : 'checked'} />`
@@ -40,9 +65,10 @@ export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError
 			<button type="button" class="btn-header" data-show-all>Show all</button>`;
 	};
 	const update = () => {
-		const { sizes, active } = sketch.sizeSettings;
-		bar.hidden = !sizes.length;
-		activeLabel.textContent = sizes.find(s => s.id === active)?.name ?? '—';
+		const { items, active } = config.settings();
+		bar.hidden = !items.length;
+		label.textContent = `${config.label()}:`;
+		activeLabel.textContent = items.find(s => s.id === active)?.name ?? '—';
 		if (!menu.hidden) renderMenu();
 	};
 	const close = () => {
@@ -58,21 +84,19 @@ export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError
 	});
 	menu.addEventListener('change', e => {
 		const target = e.target as HTMLInputElement;
-		const settings = sketch.sizeSettings;
-		if (target.name === 'activeSize') {
-			const result = setActiveSize(sketch, target.value);
-			if (!result.success) showError(result.error ?? 'This size does not solve');
+		if (target.name === `active-${key}`) {
+			const result = config.setActive(target.value);
+			if (!result.success) showError(result.error ?? 'This choice does not solve');
 			update();
 			return;
 		}
 		const id = target.dataset.visible;
 		if (!id) return;
-		const hidden = target.checked ? settings.hidden.filter(h => h !== id) : [...settings.hidden, id];
-		sketch.setSizeSettings({ ...settings, hidden });
+		const { hidden } = config.settings();
+		config.setHidden(target.checked ? hidden.filter(h => h !== id) : [...hidden, id]);
 	});
 	menu.addEventListener('click', e => {
-		if (!(e.target as HTMLElement).matches('[data-show-all]')) return;
-		sketch.setSizeSettings({ ...sketch.sizeSettings, hidden: [] });
+		if ((e.target as HTMLElement).matches('[data-show-all]')) config.setHidden([]);
 	});
 	menu.addEventListener('keydown', e => {
 		e.stopPropagation();
@@ -86,4 +110,39 @@ export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError
 	});
 	sketch.onChange(update);
 	update();
+}
+
+/** Header pickers for the active size and view, and which are shown (SIZ-3, SIZ-8, VIEW-3). */
+export function sizeBarMarkup(): string {
+	return layerBarMarkup('size') + layerBarMarkup('view');
+}
+
+export function bindSizeBar(root: HTMLElement, sketch: SketchDocument, showError: (message: string) => void): void {
+	bindLayerBar(
+		root,
+		sketch,
+		{
+			key: 'size',
+			label: () => 'Size',
+			settings: () => ({ ...sketch.sizeSettings, items: sketch.sizeSettings.sizes }),
+			setActive: id => setActiveSize(sketch, id),
+			setHidden: hidden => sketch.setSizeSettings({ ...sketch.sizeSettings, hidden }),
+		},
+		showError
+	);
+	bindLayerBar(
+		root,
+		sketch,
+		{
+			key: 'view',
+			label: () => sketch.viewSettings.word,
+			settings: () => ({ ...sketch.viewSettings, items: sketch.viewSettings.views }),
+			setActive: id => {
+				sketch.setViewSettings({ ...sketch.viewSettings, active: id });
+				return { success: true };
+			},
+			setHidden: hidden => sketch.setViewSettings({ ...sketch.viewSettings, hidden }),
+		},
+		showError
+	);
 }

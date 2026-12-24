@@ -74,3 +74,13 @@ export function isHiddenByView(entity: ViewedEntity, settings: ViewSettings): bo
 	const views = entityViews(entity, settings);
 	return !!views && views.every(id => hidden.includes(id));
 }
+
+/** Whether an entity is in none of the chosen views (VIEW-4); undefined when it is in every view. */
+export function outsideViews(
+	entity: ViewedEntity,
+	settings: ViewSettings,
+	chosen: readonly string[]
+): boolean | undefined {
+	const views = entityViews(entity, settings);
+	return views && !views.some(id => chosen.includes(id));
+}

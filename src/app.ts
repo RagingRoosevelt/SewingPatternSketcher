@@ -39,6 +39,7 @@ import {
 import { bindProjectSettings, projectSettingsMarkup, type SettingsSection } from './ui/projectSettingsDialog';
 import { seamAllowanceSection } from './ui/seamAllowanceSettings';
 import { sizesSection } from './ui/sizesSettings';
+import { viewsSection } from './ui/viewsSettings';
 import { EMPTY_SIZE_SETTINGS } from './model/sizes';
 import {
 	addPiece,
@@ -52,7 +53,7 @@ import {
 	withPieceSketch,
 } from './model/pieceOperations';
 import { artworkSvg, buildSketchArtwork } from './model/io/svgIO';
-import { readViewSettings } from './model/views';
+import { outsideViews, readViewSettings } from './model/views';
 import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
@@ -141,6 +142,7 @@ function initApp(options: SketcherOptions): void {
 		seamAllowanceSection(() => sketch),
 		symbolSettingsSection(() => sketch),
 		sizesSection(() => sketch),
+		viewsSection(() => sketch),
 	];
 
 	app.innerHTML = `
@@ -652,7 +654,8 @@ function initApp(options: SketcherOptions): void {
 		pieceId: string,
 		sizeIds: readonly string[],
 		layers: PrintLayers = {},
-		offsets?: SizeGroup['offsets']
+		offsets?: SizeGroup['offsets'],
+		viewIds?: readonly string[]
 	) => {
 		const strokeWidth = exportStrokeWidth.valueAsNumber || undefined;
 		return withPieceSketch(sketch, pieceId, pieceSketch =>
@@ -661,8 +664,15 @@ function initApp(options: SketcherOptions): void {
 					gradedArtwork(
 						pieceSketch,
 						sizeIds,
-						(sizeSketch, hiddenIds) =>
-							buildSketchArtwork(
+						(sizeSketch, sizeHidden) => {
+							// Elements in none of the chosen views are left out (VIEW-4).
+							const hiddenIds = viewIds
+								? new Set([
+										...sizeHidden,
+										...sizeSketch.hiddenIdsWhere(e => outsideViews(e, sketch.viewSettings, viewIds)),
+									])
+								: sizeHidden;
+							return buildSketchArtwork(
 								sizeSketch,
 								undefined,
 								1,
@@ -677,7 +687,8 @@ function initApp(options: SketcherOptions): void {
 								},
 								// Dimensions are drawn as on the canvas, then read back like the rest.
 								layers.dimensions ? renderer.exportDimensions(sizeSketch, viewport, strokeWidth) : undefined
-							),
+							);
+						},
 						offsets
 					)
 				),
@@ -686,8 +697,13 @@ function initApp(options: SketcherOptions): void {
 		);
 	};
 	/** Each piece's layout elements: one per size group holding a chosen size (PCE-11). */
-	const printPieces = (sizeIds: readonly string[] = [], layers: PrintLayers = {}): LayoutPiece[] =>
+	const printPieces = (
+		sizeIds: readonly string[] = [],
+		layers: PrintLayers = {},
+		viewIds?: readonly string[]
+	): LayoutPiece[] =>
 		sketch.pieces.flatMap(piece => {
+			if (viewIds && outsideViews(piece, sketch.viewSettings, viewIds)) return [];
 			const all = sketch.sizeSettings.sizes;
 			const groups = layoutGroups(
 				piece,
@@ -696,7 +712,7 @@ function initApp(options: SketcherOptions): void {
 			return groups.flatMap(group => {
 				const chosen = all.length ? group.sizeIds.filter(id => sizeIds.includes(id)) : [];
 				if (all.length && !chosen.length) return [];
-				const artwork = pieceArtwork(piece.id, chosen, layers, group.offsets);
+				const artwork = pieceArtwork(piece.id, chosen, layers, group.offsets, viewIds);
 				if (!artwork) return [];
 				const name =
 					groups.length > 1
@@ -753,6 +769,10 @@ function initApp(options: SketcherOptions): void {
 		{
 			getPieces: printPieces,
 			getSizes: () => sketch.sizeSettings.sizes.map(({ id, name }) => ({ id, name })),
+			getViews: () => ({
+				word: sketch.viewSettings.word,
+				views: sketch.viewSettings.views.map(({ id, name }) => ({ id, name })),
+			}),
 			legend: sizeIds => sizeLegend(sketch, sizeIds),
 			getLayouts: () => sketch.printLayouts,
 			setLayouts: layouts => {

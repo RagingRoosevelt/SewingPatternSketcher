@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Vec2 } from '../src/math/vector';
 import { SketchDocument } from '../src/model/sketch';
-import { entityViews, hiddenViews, isHiddenByView, readViewSettings } from '../src/model/views';
+import { setPieceViews } from '../src/model/pieceOperations';
+import { entityViews, hiddenViews, isHiddenByView, outsideViews, readViewSettings } from '../src/model/views';
 
 const settings = () =>
 	readViewSettings({
@@ -54,5 +55,24 @@ describe('views', () => {
 			reopened.viewSettings.views.map(v => v.name),
 			['A', 'B']
 		);
+	});
+
+	it('puts pieces in views and leaves out what no chosen view has when printing', () => {
+		const sketch = new SketchDocument();
+		sketch.setViewSettings(settings());
+		const id = sketch.pieces[0].id;
+		setPieceViews(sketch, id, ['b']);
+		assert.deepEqual(sketch.pieces[0].views, ['b']);
+		assert.equal(outsideViews(sketch.pieces[0], sketch.viewSettings, ['a']), true);
+		setPieceViews(sketch, id, ['a', 'b']);
+		assert.equal(sketch.pieces[0].views, undefined, 'every view is the default');
+
+		const p1 = sketch.addPoint(new Vec2(0, 0)).id;
+		const p2 = sketch.addPoint(new Vec2(10, 0)).id;
+		const line = sketch.addLine(p1, p2).id;
+		sketch.setEntityViews([line], ['a']);
+		const hidden = sketch.hiddenIdsWhere(e => outsideViews(e, sketch.viewSettings, ['b']));
+		assert.deepEqual([...hidden].sort(), [line, p1, p2].sort());
+		assert.equal(sketch.hiddenIdsWhere(e => outsideViews(e, sketch.viewSettings, ['a'])).size, 0);
 	});
 });
