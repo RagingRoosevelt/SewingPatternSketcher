@@ -14,12 +14,13 @@
 			"const": "svg-sketcher"
 		},
 		"version": {
-			"description": "SKETCH_FILE_VERSION in src/model/io/fileLoader.ts (currently 3). The loader upgrades older files one version at a time: 2 (a legacy number for the version 1 format) to 1, and 1 to 3. Fields marked x-since appear only from that version on.",
+			"description": "SKETCH_FILE_VERSION in src/model/io/fileLoader.ts (currently 5). The loader upgrades older files one version at a time: 2 (a legacy number for the version 1 format) to 1, 1 to 3, 3 to 4 and 4 to 5. Fields marked x-since appear only from that version on.",
 			"enum": [
 				1,
 				2,
 				3,
-				4
+				4,
+				5
 			]
 		},
 		"generator": {
@@ -98,6 +99,10 @@
 		"sizeSettings": {
 			"$ref": "#/$defs/sizeSettings",
 			"x-since": 4
+		},
+		"viewSettings": {
+			"$ref": "#/$defs/viewSettings",
+			"x-since": 5
 		},
 		"pieces": {
 			"description": "PCE-1. Every pattern piece, in list order. The active piece's geometry is snapshot; each other piece carries its own. Absent: one piece holding snapshot.",
@@ -309,6 +314,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -350,6 +363,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -385,6 +406,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -431,6 +460,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -469,6 +506,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -518,6 +563,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -567,6 +620,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -679,6 +740,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -744,6 +813,14 @@
 						"type": "string"
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views this element is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -2182,6 +2259,14 @@
 						}
 					},
 					"x-since": 4
+				},
+				"views": {
+					"description": "VIEW-2. Ids of the views the piece is in. Absent or empty: every view.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"x-since": 5
 				}
 			}
 		},
@@ -2755,6 +2840,55 @@
 							"type": "number"
 						}
 					}
+				}
+			}
+		},
+		"viewSettings": {
+			"description": "VIEW-1, VIEW-3, VIEW-5. The project's views and how the editor shows them. Absent: no views, and the word View.",
+			"type": "object",
+			"properties": {
+				"views": {
+					"description": "Views in order.",
+					"type": "array",
+					"items": {
+						"type": "object",
+						"required": [
+							"id",
+							"name",
+							"color"
+						],
+						"properties": {
+							"id": {
+								"type": "string",
+								"minLength": 1
+							},
+							"name": {
+								"type": "string"
+							},
+							"color": {
+								"type": "string",
+								"pattern": "^#[0-9a-fA-F]{6}$"
+							}
+						}
+					}
+				},
+				"active": {
+					"description": "Id of the view being edited.",
+					"type": [
+						"string",
+						"null"
+					]
+				},
+				"hidden": {
+					"description": "Ids of views whose elements are not drawn; the active view is always drawn.",
+					"type": "array",
+					"items": {
+						"type": "string"
+					}
+				},
+				"word": {
+					"description": "The word for a view: View, Version, Variation, or the user's own.",
+					"type": "string"
 				}
 			}
 		}

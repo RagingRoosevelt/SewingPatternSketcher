@@ -52,6 +52,7 @@ import {
 	withPieceSketch,
 } from './model/pieceOperations';
 import { artworkSvg, buildSketchArtwork } from './model/io/svgIO';
+import { readViewSettings } from './model/views';
 import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
@@ -971,6 +972,7 @@ function initApp(options: SketcherOptions): void {
 		sketch.pieces = fresh.pieces;
 		sketch.activePieceId = fresh.activeId;
 		sketch.setSizeSettings(EMPTY_SIZE_SETTINGS);
+		sketch.setViewSettings(readViewSettings(undefined));
 		prepareProject();
 		markSaved();
 		updateUndoRedoButtons();

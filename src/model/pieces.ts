@@ -27,6 +27,8 @@ export interface PieceRecord {
 	ghosts?: PieceGhost[];
 	/** How the sizes print as layout elements (PCE-11); absent: all sizes together, nested. */
 	sizeGroups?: SizeGroup[];
+	/** Views the piece is in (VIEW-2); absent means every view. Not `view`, the saved pan and zoom. */
+	views?: string[];
 }
 
 /** Sizes that print together as one layout element, each moved within it (PCE-11). */
@@ -97,6 +99,8 @@ export function readPieces(raw: unknown, activeId: unknown): { pieces: PieceReco
 			...(r.snapshot && typeof r.snapshot === 'object' && { snapshot: r.snapshot as SketchSnapshot }),
 			...(Array.isArray(r.ghosts) && { ghosts: readGhosts(r.ghosts) }),
 			...(Array.isArray(r.sizeGroups) && { sizeGroups: readSizeGroups(r.sizeGroups) }),
+			...(Array.isArray(r.views) &&
+				r.views.length && { views: r.views.filter((v): v is string => typeof v === 'string') }),
 		});
 	}
 	// A ghost shows another piece that exists.

@@ -36,6 +36,7 @@ export function withPieceSketch<T>(
 	// A new sketch resets the global display settings; keep the project's.
 	scratch.setDisplaySettings(sketch.displaySettings);
 	scratch.setSizeSettings(sketch.sizeSettings);
+	scratch.setViewSettings(sketch.viewSettings);
 	scratch.restoreSnapshot(snapshot);
 	recomputeParametersAndConstraints(scratch);
 	return fn(scratch);

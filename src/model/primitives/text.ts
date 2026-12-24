@@ -36,6 +36,8 @@ export interface TextSnapshot {
 	id: string;
 	/** Sizes the text is on (SIZ-2); absent means every size. */
 	sizes?: string[];
+	/** Views the text is in (VIEW-2); absent means every view. */
+	views?: string[];
 	mode: 'text' | 'text_on_path';
 	text: string;
 	fontFamily: string;
@@ -59,6 +61,7 @@ export class SketchText implements IInspectable {
 	readonly type = 'text' as const;
 	id: string;
 	sizes?: string[];
+	views?: string[];
 	mode: 'text' | 'text_on_path';
 	text: string;
 	fontFamily: string;
@@ -83,6 +86,7 @@ export class SketchText implements IInspectable {
 	constructor(data: Omit<TextSnapshot, 'type'>) {
 		this.id = data.id;
 		if (data.sizes?.length) this.sizes = [...data.sizes];
+		if (data.views?.length) this.views = [...data.views];
 		this.mode = data.mode;
 		this.text = data.text;
 		this.fontFamily = data.fontFamily ?? 'Arial';
@@ -129,6 +133,7 @@ export class SketchText implements IInspectable {
 			targetPrimitiveId: this.targetPrimitiveId,
 			targetPrimitiveType: this.targetPrimitiveType,
 			...(this.sizes?.length && { sizes: [...this.sizes] }),
+			...(this.views?.length && { views: [...this.views] }),
 		};
 	}
 

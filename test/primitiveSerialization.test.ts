@@ -150,7 +150,7 @@ describe('Primitive snapshot serialization', () => {
 		assert.equal(findSketchRegions(sketch).length, 0);
 
 		const svg = sketch.exportSVG(undefined, 1, { strokeWidth: 1 });
-		assert.match(svg, /"format": "svg-sketcher",\s*"version": 4,/);
+		assert.match(svg, /"format": "svg-sketcher",\s*"version": 5,/);
 		assert.match(svg, /<g id="centerlines"/);
 		assert.match(svg, /<g id="hidden-lines"[^>]*stroke-dasharray="5 3">\s*<path /);
 		assert.match(svg, /<g id="phantom-lines"[^>]*stroke-dasharray="12 4 2 4 2 4">\s*<circle /);
@@ -169,9 +169,9 @@ describe('Primitive snapshot serialization', () => {
 		assert.equal(reopened.circles.get(phantom.id)?.lineType, 'phantom');
 		assert.equal(reopened.lines.get(cut.id)?.lineType, 'cutting_plane');
 
-		assert.equal(reopened.importSVG(svg.replace('"version": 4', '"version": 2')).success, true);
-		assert.match(reopened.exportSVG(), /"version": 4,/);
-		assert.deepEqual(reopened.importSVG(svg.replace('"version": 4', '"version": 99')), {
+		assert.equal(reopened.importSVG(svg.replace('"version": 5', '"version": 2')).success, true);
+		assert.match(reopened.exportSVG(), /"version": 5,/);
+		assert.deepEqual(reopened.importSVG(svg.replace('"version": 5', '"version": 99')), {
 			success: false,
 			error: 'Unsupported Sketcher SVG version 99',
 		});

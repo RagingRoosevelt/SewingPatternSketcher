@@ -490,7 +490,7 @@ them: an element can be on size M and in View B.
 - **VIEW-5 The word.** Project Settings chooses the word the app uses for views: View, Version,
   Variation, or the user's own. It names them in the header picker, the settings, the inspector,
   the pieces panel and the print dialog.
-- **VIEW-6 File.** Views add optional fields to the file payload: the project's view settings and
+- **VIEW-6 File.** File version 5. Views add optional fields to the file payload: the project's view settings and
   a view list on pieces and elements. Files without them open with no views.
 
 Open: per-view parameter values (for example a different `length` per view), like per-size
