@@ -14,6 +14,7 @@ export class BreakTool extends BaseTool {
 		const candidate = getTrimCandidate(target, allCurves, e.world);
 		if (!candidate || candidate.isWholeEntity) return;
 
+		if (this.ctx.confirmProjectedRemoval?.([target.id]) === false) return;
 		this.ctx.sketch.beginTransaction();
 		executeBreak(this.ctx.sketch, candidate);
 		this.ctx.sketch.commitTransaction();

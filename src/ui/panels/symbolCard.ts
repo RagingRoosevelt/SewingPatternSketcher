@@ -1,5 +1,12 @@
 import type { SketchDocument } from '../../model/sketch';
-import { SYMBOL_LABELS, symbolOf, updateSymbol, type PatternSymbol } from '../../model/symbols';
+import {
+	DEFAULT_LABEL,
+	notchLook,
+	SYMBOL_LABELS,
+	symbolOf,
+	updateSymbol,
+	type PatternSymbol,
+} from '../../model/symbols';
 import { formatLength, lengthSuffix } from '../../model/units';
 import { escapeHtml } from './inspector/inlineValueControl';
 import { selectedSizedIds } from './sizeMembership';
@@ -22,16 +29,19 @@ export function renderSymbolCard(sketch: SketchDocument): string {
 	const rows: string[] = [];
 	if ('lineId' in symbol) {
 		rows.push(
-			`<label class="symbol-row">Label <input type="text" data-symbol-key="label" value="${escapeHtml(symbol.label ?? '')}" placeholder="${symbol.type === 'place_on_fold' ? 'Place on fold' : symbol.type === 'lengthen' ? 'Lengthen or shorten here' : 'None'}" /></label>`
+			// Without a label of its own it prints the project graphic's wording, else the type's (SYM-14).
+			`<label class="symbol-row">Label <input type="text" data-symbol-key="label" value="${escapeHtml(symbol.label ?? '')}" placeholder="${escapeHtml(sketch.customSymbols[symbol.type]?.label?.text ?? DEFAULT_LABEL[symbol.type] ?? 'None')}" /></label>`
 		);
 		if (symbol.type === 'buttonhole') rows.push(check('keyhole', 'Keyhole (bar at one end)', symbol.keyhole));
 		if (symbol.type === 'place_on_fold') rows.push(check('side', 'Bracket on the other side', symbol.side === -1));
 	} else if ('pointId' in symbol) {
 		if (symbol.type === 'notch') {
+			const look = notchLook(symbol);
 			rows.push(
 				`<label class="symbol-row">Count <select data-symbol-key="count">${[1, 2, 3].map(n => option(String(n), String(n), String(symbol.count ?? 1))).join('')}</select></label>`,
-				`<label class="symbol-row">Style <select data-symbol-key="notchStyle">${option('triangle_out', 'Triangle, outward', symbol.notchStyle)}${option('triangle_in', 'Triangle, inward', symbol.notchStyle)}${option('slit', 'Slit', symbol.notchStyle)}</select></label>`,
-				check('side', 'Flip out and in', symbol.side === -1)
+				`<label class="symbol-row">Style <select data-symbol-key="notchStyle">${option('triangle', 'Triangle', look.shape)}${option('slit', 'Slit', look.shape)}${option('slot', 'Slot', look.shape)}</select></label>`,
+				// The one control for which way it goes: across its edge, out of the piece or into it.
+				`<div class="symbol-row">Direction: ${look.direction === 'out' ? 'out of the piece' : 'into the piece'} <button type="button" class="btn-header" data-notch-flip title="Point the notch the other way across its edge">Flip direction</button></div>`
 			);
 		} else if (symbol.type === 'button') {
 			rows.push(
@@ -57,6 +67,12 @@ export function bindSymbolCard(container: HTMLElement, sketch: SketchDocument): 
 	if (!card) return;
 	const id = card.getAttribute('data-symbol-id')!;
 	card.addEventListener('keydown', e => e.stopPropagation());
+	// Flips a notch between pointing out of the piece and into it (SYM-5).
+	card.querySelector('[data-notch-flip]')?.addEventListener('click', () => {
+		const symbol = sketch.symbols.get(id);
+		if (symbol && 'pointId' in symbol)
+			updateSymbol(sketch, id, { notchDirection: notchLook(symbol).direction === 'out' ? 'in' : 'out' });
+	});
 	card.addEventListener('change', e => {
 		const target = e.target as HTMLInputElement | HTMLSelectElement;
 		const key = target.dataset.symbolKey;
@@ -69,7 +85,14 @@ export function bindSymbolCard(container: HTMLElement, sketch: SketchDocument): 
 		else if (key === 'keyhole' || key === 'flip') change = { [key]: checked };
 		else if (key === 'side') change = { side: checked ? -1 : 1 };
 		else if (key === 'count') change = { count: Number(value) };
-		else if (key === 'diameter') {
+		else if (key === 'notchStyle') {
+			// A notch keeps its direction when its shape changes (SYM-5).
+			const symbol = sketch.symbols.get(id);
+			change = {
+				notchStyle: value,
+				...(symbol && 'pointId' in symbol ? { notchDirection: notchLook(symbol).direction } : {}),
+			};
+		} else if (key === 'diameter') {
 			const entry = sketch.resolveEntry(value, 'length');
 			if (!entry.isValid || !(entry.value! > 0)) return;
 			change = { diameter: entry.value };

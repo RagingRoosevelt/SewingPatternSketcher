@@ -1,0 +1,2 @@
+# The build image copies nothing from the repo: the Makefile mounts it at /app.
+*

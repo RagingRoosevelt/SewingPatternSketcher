@@ -4,7 +4,7 @@ import { changelogHtml, renderMarkdown } from './markdown';
 
 export type HelpPage = 'about' | 'changelog' | 'roadmap';
 
-const ABOUT = `# Sewing Pattern Sketcher
+const ABOUT = `# Prunus Domestic Sewing Pattern CAD
 
 Draft sewing patterns that stay editable: dimensions, constraints and named measurements keep a
 pattern in shape as you change it, for every size at once. It runs in your browser, works offline,

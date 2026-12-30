@@ -14,6 +14,7 @@ export class TrimTool extends BaseTool {
 		const candidate = getTrimCandidate(target, allCurves, e.world);
 		if (!candidate) return;
 
+		if (this.ctx.confirmProjectedRemoval?.([target.id]) === false) return;
 		this.ctx.sketch.beginTransaction();
 		executeTrim(this.ctx.sketch, candidate);
 		this.ctx.sketch.commitTransaction();

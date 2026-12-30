@@ -6,7 +6,8 @@ import {
 import { formatLength, isLengthField, lengthSuffix } from '../../../model/units';
 import type { InspectorContext, ISidebarPanel } from '../inspector/types';
 import type { BaseConstraint } from '../../../solver/constraints/base';
-import type { ConstraintType } from '../../../solver/types';
+import type { ConstraintType, IConstraint } from '../../../solver/types';
+import { canBeReference, setDimensionReference } from '../../dimensionReference';
 import type {
 	ConstraintPanelOptions,
 	ConstraintSegmentedControl,
@@ -169,6 +170,7 @@ export class ConstraintPanel implements ISidebarPanel {
 				} else {
 					paramsInnerHtml += renderInlineValueControl(this.createDimensionControlOptions(context, dim));
 				}
+				paramsInnerHtml += this.renderReferenceToggle();
 			}
 		}
 
@@ -225,8 +227,33 @@ export class ConstraintPanel implements ISidebarPanel {
 		`;
 	}
 
+	/** Imposed or reference (CON-4), for a dimension that can be either. */
+	private renderReferenceToggle(): string {
+		const c = this.options.constraint as unknown as IConstraint;
+		if (!canBeReference(c)) return '';
+		const option = (reference: boolean, label: string) => {
+			const active = !!c.isReference === reference;
+			return `<button type="button" class="seg-btn insp-reference-btn ${active ? 'active' : ''}" data-reference="${reference}" aria-pressed="${active}">${label}</button>`;
+		};
+		return `
+			<div class="pattern-param-row">
+				<label class="pattern-param-label">Dimension</label>
+				<div class="pattern-segmented-control" role="group" aria-label="Dimension imposed or reference">
+					${option(false, 'Imposed')}${option(true, 'Reference')}
+				</div>
+			</div>
+		`;
+	}
+
 	bindEvents(container: HTMLElement, context: InspectorContext): void {
 		const c = this.options.constraint;
+
+		container.querySelectorAll<HTMLButtonElement>('.insp-reference-btn').forEach(btn => {
+			btn.addEventListener('click', () => {
+				setDimensionReference(context.sketch, c.id, btn.dataset.reference === 'true');
+				context.requestRender?.();
+			});
+		});
 
 		// Delete button event
 		if (this.options.deleteButton) {

@@ -1,5 +1,12 @@
 import { DEFAULT_PRINT_SETTINGS, assemblyHelp, readPrintSettings, type PrintSettings } from '../model/print/layout';
-import { buildPrintPdf, joinsNeeded, planPrint, type PrintLayers } from '../model/print/pdf';
+import {
+	buildPrintPdf,
+	constructionOffPages,
+	drawnViewBox,
+	joinsNeeded,
+	planLayoutPrint,
+	type PrintLayers,
+} from '../model/print/pdf';
 import {
 	activeLayout,
 	composeLayoutArtwork,
@@ -10,6 +17,7 @@ import {
 	type PrintLayouts,
 } from '../model/print/printLayouts';
 import type { LayoutPiece } from './printLayoutsDialog';
+import type { SizeStyle } from '../model/print/infoBox';
 
 /** What the print dialog prints from; layouts are edited in the layout editor (PRJ-5). */
 export interface PrintSource {
@@ -20,6 +28,8 @@ export interface PrintSource {
 	getViews(): { word: string; views: Array<{ id: string; name: string }> };
 	/** The first page's legend naming the sizes' line styles (SIZ-5). */
 	legend(sizeIds: readonly string[]): string;
+	/** The chosen sizes' names, colors and line styles, for the pattern info box (PRJ-7). */
+	sizeStyles(sizeIds: readonly string[]): SizeStyle[];
 	getLayouts(): PrintLayouts;
 	setLayouts(layouts: PrintLayouts): void;
 	getSettings(): PrintSettings;
@@ -30,6 +40,16 @@ export interface PrintSource {
 
 /** The page size choice that prints full size, whatever layouts exist. */
 const FULL = '__full__';
+
+/** The drawing line types Draw offers (PRT-1), sewing lines first. */
+const PRINT_LINE_TYPES: ReadonlyArray<[PrintSettings['lineTypes'][number], string]> = [
+	['fold', 'Fold lines'],
+	['stitch', 'Stitch lines'],
+	['centerline', 'Centerlines'],
+	['hidden', 'Hidden lines'],
+	['phantom', 'Phantom lines'],
+	['cutting_plane', 'Cutting plane lines'],
+];
 
 export function printDialogMarkup(): string {
 	const check = (name: string, label: string, value = 'on') =>
@@ -50,6 +70,7 @@ export function printDialogMarkup(): string {
 							${check('regions', 'Region fills')}
 							${check('dimensions', 'Dimensions and angles')}
 							${check('construction', 'Construction lines')}
+							${PRINT_LINE_TYPES.map(([type, label]) => check('lineTypes', label, type)).join('')}
 						</fieldset>
 						<fieldset data-poster>
 							<legend>On the pages</legend>
@@ -79,6 +100,7 @@ export function printDialogMarkup(): string {
 							<p class="print-caption" id="print-caption" aria-live="polite"></p>
 							<button type="button" class="btn-header" id="btn-print-arrange">Arrange pieces…</button>
 						</div>
+						<div class="trace-warning-banner" id="print-warning" role="alert" hidden></div>
 						<iframe class="print-preview" id="print-preview" title="PDF preview"></iframe>
 						<p class="print-help" id="print-help"></p>
 					</div>
@@ -109,6 +131,7 @@ export function bindPrintDialog(
 	const input = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
 	const noLayouts = dialog.querySelector<HTMLElement>('#print-no-layouts')!;
 	const arrangeButton = dialog.querySelector<HTMLButtonElement>('#btn-print-arrange')!;
+	const warning = dialog.querySelector<HTMLElement>('#print-warning')!;
 	let pieces: LayoutPiece[] = [];
 	let chosen = new Set<string>();
 	let sizes: Array<{ id: string; name: string }> = [];
@@ -132,13 +155,19 @@ export function bindPrintDialog(
 		const l = tiled();
 		return l ? layoutPrintSettings(l, base) : { ...base, mode: 'full' };
 	};
-	const artwork = () =>
-		composeLayoutArtwork(
+	const artwork = () => {
+		const composed = composeLayoutArtwork(
 			activeLayout(layouts) ?? newLayout('letter'),
 			pieces.filter(p => chosen.has(p.id))
 		);
+		// Full size is one page as big as what it draws; tiled pages stay as the layout sets them (PRJ-5).
+		return tiled() ? composed : { ...composed, viewBox: drawnViewBox(composed) };
+	};
 	const size = () => pageSize(layouts, tiled()?.pageId ?? 'letter');
-	const plan = () => (chosen.size ? planPrint(artwork(), settings(), size()) : null);
+	// The pattern info box and the printed sizes' styles (PRJ-7): its page prints, even one no piece is on.
+	const infoFor = () => ({ info: layouts.info, sizes: source.sizeStyles(sizeIds()) });
+	const laidOut = () => planLayoutPrint(artwork(), settings(), size(), infoFor());
+	const plan = () => (chosen.size ? laidOut().plan : null);
 
 	// The marks and labels on the pages; the layout itself is set in the layout editor.
 	const readMarks = () => {
@@ -174,6 +203,9 @@ export function bindPrintDialog(
 		form.querySelectorAll<HTMLInputElement>('[name="marks"]').forEach(el => {
 			el.checked = s.marks.includes(el.value as PrintSettings['marks'][number]);
 		});
+		form.querySelectorAll<HTMLInputElement>('[name="lineTypes"]').forEach(el => {
+			el.checked = s.lineTypes.includes(el.value as PrintSettings['lineTypes'][number]);
+		});
 		const checks = (items: Array<{ id: string; name: string }>, on: Set<string>, key: 'piece' | 'size' | 'view') =>
 			items.map(item => {
 				const label = document.createElement('label');
@@ -203,12 +235,21 @@ export function bindPrintDialog(
 		help.textContent = assemblyHelp(s);
 		const p = plan();
 		downloadButton.disabled = !p;
+		warning.hidden = true;
 		if (!p) {
 			caption.textContent = chosen.size ? 'The margins leave no room on the page.' : 'Choose a piece to print.';
 			return;
 		}
 		const L = p.layout;
-		const count = joinsNeeded(artwork(), L).count;
+		// Construction lines never place a piece or add a page, so they can run off the pages (PRJ-5).
+		const off = tiled() ? constructionOffPages(laidOut().art, L) : [];
+		if (off.length) {
+			const names = off.map(id => pieces.find(piece => piece.id === id)?.name ?? id);
+			const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+			warning.textContent = `Construction lines on ${list} run off the printed pages, so part of them won't print. Move ${names.length > 1 ? 'those pieces' : 'that piece'} in Arrange pieces… to make room.`;
+			warning.hidden = false;
+		}
+		const count = joinsNeeded(laidOut().art, L).count;
 		const across =
 			count === 1
 				? '1 page'
@@ -225,7 +266,7 @@ export function bindPrintDialog(
 		buildTimer = window.setTimeout(async () => {
 			if (!plan()) return;
 			try {
-				const pdf = await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds()));
+				const pdf = await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds()), infoFor());
 				if (token !== buildToken) return;
 				if (previewUrl) URL.revokeObjectURL(previewUrl);
 				previewUrl = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
@@ -281,9 +322,17 @@ export function bindPrintDialog(
 			refresh();
 			return;
 		}
-		if (target.name === 'regions' || target.name === 'dimensions' || target.name === 'construction') {
+		if (
+			target.name === 'regions' ||
+			target.name === 'dimensions' ||
+			target.name === 'construction' ||
+			target.name === 'lineTypes'
+		) {
 			// What is drawn is the project's choice, the same for every page size.
-			base = { ...base, [target.name]: (target as HTMLInputElement).checked };
+			base =
+				target.name === 'lineTypes'
+					? { ...base, lineTypes: readPrintSettings({ lineTypes: new FormData(form).getAll('lineTypes') }).lineTypes }
+					: { ...base, [target.name]: (target as HTMLInputElement).checked };
 			source.setSettings(base);
 			pieces = loadPieces();
 			refresh();
@@ -321,7 +370,7 @@ export function bindPrintDialog(
 		e.preventDefault();
 		if (!plan()) return;
 		try {
-			download(await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds())));
+			download(await buildPrintPdf(artwork(), settings(), size(), source.legend(sizeIds()), infoFor()));
 		} catch (error) {
 			showError(error instanceof Error ? error.message : 'Could not build the PDF');
 		}

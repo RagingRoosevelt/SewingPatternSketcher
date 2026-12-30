@@ -20,6 +20,7 @@ import {
 	findConstraintNear,
 	findLineNear,
 	findPointNear,
+	findPointSymbolNear,
 	findSelectableEntityNear,
 	findTextNear,
 } from '../../hitTesting';
@@ -99,7 +100,7 @@ export class SelectTool extends BaseTool {
 	}
 
 	override getHoverTargetOptions(): FindHoverTargetOptions {
-		return { allowSplineHandles: true, allowAxes: false, allowOrigin: false };
+		return { allowSplineHandles: true, allowAxes: false, allowOrigin: false, allowPointSymbols: true };
 	}
 
 	override cancel(): void {
@@ -406,8 +407,14 @@ export class SelectTool extends BaseTool {
 				| undefined;
 
 			const nearPoint = type !== 'constraint' ? findPointNear(host.sketch, host.viewport, screen) : null;
+			// A notch, button or cut line is picked by its drawing, which picks its point (SYM-5, 6, 12).
+			const nearSymbol =
+				!nearPoint && type !== 'constraint' ? findPointSymbolNear(host.sketch, host.viewport, screen) : null;
 			if (nearPoint) {
 				id = nearPoint.id;
+				type = 'point';
+			} else if (nearSymbol) {
+				id = nearSymbol.pointId;
 				type = 'point';
 			} else if (!type) {
 				if (snap && !snap.reference && snap.type === 'point' && snap.id) {

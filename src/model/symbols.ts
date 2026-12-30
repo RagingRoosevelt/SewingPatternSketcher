@@ -1,7 +1,7 @@
 import { getParamAtPoint, getPointAtParam } from '../math/intersection';
 import { Vec2, type XY } from '../math/vector';
 import type { SketchDocument } from './sketch';
-import { lineGraphicMap, mapPath, pointGraphicMap, type CustomSymbolGraphic, type GraphicMap } from './customSymbols';
+import { drawCustomGraphic, type CustomSymbolGraphic } from './customSymbols';
 
 /** Symbols drawn along a construction line they hold; the solver constrains the line (SYM-3, 4, 7, 8). */
 export type LineSymbolType = 'grainline' | 'place_on_fold' | 'buttonhole' | 'lengthen';
@@ -20,15 +20,31 @@ export interface LineSymbol {
 	side?: 1 | -1;
 }
 
+/** A notch's shape (SYM-5): a triangle, a slit line, or a slot 2 mm wide. */
+export type NotchShape = 'triangle' | 'slit' | 'slot';
+export type NotchDirection = 'out' | 'in';
+
+/** A notch's shape and direction, reading the older combined styles (before version 6). */
+export function notchLook(symbol: PointSymbol): { shape: NotchShape; direction: NotchDirection } {
+	const style = symbol.notchStyle ?? 'triangle';
+	const shape: NotchShape = style === 'triangle_out' || style === 'triangle_in' ? 'triangle' : style;
+	const direction =
+		symbol.notchDirection ??
+		(style === 'triangle_in' ? 'in' : style === 'triangle_out' || shape === 'triangle' ? 'out' : 'in');
+	return { shape, direction };
+}
+
 export interface PointSymbol {
 	id: string;
 	type: PointSymbolType;
 	pointId: string;
 	/** The edge the point sits on, which gives the symbol its direction. */
 	curveId?: string;
-	/** Notches: how many, and their style. */
+	/** Notches: how many, and their shape. Files before version 6 hold "triangle_out" or "triangle_in". */
 	count?: 1 | 2 | 3;
-	notchStyle?: 'triangle_out' | 'triangle_in' | 'slit';
+	notchStyle?: NotchShape | 'triangle_out' | 'triangle_in';
+	/** Notches: out of the piece or into it; absent: a triangle points out, a slit or slot cuts in. */
+	notchDirection?: NotchDirection;
 	/** Which side of the edge is out of the piece: 1 left of the edge's direction, -1 right. */
 	side?: 1 | -1;
 	/** Buttons: diameter in mm. */
@@ -73,7 +89,8 @@ export const SYMBOL_LABELS: Record<PatternSymbol['type'], string> = {
 	dart: 'Dart',
 };
 
-const DEFAULT_LABEL: Partial<Record<LineSymbolType, string>> = {
+/** The wording a line symbol prints when it has no label of its own (SYM-4, SYM-8). */
+export const DEFAULT_LABEL: Partial<Record<LineSymbolType, string>> = {
 	place_on_fold: 'Place on fold',
 	lengthen: 'Lengthen or shorten here',
 };
@@ -111,6 +128,9 @@ const BAR = 3;
 const NOTCH_DEPTH = 3;
 const NOTCH_HALF = 1.25;
 const NOTCH_GAP = 2.5;
+const SLOT_WIDTH = 2;
+/** A slot notch runs well into the seam allowance: longer than a triangle or slit. */
+const SLOT_LENGTH = 10;
 const FOLD_BRACKET = 8;
 const LENGTHEN_GAP = 2;
 const SCISSORS = 8;
@@ -179,35 +199,6 @@ const angleOf = (dir: V) => (-Math.atan2(dir.y, dir.x) * 180) / Math.PI;
 // Text reads left to right or bottom to top, never upside down.
 const readable = (dir: V) => (dir.x < -1e-9 || (Math.abs(dir.x) < 1e-9 && dir.y < 0) ? dir.scale(-1) : dir);
 
-/** A symbol drawn with the project's graphic for its type (SYM-13), through a map onto the pattern. */
-function customGraphic(
-	g: CustomSymbolGraphic,
-	map: GraphicMap,
-	label: string | undefined,
-	labelAngle: (angle: number) => number
-): SymbolGraphic {
-	const out: SymbolGraphic = { paths: [], texts: [], extent: [] };
-	for (const p of g.paths) {
-		const d = mapPath(p.d, map);
-		if (p.fill) out.paths.push({ d, fill: true });
-		if (p.stroke) out.paths.push({ d });
-	}
-	const [x, y, w, h] = g.box;
-	for (const corner of [
-		[x, y],
-		[x + w, y],
-		[x, y + h],
-		[x + w, y + h],
-	] as Array<[number, number]>) {
-		out.extent.push(map(corner));
-	}
-	if (label && g.label) {
-		const [lx, ly] = map(g.label.at);
-		out.texts.push({ x: f(lx), y: f(ly), angle: f(labelAngle(g.label.angle)), text: label, size: LABEL });
-	}
-	return out;
-}
-
 function lineGraphic(sketch: SketchDocument, symbol: LineSymbol): SymbolGraphic | null {
 	const line = sketch.lines.get(symbol.lineId);
 	const a = line && sketch.points.get(line.p1Id);
@@ -223,8 +214,11 @@ function lineGraphic(sketch: SketchDocument, symbol: LineSymbol): SymbolGraphic 
 	const label = symbol.label ?? DEFAULT_LABEL[symbol.type];
 	const custom = sketch.customSymbols[symbol.type];
 	if (custom) {
-		const along = angleOf(readable(dir));
-		return customGraphic(custom, lineGraphicMap(custom, down(p1), down(p2), symbol.side === -1), label, () => along);
+		// The project's graphic for the type (SYM-13), stretched along the line (SYM-14); a symbol
+		// without a label of its own prints the graphic's wording, else the type's.
+		const place = { p1: down(p1), p2: down(p2), mirror: symbol.side === -1 };
+		const text = symbol.label ?? custom.label?.text ?? DEFAULT_LABEL[symbol.type];
+		return drawCustomGraphic(custom, place, text ? { text, size: LABEL } : undefined);
 	}
 	const g: SymbolGraphic = { paths: [], texts: [], extent: [down(p1), down(p2)] };
 	const text = (at: V, along: V) => {
@@ -260,6 +254,20 @@ function lineGraphic(sketch: SketchDocument, symbol: LineSymbol): SymbolGraphic 
 	return g;
 }
 
+/** How wide a custom notch graphic prints along the edge, in mm: across its direction. */
+function customNotchWidth(g: CustomSymbolGraphic): number {
+	const d = ((g.direction ?? 0) * Math.PI) / 180;
+	const [ex, ey] = [-Math.sin(d), Math.cos(d)];
+	const [x, y, w, h] = g.box;
+	const along = [
+		[x, y],
+		[x + w, y],
+		[x, y + h],
+		[x + w, y + h],
+	].map(([px, py]) => px * ex + py * ey);
+	return (Math.max(...along) - Math.min(...along)) * g.mmPerUnit;
+}
+
 function pointGraphic(sketch: SketchDocument, symbol: PointSymbol, buttonStyle: ButtonStyle): SymbolGraphic | null {
 	const pt = sketch.points.get(symbol.pointId);
 	if (!pt) return null;
@@ -268,11 +276,30 @@ function pointGraphic(sketch: SketchDocument, symbol: PointSymbol, buttonStyle: 
 	const out = new V(-dir.y, dir.x).scale(symbol.side ?? 1);
 	const custom = sketch.customSymbols[symbol.type];
 	if (custom) {
-		// Notches point out of the piece, scissors along the edge, buttons upright.
-		const towards =
-			symbol.type === 'notch' ? out : symbol.type === 'scissors' ? (symbol.flip ? dir.scale(-1) : dir) : new V(1, 0);
-		const rot = (Math.atan2(-towards.y, towards.x) * 180) / Math.PI - (custom.direction ?? 0);
-		return customGraphic(custom, pointGraphicMap(custom, down(at), [towards.x, -towards.y]), undefined, a => a + rot);
+		if (symbol.type === 'notch') {
+			// A notch drawn on the piece's side is drawn as it is for a notch into the piece and mirrored
+			// across the edge for one pointing out; an older one turns the way the notch points (SYM-5).
+			const outward = notchLook(symbol).direction === 'out';
+			const towards = custom.pieceSide || !outward ? out.scale(-1) : out;
+			const mirror = !!custom.pieceSide && outward;
+			// A double or triple notch repeats the graphic side by side along the edge, as wide apart as it is.
+			const count = symbol.count ?? 1;
+			const gap = Math.max(NOTCH_GAP, customNotchWidth(custom));
+			const g: SymbolGraphic = { paths: [], texts: [], extent: [] };
+			for (let i = 0; i < count; i++) {
+				const c = at.add(dir.scale((i - (count - 1) / 2) * gap));
+				const one = drawCustomGraphic(custom, { at: down(c), dir: [towards.x, -towards.y], mirror });
+				g.paths.push(...one.paths);
+				g.texts.push(...one.texts);
+				g.extent.push(...one.extent);
+			}
+			return g;
+		}
+		// Scissors point along the edge, buttons stand upright.
+		const towards = symbol.type === 'scissors' ? (symbol.flip ? dir.scale(-1) : dir) : new V(1, 0);
+		// A button's graphic scales with its diameter (SYM-14).
+		const diameter = symbol.type === 'button' ? (symbol.diameter ?? 15) : undefined;
+		return drawCustomGraphic(custom, { at: down(at), dir: [towards.x, -towards.y], diameter });
 	}
 	const g: SymbolGraphic = { paths: [], texts: [], extent: [down(at)] };
 	if (symbol.type === 'button') {
@@ -300,16 +327,19 @@ function pointGraphic(sketch: SketchDocument, symbol: PointSymbol, buttonStyle: 
 		const count = symbol.count ?? 1;
 		for (let i = 0; i < count; i++) {
 			const c = at.add(dir.scale((i - (count - 1) / 2) * NOTCH_GAP));
-			const style = symbol.notchStyle ?? 'triangle_out';
-			if (style === 'slit') {
-				// A slit is cut into the piece from the edge.
-				g.paths.push({ d: path([c, c.sub(out.scale(NOTCH_DEPTH))]) });
+			const { shape, direction } = notchLook(symbol);
+			const towards = direction === 'out' ? out : out.scale(-1);
+			const tip = c.add(towards.scale(shape === 'slot' ? SLOT_LENGTH : NOTCH_DEPTH));
+			if (shape === 'slit') {
+				g.paths.push({ d: path([c, tip]) });
+			} else if (shape === 'slot') {
+				// Open at the edge: its two sides and its end.
+				const half = dir.scale(SLOT_WIDTH / 2);
+				g.paths.push({ d: path([c.add(half), tip.add(half), tip.sub(half), c.sub(half)]) });
 			} else {
-				const towards = style === 'triangle_out' ? out : out.scale(-1);
-				const tip = c.add(towards.scale(NOTCH_DEPTH));
 				g.paths.push({ d: path([c.add(dir.scale(NOTCH_HALF)), tip, c.sub(dir.scale(NOTCH_HALF))]) });
-				g.extent.push(down(tip));
 			}
+			g.extent.push(down(tip));
 		}
 		g.extent.push(down(at.add(dir.scale(count * NOTCH_GAP))), down(at.sub(dir.scale(count * NOTCH_GAP))));
 	} else {
@@ -457,6 +487,11 @@ export function symbolsMarkup(
 		strokeWidth: number;
 		/** Symbols whose geometry is selected get this class. */
 		selectedClass?: string;
+		/**
+		 * A symbol's own color, from its anchors (its points and lines): given as `--size-color` with
+		 * the class `is-sized`, so the stylesheet can still show it selected.
+		 */
+		colorOf?: (anchorIds: string[]) => string | undefined;
 	}
 ): { markup: string; extent: Array<[number, number]> } {
 	const parts: string[] = [];
@@ -468,8 +503,12 @@ export function symbolsMarkup(
 		const g = symbolGraphic(sketch, symbol, options.buttonStyle);
 		if (!g) continue;
 		extent.push(...g.extent);
-		const cls =
-			options.selectedClass && anchors.some(id => selected.has(id)) ? ` class="${options.selectedClass}"` : '';
+		const color = options.colorOf?.(anchors);
+		const classes = [
+			...(color ? ['is-sized'] : []),
+			...(options.selectedClass && anchors.some(id => selected.has(id)) ? [options.selectedClass] : []),
+		];
+		const cls = `${classes.length ? ` class="${classes.join(' ')}"` : ''}${color ? ` style="--size-color: ${color}"` : ''}`;
 		const shapes = g.paths
 			.map(p =>
 				p.fill
@@ -514,7 +553,10 @@ export function addPointSymbol(
 	const symbol: PointSymbol = { id: sketch.nextId('symbol'), type, pointId, ...options };
 	if (type === 'notch') {
 		symbol.count ??= 1;
-		symbol.notchStyle ??= 'triangle_out';
+		symbol.notchStyle ??= 'triangle';
+		// A new notch points into the piece, whatever its shape; one with no direction saved (an
+		// older file) reads as notchLook says.
+		symbol.notchDirection ??= 'in';
 		symbol.side ??= outSide(sketch, pointId, options.curveId);
 	}
 	sketch.pushHistory();

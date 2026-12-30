@@ -14,6 +14,7 @@ import {
 	type PrintSettings,
 } from '../src/model/print/layout';
 import { buildPrintPdf, joinsNeeded, planPrint, readExportedSvg } from '../src/model/print/pdf';
+import { artworkSvg, buildSketchArtwork } from '../src/model/io/svgIO';
 
 const settings = (overrides: Partial<PrintSettings> = {}): PrintSettings => ({
 	...readPrintSettings(DEFAULT_PRINT_SETTINGS),
@@ -215,5 +216,43 @@ describe('optional print layers (PRT-1)', () => {
 		const strokes = readExportedSvg(svg).drawables.filter(d => d.kind === 'stroke');
 		assert.equal(strokes.length, 2);
 		assert.ok(strokes.some(d => d.kind === 'stroke' && d.dash));
+	});
+
+	it('prints fold and stitch lines by default, and only the line types chosen, without moving pieces', () => {
+		assert.deepEqual(DEFAULT_PRINT_SETTINGS.lineTypes, ['fold', 'stitch']);
+		assert.deepEqual(readPrintSettings({}).lineTypes, ['fold', 'stitch']);
+		assert.deepEqual(readPrintSettings({ lineTypes: ['stitch', 'centerline', 'zigzag'] }).lineTypes, [
+			'centerline',
+			'stitch',
+		]);
+		assert.deepEqual(readPrintSettings({ lineTypes: [] }).lineTypes, []);
+
+		const sketch = new SketchDocument();
+		const p = (x: number, y: number) => sketch.addPoint({ x, y }).id;
+		sketch.addLine(p(0, 0), p(50, 0));
+		sketch.addLine(p(0, 10), p(50, 10), 'fold');
+		sketch.addLine(p(0, 20), p(50, 20), 'stitch');
+		// A centerline past the piece: leaving it out must not change where the piece goes.
+		sketch.addLine(p(-30, 30), p(80, 30), 'centerline');
+		const art = (lineTypes?: PrintSettings['lineTypes']) =>
+			readExportedSvg(
+				artworkSvg(
+					buildSketchArtwork(sketch, undefined, 1, {
+						regions: false,
+						images: false,
+						padding: 0,
+						drawingLineTypes: lineTypes,
+					})
+				)
+			);
+		const strokes = (lineTypes?: PrintSettings['lineTypes']) =>
+			art(lineTypes).drawables.filter(d => d.kind === 'stroke').length;
+		assert.equal(strokes(), 4);
+		assert.equal(strokes(['fold', 'stitch']), 3);
+		assert.equal(strokes([]), 1);
+		const all = art();
+		const sewing = art(['fold', 'stitch']);
+		assert.deepEqual(sewing.layoutBox, all.viewBox);
+		assert.ok(sewing.viewBox[2] < all.viewBox[2], 'The print itself leaves the centerline out');
 	});
 });

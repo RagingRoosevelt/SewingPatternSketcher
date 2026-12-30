@@ -10,6 +10,7 @@ import {
 	type PrintSettings,
 } from './layout';
 import { multiply, PRINT_FONTS, type Matrix, type PrintArtwork, type PrintFont } from './pdf';
+import { readInfoBoxPlace, readPatternInfo, type InfoBoxPlace, type PatternInfo } from './infoBox';
 
 /** A page size the user defines by width and height, mm, portrait (PRJ-4). */
 export interface CustomPageSize {
@@ -29,6 +30,12 @@ export interface LayoutPlacement {
 	label?: { x: number; y: number };
 	/** How the name prints; absent fields take PIECE_NAME_STYLE. */
 	nameStyle?: { font?: PrintFont; size?: number };
+	/**
+	 * Dimensions moved in the layout editor, by constraint id: the move in the piece's own frame
+	 * (mm), so it turns with the piece (PRJ-5). The print still moves a dimension that is off the
+	 * printed pages onto one.
+	 */
+	dimensions?: Record<string, { x: number; y: number }>;
 }
 
 /** How the pieces print on one page size (PRJ-5). */
@@ -52,6 +59,8 @@ export interface PrintLayout {
 	scaleBoxes?: Record<string, ScaleBox | null>;
 	/** Alignment keys moved, added or removed, keyed "row,column,right|down" of the join: mm along it (PRT-7). */
 	keys?: Record<string, number[]>;
+	/** Where the pattern info box sits (PRJ-7); absent: its default place on the first page. */
+	infoBox?: InfoBoxPlace;
 }
 
 export interface PrintLayouts {
@@ -60,6 +69,10 @@ export interface PrintLayouts {
 	layouts: PrintLayout[];
 	/** Page size the print dialog last used. */
 	activePage: string;
+	/** The layout Save arranges the pieces as (FIL-4); absent: lined up in a row (PCE-3). */
+	svgLayout?: string;
+	/** The pattern info box's text and legend, the same on every layout (PRJ-7); absent: no box. */
+	info?: PatternInfo;
 }
 
 export const STANDARD_PAGE_IDS = Object.keys(PAPERS) as PaperId[];
@@ -124,7 +137,7 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 	const known = (id: string) => id in PAPERS || customPageSizes.some(p => p.id === id);
 	const layouts: PrintLayout[] = [];
 	for (const l of Array.isArray(r.layouts) ? r.layouts : []) {
-		const { pageId, settings, pieces, scaleBoxes, keys } = (l ?? {}) as Record<string, unknown>;
+		const { pageId, settings, pieces, scaleBoxes, keys, infoBox } = (l ?? {}) as Record<string, unknown>;
 		if (typeof pageId !== 'string' || !known(pageId) || layouts.some(x => x.pageId === pageId)) continue;
 		const s = readPrintSettings(settings);
 		const placements: Record<string, LayoutPlacement> = {};
@@ -145,6 +158,13 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 			if (font || size) {
 				placements[id].nameStyle = { ...(font ? { font } : {}), ...(size ? { size } : {}) };
 			}
+			const moved = Object.entries(q.dimensions && typeof q.dimensions === 'object' ? q.dimensions : {}).filter(
+				(entry): entry is [string, { x: number; y: number }] => {
+					const v = (entry[1] ?? {}) as Record<string, unknown>;
+					return Number.isFinite(v.x) && Number.isFinite(v.y);
+				}
+			);
+			if (moved.length) placements[id].dimensions = Object.fromEntries(moved.map(([k, v]) => [k, { x: v.x, y: v.y }]));
 		}
 		layouts.push({
 			pageId,
@@ -163,12 +183,21 @@ export function readPrintLayouts(raw: unknown): PrintLayouts {
 			pieces: placements,
 			...(scaleBoxes ? { scaleBoxes: readScaleBoxes(scaleBoxes) } : {}),
 			...(keys ? { keys: readJoinMarks(keys) } : {}),
+			...(readInfoBoxPlace(infoBox) ? { infoBox: readInfoBoxPlace(infoBox) } : {}),
 		});
 	}
 	const activePage = layouts.some(l => l.pageId === r.activePage)
 		? (r.activePage as string)
 		: (layouts[0]?.pageId ?? '');
-	return { customPageSizes, layouts, activePage };
+	const svgLayout = layouts.find(l => l.pageId === r.svgLayout)?.pageId;
+	const info = readPatternInfo(r.info);
+	return {
+		customPageSizes,
+		layouts,
+		activePage,
+		...(svgLayout ? { svgLayout } : {}),
+		...(info ? { info } : {}),
+	};
 }
 
 export function activeLayout(layouts: PrintLayouts): PrintLayout | undefined {
@@ -189,6 +218,14 @@ export function layoutMatrix(p: LayoutPlacement): Matrix {
 }
 
 type Box = { minX: number; minY: number; maxX: number; maxY: number };
+
+/**
+ * The box that places a piece on a layout, in its own frame: its artwork without dimensions or
+ * construction lines, so what the print draws never moves it (PRJ-5).
+ */
+export function layoutBox(artwork: PrintArtwork): PrintArtwork['viewBox'] {
+	return artwork.layoutBox ?? artwork.viewBox;
+}
 
 /** Where a piece's name sits in its own frame: its saved spot kept inside the box, else the center. */
 export function labelPoint(viewBox: PrintArtwork['viewBox'], p: LayoutPlacement): { x: number; y: number } {
@@ -226,6 +263,89 @@ export function placedBox(viewBox: PrintArtwork['viewBox'], p: LayoutPlacement):
 }
 
 /**
+ * A placement turned to `rotation` degrees clockwise about its box's center, so the piece stays
+ * where it is (PRT-5). A turned rectangle's bounding box keeps its center, so turning by small
+ * steps does not drift.
+ */
+export function rotatePlacement(
+	viewBox: PrintArtwork['viewBox'],
+	p: LayoutPlacement,
+	rotation: number
+): LayoutPlacement {
+	const degrees = Math.round(rotation * 1e6) / 1e6;
+	const turned = { ...p, rotation: ((degrees % 360) + 360) % 360 };
+	const [before, after] = [placedBox(viewBox, p), placedBox(viewBox, turned)];
+	turned.x += (before.minX + before.maxX - after.minX - after.maxX) / 2;
+	turned.y += (before.minY + before.maxY - after.minY - after.maxY) / 2;
+	return turned;
+}
+
+/** Which edges or centers of the selected pieces' boxes to line up (PRT-5). */
+export type LayoutAlignment = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
+
+type LayoutItem = { id: string; viewBox: PrintArtwork['viewBox'] };
+
+/** A box's start and size along one axis of the page (x across, y down). */
+const span = (box: Box, axis: 'x' | 'y') =>
+	axis === 'x' ? { start: box.minX, size: box.maxX - box.minX } : { start: box.minY, size: box.maxY - box.minY };
+
+/** Moves a placement along one axis. */
+const shifted = (p: LayoutPlacement, axis: 'x' | 'y', by: number): LayoutPlacement =>
+	axis === 'x' ? { ...p, x: p.x + by } : { ...p, y: p.y + by };
+
+/**
+ * Lines up the items' boxes on the edge or center of the box around them all (PRT-5): left and
+ * right edges, or centers across; top and bottom edges, or centers down. Other placements are kept.
+ */
+export function alignPlacements(
+	items: readonly LayoutItem[],
+	placements: Readonly<Record<string, LayoutPlacement>>,
+	how: LayoutAlignment
+): Record<string, LayoutPlacement> {
+	const next = { ...placements };
+	if (items.length < 2) return next;
+	const axis = how === 'left' || how === 'center' || how === 'right' ? 'x' : 'y';
+	const spans = items.map(item => ({ id: item.id, ...span(placedBox(item.viewBox, placements[item.id]), axis) }));
+	const start = Math.min(...spans.map(s => s.start));
+	const end = Math.max(...spans.map(s => s.start + s.size));
+	for (const s of spans) {
+		const to =
+			how === 'left' || how === 'top'
+				? start
+				: how === 'right' || how === 'bottom'
+					? end - s.size
+					: (start + end - s.size) / 2;
+		next[s.id] = shifted(placements[s.id], axis, to - s.start);
+	}
+	return next;
+}
+
+/**
+ * Spaces the items' boxes with equal gaps across (x) or down (y), the first and last staying where
+ * they are (PRT-5). Needs three or more; other placements are kept.
+ */
+export function distributePlacements(
+	items: readonly LayoutItem[],
+	placements: Readonly<Record<string, LayoutPlacement>>,
+	axis: 'x' | 'y'
+): Record<string, LayoutPlacement> {
+	const next = { ...placements };
+	if (items.length < 3) return next;
+	const spans = items
+		.map(item => ({ id: item.id, ...span(placedBox(item.viewBox, placements[item.id]), axis) }))
+		.sort((a, b) => a.start - b.start);
+	const [first, last] = [spans[0], spans[spans.length - 1]];
+	const total = spans.reduce((sum, s) => sum + s.size, 0);
+	const gap = (last.start + last.size - first.start - total) / (spans.length - 1);
+	let at = first.start;
+	for (const s of spans) {
+		next[s.id] = shifted(placements[s.id], axis, at - s.start);
+		at += s.size + gap;
+	}
+	return next;
+}
+
+/**
  * Places pieces the layout does not place yet in a row to the right of those it does, 10 mm apart,
  * each with its box's corner at the grid's top. Returns the completed placements.
  */
@@ -249,6 +369,32 @@ export function completePlacements(
 }
 
 /**
+ * Where each layout element goes (PRJ-5): its placement, completed for the unplaced, and its matrix
+ * from its own frame to the grid, all moved together so none is left of or above the grid's corner.
+ * Elements are placed by their layout boxes, so the dimensions and construction lines the print
+ * draws never move one. The PDF, the layout editor's pages and the saved SVG (FIL-4) all place by this.
+ */
+export function layoutPlaces(
+	layout: PrintLayout,
+	pieces: ReadonlyArray<{ id: string; artwork: PrintArtwork }>
+): { placements: Record<string, LayoutPlacement>; shift: Matrix; matrices: Record<string, Matrix> } {
+	const placements = completePlacements(
+		layout,
+		pieces.map(p => ({ id: p.id, viewBox: layoutBox(p.artwork) }))
+	);
+	let minX = Infinity;
+	let minY = Infinity;
+	for (const p of pieces) {
+		const box = placedBox(layoutBox(p.artwork), placements[p.id]);
+		minX = Math.min(minX, box.minX);
+		minY = Math.min(minY, box.minY);
+	}
+	const shift: Matrix = [1, 0, 0, 1, -Math.min(0, minX), -Math.min(0, minY)];
+	const matrices = Object.fromEntries(pieces.map(p => [p.id, multiply(shift, layoutMatrix(placements[p.id]))]));
+	return { placements, shift, matrices };
+}
+
+/**
  * The pieces' artwork placed on one layout, as one artwork whose viewBox starts at the grid's
  * corner (PRJ-5). Pieces cannot sit left of or above the corner, so negative places are moved in.
  */
@@ -256,25 +402,16 @@ export function composeLayoutArtwork(
 	layout: PrintLayout,
 	pieces: ReadonlyArray<{ id: string; name?: string; artwork: PrintArtwork }>
 ): PrintArtwork {
-	const placements = completePlacements(
-		layout,
-		pieces.map(p => ({ id: p.id, viewBox: p.artwork.viewBox }))
-	);
+	// The grid and its joins are sized by the layout boxes too, so what the print draws adds no page.
+	const { placements, shift, matrices } = layoutPlaces(layout, pieces);
 	let maxX = 0;
 	let maxY = 0;
-	let minX = Infinity;
-	let minY = Infinity;
-	for (const p of pieces) {
-		const box = placedBox(p.artwork.viewBox, placements[p.id]);
-		minX = Math.min(minX, box.minX);
-		minY = Math.min(minY, box.minY);
-	}
-	const shift: Matrix = [1, 0, 0, 1, Math.min(0, minX) * -1, Math.min(0, minY) * -1];
 	const drawables: PrintArtwork['drawables'] = [];
 	const labels: NonNullable<PrintArtwork['labels']> = [];
 	for (const p of pieces) {
-		const m = multiply(shift, layoutMatrix(placements[p.id]));
-		const box = placedBox(p.artwork.viewBox, placements[p.id]);
+		const placement = placements[p.id];
+		const m = matrices[p.id];
+		const box = placedBox(layoutBox(p.artwork), placement);
 		maxX = Math.max(maxX, box.maxX + shift[4]);
 		maxY = Math.max(maxY, box.maxY + shift[5]);
 		if (p.name) {
@@ -283,7 +420,7 @@ export function composeLayoutArtwork(
 				box: [box.minX + shift[4], box.minY + shift[5], box.maxX + shift[4], box.maxY + shift[5]],
 			});
 			// The name prints upright at its spot in the piece (PRJ-5).
-			const at = labelPoint(p.artwork.viewBox, placements[p.id]);
+			const at = labelPoint(layoutBox(p.artwork), placement);
 			const style = nameStyle(placements[p.id]);
 			drawables.push({
 				kind: 'text',
@@ -294,7 +431,16 @@ export function composeLayoutArtwork(
 				font: style.font,
 			});
 		}
-		for (const d of p.artwork.drawables) drawables.push({ ...d, matrix: d.matrix ? multiply(m, d.matrix) : m });
+		for (const d of p.artwork.drawables) {
+			// A dimension moved in the layout editor moves in the piece's frame.
+			const moved = d.part?.kind === 'dimension' ? placement.dimensions?.[d.part.id] : undefined;
+			const own = moved ? multiply(m, [1, 0, 0, 1, moved.x, moved.y]) : m;
+			drawables.push({
+				...d,
+				matrix: d.matrix ? multiply(own, d.matrix) : own,
+				...(d.part ? { part: { ...d.part, piece: p.id } } : {}),
+			});
+		}
 	}
 	return { viewBox: [0, 0, Math.max(maxX, 1), Math.max(maxY, 1)], drawables, labels };
 }
@@ -318,5 +464,6 @@ export function layoutPrintSettings(layout: PrintLayout, base: PrintSettings): P
 		placement: { x: 0, y: 0 },
 		scaleBoxes: layout.scaleBoxes,
 		keys: layout.keys,
+		infoBox: layout.infoBox,
 	};
 }

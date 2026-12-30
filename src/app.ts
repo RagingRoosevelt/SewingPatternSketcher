@@ -24,7 +24,8 @@ import { defaultPieces, layoutElementId, layoutGroups, type SizeGroup } from './
 import { readExportedSvg, type PrintLayers } from './model/print/pdf';
 import { clearRecovery, loadRecovery, storeRecovery } from './storage/recovery';
 import { readPrintSettings } from './model/print/layout';
-import { defaultPrintLayouts } from './model/print/printLayouts';
+import { defaultPrintLayouts, pageLabel, pageSize } from './model/print/printLayouts';
+import { layoutSheet } from './model/print/layoutSheet';
 import { loadPreferredSymbolSettings } from './model/symbols';
 import { symbolSettingsSection } from './ui/symbolSettings';
 import { bindSymbolEditorDialog, symbolEditorDialogMarkup } from './ui/symbolEditorDialog';
@@ -49,6 +50,7 @@ import {
 	pieceGhostMarkup,
 	setSizeOffset,
 	sizeLegend,
+	sizeStyles,
 	switchPiece,
 	withPieceSketch,
 } from './model/pieceOperations';
@@ -58,6 +60,11 @@ import { bindSizeBar, sizeBarMarkup } from './ui/sizeBar';
 import { ensureSeamAllowance } from './model/project';
 import { getDisplaySettings, toDisplayUnit, type DisplaySettings } from './model/units';
 import { downloadSvg } from './ui/svgSave';
+import { GhostProjectionHost } from './canvas/ghostProjection';
+import { projectionsCutBy, projectionsOfPiece, projectionWarning, refreshProjections } from './model/projections';
+import { ProjectionConstraint } from './solver/constraints/projection';
+import { openFiles, PDF_FILE_TYPE, projectFileTypes } from './ui/filePicker';
+import { baseFileName, projectFileName } from './model/io/fileNames';
 import { ICONS } from './ui/icons';
 import { setupGridToggle } from './ui/gridToggle';
 import { setToolIconProvider } from './ui/panels/tools/iconProvider';
@@ -153,7 +160,7 @@ function initApp(options: SketcherOptions): void {
 					<div class="brand-icon">
 						${logoSvg}
 					</div>
-					<div class="brand-title">Sewing Pattern Sketcher</div>
+					<div class="brand-title" title="Prunus Domestic Sewing Pattern CAD">PD S.CAD</div>
 				</div>
 				<div class="header-divider"></div>
 				${headerMenus(isMac, svgAction)}
@@ -248,6 +255,10 @@ function initApp(options: SketcherOptions): void {
 					Line width (mm)
 					<input type="number" name="strokeWidth" min="0.001" step="any" value="${SVG_EXPORT_STYLE.strokeWidth}" required />
 				</label>
+				<label class="svg-export-row" id="svg-export-arrange-row" hidden>
+					Arrange pieces
+					<select name="arrange"></select>
+				</label>
 				<fieldset>
 					<legend>Draw in the SVG</legend>
 					<label><input type="checkbox" name="layers" value="solid" checked /> Solid geometry</label>
@@ -323,7 +334,18 @@ function initApp(options: SketcherOptions): void {
 		regionSolverTime.textContent = `${elapsedMs.toFixed(2)} ms`;
 	};
 	const interaction = new CanvasInteraction(svg, sketch, viewport, renderer);
-	if (options.projectionHost) interaction.setProjectionHost(options.projectionHost);
+	// The Project tool picks from the edited piece's ghosts (PCE-15), else from an embedding host (DRW-14).
+	const ghostProjection = new GhostProjectionHost(
+		sketch,
+		viewport,
+		svg,
+		points => {
+			interaction.projectTool.setCandidate(points);
+			if (interaction.activeTool === 'project') interaction.updateToolPreview();
+		},
+		options.projectionHost
+	);
+	interaction.setProjectionHost(ghostProjection);
 	const toolbar = new Toolbar(toolbarContainer, sketch, interaction);
 	const sidebar = new Sidebar(sidebarContainer, sketch, interaction);
 	const dimModal = new DimensionModal(sketch);
@@ -333,6 +355,13 @@ function initApp(options: SketcherOptions): void {
 	const confirmConstraintDelete: ConfirmConstraintDelete = constraints => deleteConstraintDialog.open(constraints);
 	interaction.onConfirmConstraintDelete = confirmConstraintDelete;
 	sidebar.onConfirmConstraintDelete = confirmConstraintDelete;
+	// Removing what another piece projects asks first; its projections keep their shape, unlinked (PCE-15).
+	const confirmProjectedRemoval = (ids: Iterable<string>) => {
+		const warning = projectionWarning(projectionsCutBy(sketch, ids));
+		return !warning || window.confirm(warning);
+	};
+	interaction.confirmProjectedRemoval = confirmProjectedRemoval;
+	sidebar.confirmProjectedRemoval = confirmProjectedRemoval;
 
 	const btnParameters = document.getElementById('btn-parameters') as HTMLButtonElement;
 	document.getElementById('btn-edit-parameters')!.onclick = () => btnParameters.click();
@@ -536,6 +565,38 @@ function initApp(options: SketcherOptions): void {
 			)
 		);
 	};
+	// Projections follow their source pieces and ghosts (PCE-15): resolved again when one changes.
+	let projectionKey = '';
+	const updateProjections = () => {
+		const links = [...sketch.constraints.values()].filter(
+			(c): c is ProjectionConstraint => c instanceof ProjectionConstraint
+		);
+		const sources = new Set(links.map(l => l.source.pieceId));
+		const key = links.length
+			? JSON.stringify([
+					sketch.activePieceId,
+					links.map(l => [l.id, !!l.ownLineType]),
+					sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts,
+					sketch.pieces
+						.filter(p => sources.has(p.id))
+						.map(p => [
+							p.name,
+							p.snapshot &&
+								(snapshotIds.get(p.snapshot) ?? snapshotIds.set(p.snapshot, ++nextSnapshotId).get(p.snapshot)),
+						]),
+					sketch.getAllParameters().map(p => p.value),
+				])
+			: '';
+		if (key !== projectionKey) {
+			projectionKey = key;
+			if (key) refreshProjections(sketch);
+		}
+		const available = ghostProjection.available();
+		const projectButton = document.querySelector<HTMLElement>('[data-tool="project"]');
+		if (projectButton) projectButton.style.display = available ? '' : 'none';
+		if (interaction.activeTool === 'project' && !available) interaction.setTool('select');
+	};
+	updateProjections();
 	const currentView = () => ({ panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom });
 	const showView = (view: { panX: number; panY: number; zoom: number } | undefined) => {
 		if (view) {
@@ -563,7 +624,13 @@ function initApp(options: SketcherOptions): void {
 		},
 		remove: id => {
 			const piece = sketch.pieces.find(p => p.id === id);
-			if (!piece || !window.confirm(`Delete the piece ${piece.name}? This cannot be undone.`)) return;
+			if (!piece) return;
+			const projecting = projectionsOfPiece(sketch, id);
+			const total = projecting.reduce((n, p) => n + p.count, 0);
+			const unlinks = total
+				? ` ${projecting.map(p => p.pieceName).join(', ')} ${projecting.length > 1 ? 'project' : 'projects'} ${total === 1 ? 'an element' : `${total} elements`} from it, which will keep their current shape, unlinked.`
+				: '';
+			if (!window.confirm(`Delete the piece ${piece.name}? This cannot be undone.${unlinks}`)) return;
 			const wasActive = id === sketch.activePieceId;
 			const view = deletePiece(sketch, id, currentView());
 			if (wasActive) showView(view);
@@ -594,6 +661,7 @@ function initApp(options: SketcherOptions): void {
 	sketch.onChange(() => {
 		keepRecovery();
 		updatePieceBackdrop();
+		updateProjections();
 		solverTime.textContent = `${sketch.lastSolveTimeMs.toFixed(2)} ms`;
 		if (interaction.activeTool === 'transform' || interaction.activeTool === 'image') interaction.render();
 		else renderer.render(sketch, viewport);
@@ -681,6 +749,7 @@ function initApp(options: SketcherOptions): void {
 									images: false,
 									dimensions: !!layers.dimensions,
 									construction: !!layers.construction,
+									drawingLineTypes: layers.lineTypes,
 									hiddenIds,
 									strokeWidth,
 									padding: exportStrokeWidth.valueAsNumber || 0.2,
@@ -721,18 +790,40 @@ function initApp(options: SketcherOptions): void {
 				return [{ id: layoutElementId(piece, groups, group), name, artwork }];
 			});
 		});
+	/** A print layout's places and printed pages for the saved SVG (FIL-4), as the layout editor has them. */
+	const svgArrangement = (pageId: string) => {
+		const layouts = sketch.printLayouts;
+		const layout = layouts.layouts.find(l => l.pageId === pageId);
+		const size = pageSize(layouts, pageId);
+		if (!layout || !size) return undefined;
+		const pieces = printPieces(sketch.sizeSettings.sizes.map(size => size.id));
+		// The pattern info box too, with the sizes the SVG draws (PRJ-7).
+		const shown = sketch.sizeSettings.sizes.filter(s => !sketch.sizeSettings.hidden.includes(s.id)).map(s => s.id);
+		const info = { info: sketch.printLayouts.info, sizes: sizeStyles(sketch, shown) };
+		return layoutSheet(layout, pieces, readPrintSettings(sketch.printSettings), size, info) ?? undefined;
+	};
 	let afterArrange: (() => void) | null = null;
 	const layoutsDialogElement = document.getElementById('print-layouts-dialog') as HTMLDialogElement;
 	const printLayoutsDialog = bindPrintLayoutsDialog(
 		layoutsDialogElement,
-		() => printPieces(sketch.sizeSettings.sizes.map(size => size.id)),
+		// With their dimensions, which can be shown and moved, and the construction lines that print (PRJ-5).
+		() =>
+			printPieces(
+				sketch.sizeSettings.sizes.map(size => size.id),
+				{ dimensions: true, construction: sketch.printSettings.construction }
+			),
 		() => sketch.printLayouts,
 		() => sketch.printSettings,
 		layouts => {
 			sketch.printLayouts = layouts;
 			// Layouts are not drawing changes, so they would not reach the recovery copy otherwise.
 			keepRecovery();
-		}
+		},
+		() =>
+			sizeStyles(
+				sketch,
+				sketch.sizeSettings.sizes.map(size => size.id)
+			)
 	);
 	layoutsDialogElement.addEventListener('close', () => {
 		afterArrange?.();
@@ -774,6 +865,7 @@ function initApp(options: SketcherOptions): void {
 				views: sketch.viewSettings.views.map(({ id, name }) => ({ id, name })),
 			}),
 			legend: sizeIds => sizeLegend(sketch, sizeIds),
+			sizeStyles: sizeIds => sizeStyles(sketch, sizeIds),
 			getLayouts: () => sketch.printLayouts,
 			setLayouts: layouts => {
 				sketch.printLayouts = layouts;
@@ -793,13 +885,21 @@ function initApp(options: SketcherOptions): void {
 			const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
 			const link = document.createElement('a');
 			link.href = url;
-			link.download = `${(sketchName.textContent ?? '').trim().replace(/\.svg$/i, '') || 'sketch'}.pdf`;
+			link.download = `${baseFileName(sketchName.textContent ?? '') || 'sketch'}.pdf`;
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(url), 1000);
 		},
 		showToast
 	);
 	document.getElementById('btn-print')!.addEventListener('click', () => printDialog.open());
+	// The layout editor's way to Print PDF, the reverse of its Arrange pieces… button.
+	document.getElementById('btn-layouts-print')!.addEventListener('click', () => {
+		// Opened from Print PDF: closing goes back there, and its close handler brings Print PDF up to date.
+		const fromPrint = afterArrange !== null;
+		layoutsDialogElement.close();
+		// Print PDF starts on the page size the editor showed last (its saved active page).
+		if (!fromPrint) printDialog.open();
+	});
 	applyDisplaySettings(loadPreferredDisplaySettings());
 	// Every project has a seam allowance (PRJ-3); adding it is not an undoable edit.
 	const prepareProject = () => {
@@ -966,11 +1066,12 @@ function initApp(options: SketcherOptions): void {
 	const exportUnits = exportForm.querySelector<HTMLSelectElement>('[name="units"]')!;
 	const exportStrokeWidth = exportForm.querySelector<HTMLInputElement>('[name="strokeWidth"]')!;
 	const exportLayers = exportForm.querySelectorAll<HTMLInputElement>('[name="layers"]');
+	const exportArrange = exportForm.querySelector<HTMLSelectElement>('[name="arrange"]')!;
 	let sceneFileName: string | undefined;
 	let loadRequest = 0;
 	function setFile(name?: string): void {
 		sceneFileName = name;
-		if (options.useFileNameAsSketchName !== false) setSketchName(name?.replace(/\.svg$/i, '') ?? 'Untitled Sketch');
+		if (options.useFileNameAsSketchName !== false) setSketchName(name ? baseFileName(name) : 'Untitled Sketch');
 	}
 
 	function newSketch(): void {
@@ -1034,10 +1135,22 @@ function initApp(options: SketcherOptions): void {
 	}
 	exportForm.addEventListener('change', saveExportSettings);
 	btnSvg.addEventListener('click', () => {
-		exportFileName.value = sceneFileName ?? `sketch_${Date.now()}.svg`;
+		// A saved project is a .pdscad.svg file (FIL-5); a host's export stays a plain .svg name.
+		exportFileName.value =
+			svgAction === 'save'
+				? projectFileName(sceneFileName ?? `sketch_${Date.now()}`)
+				: (sceneFileName ?? `sketch_${Date.now()}.svg`);
 		// The SVG's units start as the project's units (UNT-3).
 		const unit = getDisplaySettings().unit;
 		exportUnits.value = SVG_EXPORT_UNITS.some(({ id }) => id === unit) ? unit : 'mm';
+		// In a row, or as one of the print layouts places them; the project's last choice (FIL-4).
+		const layouts = sketch.printLayouts;
+		exportArrange.replaceChildren(
+			new Option('In a row', ''),
+			...layouts.layouts.map(l => new Option(`On ${pageLabel(layouts, l.pageId)} pages`, l.pageId))
+		);
+		exportArrange.value = layouts.layouts.some(l => l.pageId === layouts.svgLayout) ? layouts.svgLayout! : '';
+		exportForm.querySelector<HTMLElement>('#svg-export-arrange-row')!.hidden = !layouts.layouts.length;
 		exportDialog.showModal();
 	});
 	exportDialog.querySelector('#btn-cancel-svg-export')?.addEventListener('click', () => exportDialog.close());
@@ -1046,12 +1159,22 @@ function initApp(options: SketcherOptions): void {
 	exportForm.addEventListener('submit', e => {
 		e.preventDefault();
 		const fileName = exportFileName.value.trim();
-		const downloadName = /\.svg$/i.test(fileName) ? fileName : `${fileName}.svg`;
+		const downloadName =
+			svgAction === 'save' ? projectFileName(fileName) : /\.svg$/i.test(fileName) ? fileName : `${fileName}.svg`;
 		const settings = new FormData(exportForm);
 		const unit = settings.get('units');
 		const scale = SVG_EXPORT_UNITS.find(({ id }) => id === unit)?.scale ?? PIXELS_PER_MILLIMETER;
 		const layers = settings.getAll('layers');
 		const strokeWidth = exportStrokeWidth.valueAsNumber;
+		// The choice is the project's, saved in the file (FIL-4).
+		const arrangeOn = String(settings.get('arrange') ?? '');
+		const recorded = { ...sketch.printLayouts };
+		if (arrangeOn) recorded.svgLayout = arrangeOn;
+		else delete recorded.svgLayout;
+		sketch.printLayouts = recorded;
+		const arrangement = arrangeOn ? svgArrangement(arrangeOn) : undefined;
+		if (arrangeOn && !arrangement)
+			showToast('The layout’s margins leave no room on the page, so the pieces are in a row.');
 		const svgData = sketch.exportSVG(
 			{ panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom },
 			scale,
@@ -1063,7 +1186,8 @@ function initApp(options: SketcherOptions): void {
 				images: layers.includes('images'),
 				dimensions: layers.includes('dimensions'),
 			},
-			layers.includes('dimensions') ? renderer.exportDimensions(sketch, viewport, strokeWidth) : undefined
+			layers.includes('dimensions') ? renderer.exportDimensions(sketch, viewport, strokeWidth) : undefined,
+			arrangement
 		);
 		downloadSvg(svgData, downloadName);
 		markSaved();
@@ -1143,8 +1267,12 @@ function initApp(options: SketcherOptions): void {
 		}
 	);
 	document.getElementById('btn-import-pieces')!.addEventListener('click', () => {
-		fileInputPieces.value = '';
-		fileInputPieces.click();
+		void openFiles(
+			fileInputPieces,
+			[...projectFileTypes(isMac), PDF_FILE_TYPE],
+			([file]) => file && void importPiecesFile(file),
+			{ id: 'projects' }
+		);
 	});
 	// A purchased pattern PDF (PCE-13), read here and never sent anywhere.
 	const pdfWizard = bindPdfImportWizard(
@@ -1183,9 +1311,11 @@ function initApp(options: SketcherOptions): void {
 		const files = Array.from(fileInputPdf.files ?? []);
 		if (files.length) void openPatternPdf(files);
 	});
-	fileInputPieces.addEventListener('change', async () => {
+	fileInputPieces.addEventListener('change', () => {
 		const file = fileInputPieces.files?.[0];
-		if (!file) return;
+		if (file) void importPiecesFile(file);
+	});
+	async function importPiecesFile(file: File): Promise<void> {
 		if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
 			await openPatternPdf([file]);
 			return;
@@ -1199,11 +1329,10 @@ function initApp(options: SketcherOptions): void {
 			return;
 		}
 		importPiecesDialog.open(source, file.name);
-	});
+	}
 
 	btnImport.addEventListener('click', () => {
-		fileInputSvg.value = '';
-		fileInputSvg.click();
+		void openFiles(fileInputSvg, projectFileTypes(isMac), ([file]) => file && loadSvgFile(file), { id: 'projects' });
 	});
 
 	fileInputSvg.addEventListener('change', () => {

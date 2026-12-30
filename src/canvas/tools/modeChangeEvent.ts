@@ -8,7 +8,8 @@ export type ModeAwareToolId =
 	| 'spline'
 	| 'ellipse'
 	| 'chamfer'
-	| 'offset';
+	| 'offset'
+	| 'symbol';
 
 export interface ToolModeChangeDetail {
 	tool: ModeAwareToolId;

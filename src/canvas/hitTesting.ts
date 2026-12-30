@@ -3,6 +3,7 @@ import { ORIGIN, type Vec2 } from '../math/vector';
 import type { GeoCurve } from '../math/intersection';
 import { getOffsetLines } from '../math/offsetTopology';
 import type { SketchDocument } from '../model/sketch';
+import { isPointSymbol, symbolGraphic, type PointSymbol } from '../model/symbols';
 import type {
 	ISketchPrimitive,
 	SketchPoint,
@@ -74,6 +75,44 @@ export function findPointNear(
 	}
 
 	return foundPoint;
+}
+
+/**
+ * The notch, button or cut line drawn under the pointer (SYM-5, 6, 12): its drawing reaches off
+ * its point, so it is hit anywhere in its box, padded. The nearest point wins where boxes meet.
+ */
+export function findPointSymbolNear(
+	sketch: SketchDocument,
+	viewport: Viewport,
+	screen: Vec2,
+	paddingPx = POINT_DISTANCE_PX
+): PointSymbol | null {
+	const hidden = sketch.getHiddenBySizeIds();
+	let found: PointSymbol | null = null;
+	let closest = Infinity;
+	for (const symbol of sketch.symbols.values()) {
+		if (!isPointSymbol(symbol) || hidden.has(symbol.pointId)) continue;
+		const point = sketch.points.get(symbol.pointId);
+		const extent = symbolGraphic(sketch, symbol, sketch.symbolSettings.buttonStyle)?.extent;
+		if (!point || !extent?.length) continue;
+		// The drawing is in mm with y down; the sketch has y up.
+		const corners = extent.map(([x, y]) => viewport.worldToScreen({ x, y: -y }));
+		const xs = corners.map(p => p.x);
+		const ys = corners.map(p => p.y);
+		if (
+			screen.x < Math.min(...xs) - paddingPx ||
+			screen.x > Math.max(...xs) + paddingPx ||
+			screen.y < Math.min(...ys) - paddingPx ||
+			screen.y > Math.max(...ys) + paddingPx
+		)
+			continue;
+		const d = viewport.worldToScreen(point).distanceTo(screen);
+		if (d < closest) {
+			closest = d;
+			found = symbol;
+		}
+	}
+	return found;
 }
 
 export function findAxisNear(

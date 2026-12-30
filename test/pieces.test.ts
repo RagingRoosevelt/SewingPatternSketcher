@@ -8,9 +8,11 @@ import {
 	deletePiece,
 	importPieces,
 	pieceGhostMarkup,
+	setGhostHidden,
 	setGhostPlacement,
 	switchPiece,
 } from '../src/model/pieceOperations';
+import { GhostProjectionHost } from '../src/canvas/ghostProjection';
 import { buildSketchArtwork } from '../src/model/io/svgIO';
 import { applySketchParameters } from '../src/model/parameterOperations';
 import { readExportedSvg } from '../src/model/print/pdf';
@@ -212,6 +214,31 @@ describe('pattern pieces', () => {
 
 		deletePiece(reopened, 'piece_1', view);
 		assert.equal(reopened.pieces[0].ghosts, undefined);
+	});
+
+	it('hides a ghost without removing it, and shows it again (PCE-10)', () => {
+		const sketch = new SketchDocument();
+		square(sketch, 40);
+		const back = addPiece(sketch, 'Back');
+		switchPiece(sketch, back.id, view);
+		const ghost = addGhost(sketch, 'piece_1')!;
+		setGhostPlacement(sketch, ghost.id, { x: 5, y: 0, rotation: 0 });
+		const markup = () => pieceGhostMarkup(sketch, s => buildSketchArtwork(s, undefined, 1, { regions: false }));
+		const projection = new GhostProjectionHost(sketch, {} as never, {} as never, () => {});
+		assert.equal(projection.available(), true);
+
+		setGhostHidden(sketch, ghost.id, true);
+		assert.equal(markup(), '');
+		assert.equal(projection.available(), false, 'nothing to project from');
+		const reopened = new SketchDocument();
+		assert.equal(reopened.importSVG(sketch.exportSVG()).success, true);
+		assert.deepEqual(reopened.pieces.find(p => p.id === back.id)?.ghosts, [
+			{ id: 'ghost_1', pieceId: 'piece_1', placement: { x: 5, y: 0, rotation: 0 }, hidden: true },
+		]);
+
+		setGhostHidden(sketch, ghost.id, false);
+		assert.match(markup(), /data-ghost-id="ghost_1"/);
+		assert.equal(sketch.pieces.find(p => p.id === back.id)?.ghosts?.[0].hidden, undefined);
 	});
 
 	it('deletes all but the last piece', () => {

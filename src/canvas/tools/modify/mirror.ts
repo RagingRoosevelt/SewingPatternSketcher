@@ -19,8 +19,30 @@ export class MirrorTool extends BaseTool {
 		description: 'Create symmetric copies of primitives across a centerline.',
 		steps: [
 			{
-				id: 'objects',
+				id: 'mirror_line',
 				num: 1,
+				title: 'Mirror Line',
+				getValue: () => {
+					const mirrorLineId = this.state?.mirrorLineId;
+					if (mirrorLineId === 'axis_x') return 'X-Axis';
+					if (mirrorLineId === 'axis_y') return 'Y-Axis';
+					return formatLineLengthLabel(this.ctx?.sketch, mirrorLineId, 'Click a line or axis in canvas');
+				},
+				isSelected: () => Boolean(this.state?.mirrorLineId),
+				isActive: () => this.state?.phase === 'mirror_line',
+				showClear: () => Boolean(this.state?.mirrorLineId),
+				clearTitle: 'Clear mirror line',
+				onSelect: () => this.setPhase('mirror_line'),
+				onClear: () => {
+					if (this.state) {
+						this.state.mirrorLineId = null;
+						this.setPhase('mirror_line');
+					}
+				},
+			},
+			{
+				id: 'objects',
+				num: 2,
 				title: 'Objects to Mirror',
 				getValue: () => {
 					const count = this.state?.selectedObjectIds.size ?? 0;
@@ -38,29 +60,6 @@ export class MirrorTool extends BaseTool {
 					}
 				},
 			},
-			{
-				id: 'mirror_line',
-				num: 2,
-				title: 'Mirror Line',
-				getValue: () => {
-					const mirrorLineId = this.state?.mirrorLineId;
-					if (mirrorLineId === 'axis_x') return 'X-Axis';
-					if (mirrorLineId === 'axis_y') return 'Y-Axis';
-					return formatLineLengthLabel(this.ctx?.sketch, mirrorLineId, 'Click a line or axis in canvas');
-				},
-				isSelected: () => Boolean(this.state?.mirrorLineId),
-				isActive: () => this.state?.phase === 'mirror_line',
-				showClear: () => Boolean(this.state?.mirrorLineId),
-				clearTitle: 'Clear mirror line',
-				onSelect: () => this.setPhase('mirror_line'),
-				onClear: () => {
-					if (this.state) {
-						this.state.mirrorLineId = null;
-						this.onStateChange?.();
-						this.ctx?.requestRender();
-					}
-				},
-			},
 		],
 		canApply: () => Boolean((this.state?.selectedObjectIds.size ?? 0) > 0 && this.state?.mirrorLineId),
 		applyLabel: 'Apply Mirror',
@@ -72,10 +71,11 @@ export class MirrorTool extends BaseTool {
 		getHint: () => {
 			const mirrorLineId = this.state?.mirrorLineId;
 			const objCount = this.state?.selectedObjectIds.size ?? 0;
-			if (!mirrorLineId && objCount === 0) return 'Select objects first, then pick a mirror line.';
-			if (!mirrorLineId) return 'Click a centerline or axis in the canvas to reflect across.';
-			if (objCount === 0) return 'Pick geometry in the canvas to mirror.';
-			return 'Ready to apply! Press Enter or click Apply Mirror.';
+			if (mirrorLineId && objCount > 0) return 'Ready to apply! Press Enter or click Apply Mirror.';
+			if (this.state?.phase !== 'objects') return 'Click the line or axis to mirror across.';
+			return mirrorLineId
+				? 'Click or box-select the geometry to mirror.'
+				: 'Click or box-select the geometry to mirror, then pick the mirror line in step 1.';
 		},
 		bindStateChange: cb => {
 			this.onStateChange = cb;
@@ -93,8 +93,9 @@ export class MirrorTool extends BaseTool {
 		const hasAxisY = ctx.sketch.selection.lineIds.has('axis_y');
 		const initialMirrorLineId = hasAxisX !== hasAxisY ? (hasAxisX ? 'axis_x' : 'axis_y') : null;
 
+		// The mirror line comes first, then the objects (EDT-9); a selection made beforehand is the objects.
 		this.state = {
-			phase: initialObjects.size > 0 ? 'mirror_line' : 'objects',
+			phase: initialMirrorLineId ? 'objects' : 'mirror_line',
 			selectedObjectIds: initialObjects,
 			mirrorLineId: initialMirrorLineId,
 		};
@@ -152,7 +153,7 @@ export class MirrorTool extends BaseTool {
 	override onMouseDown(e: ToolMouseEvent): boolean | void {
 		if (!this.state) {
 			this.state = {
-				phase: 'objects',
+				phase: 'mirror_line',
 				selectedObjectIds: new Set(),
 				mirrorLineId: null,
 			};
@@ -176,8 +177,8 @@ export class MirrorTool extends BaseTool {
 				if (hitType === 'line') {
 					this.state.mirrorLineId = hitId;
 					this.state.selectedObjectIds.delete(hitId);
-					this.onStateChange?.();
-					this.ctx.requestRender();
+					// On to the objects to mirror.
+					this.setPhase('objects');
 				}
 			} else {
 				if (this.state.selectedObjectIds.has(hitId)) {

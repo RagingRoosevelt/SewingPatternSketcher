@@ -2,11 +2,13 @@ import { readViewSettings, type ViewSettings } from '../views';
 import { readCustomSymbols, type CustomizableSymbolType, type CustomSymbolGraphic } from '../customSymbols';
 import { readSymbolSettings, symbolsMarkup, type SymbolSettings } from '../symbols';
 import { readPrintLayouts, type PrintLayouts } from '../print/printLayouts';
-import { readPieces, type PieceRecord } from '../pieces';
-import { composePieceArtwork, gradedArtwork } from '../pieceOperations';
+import { readPieces, type PieceRecord, type SizeGroup } from '../pieces';
+import { composeArrangedArtwork, composePieceArtwork, gradedArtwork } from '../pieceOperations';
+import type { LayoutSheet, SheetPage } from '../print/layoutSheet';
+import { infoBoxMarkup } from '../print/infoBox';
 import { hiddenSizes, readSizeSettings, type SizeSettings } from '../sizes';
 import { AABB, getCurveBoundingBox } from '../../math/aabb';
-import { readPrintSettings, type PrintSettings } from '../print/layout';
+import { POINTS_PER_MM, readPrintSettings, type PrintSettings } from '../print/layout';
 import { DEFAULT_ZOOM } from '../../constants';
 import { getImageBounds, isValidImage } from '../image';
 import { ellipseAxes, ellipseParameterAtPoint } from '../../math/ellipse';
@@ -17,7 +19,7 @@ import { bsplineToBezier, fitPointsToBezier, getSplineSvgPath, type BezierSegmen
 import { findSketchRegions } from '../../math/regions';
 import { DIMENSION_FONT_SIZE, DIMENSION_TEXT_ATTRS, DRAWING_LINE_STYLES, SVG_EXPORT_STYLE } from '../../canvas/styles';
 import { getCuttingPlaneMarks } from '../../canvas/cuttingPlane';
-import { DRAWING_LINE_TYPES, isDrawingLineType, type LineType } from '../lineTypes';
+import { DRAWING_LINE_TYPES, isDrawingLineType, type DrawingLineType, type LineType } from '../lineTypes';
 import { loadSketchFile, SKETCH_FILE_VERSION } from './fileLoader';
 import { readDisplaySettings, type DisplaySettings } from '../units';
 import { getFontSync } from '../../canvas/fonts';
@@ -726,6 +728,8 @@ export type SvgExportOptions = SvgExportLayers &
 		padding?: number;
 		/** Entities left out, such as those not on the size being drawn (SIZ-9). */
 		hiddenIds?: ReadonlySet<string>;
+		/** With engineering lines, the drawing line types drawn (the PDF's Draw options); absent: all. */
+		drawingLineTypes?: readonly DrawingLineType[];
 	};
 
 function readExportSettings(settings?: SvgExportSettings): SvgExportSettings | undefined {
@@ -745,6 +749,11 @@ export interface SvgExportDimensions {
 /** The visible artwork of one sketch: SVG groups in its own coordinates, and their unscaled bounds (y down). */
 export interface SketchArtwork {
 	bounds: [number, number, number, number];
+	/**
+	 * The bounds without region fills, dimensions or construction lines, which place a piece on a
+	 * print layout (PRJ-5); absent when they are the bounds.
+	 */
+	layoutBounds?: [number, number, number, number];
 	images: string[];
 	groups: string[];
 }
@@ -858,7 +867,9 @@ export function buildSketchArtwork(
 			? includeSolid
 			: type === 'construction'
 				? includeConstruction
-				: includeEngineeringLines && isDrawingLineType(type);
+				: includeEngineeringLines &&
+					isDrawingLineType(type) &&
+					(!layers.drawingLineTypes || layers.drawingLineTypes.includes(type));
 
 	for (const line of sketch.lines.values()) {
 		if (hidden.has(line.id)) continue;
@@ -1126,12 +1137,48 @@ export function buildSketchArtwork(
 		groups.push(`<g id="dimensions" transform="${scaleTransform}">${dimensions.svg}</g>`);
 	}
 
-	return { bounds, images, groups };
+	// What places a piece on a print layout leaves out what the print's Draw options add (PRJ-5).
+	// The layout keeps every drawing line type, so leaving some out of the print moves nothing.
+	const fewerLineTypes =
+		!!layers.drawingLineTypes && DRAWING_LINE_TYPES.some(t => !layers.drawingLineTypes!.includes(t));
+	const extras = layers.regions === true || includeConstruction || (layers.dimensions && dimensions) || fewerLineTypes;
+	const layoutBounds = extras
+		? buildSketchArtwork(sketch, viewportState, scale, {
+				...layers,
+				regions: false,
+				construction: false,
+				dimensions: false,
+				drawingLineTypes: undefined,
+			}).bounds
+		: undefined;
+	return { bounds, ...(layoutBounds ? { layoutBounds } : {}), images, groups };
+}
+
+/**
+ * A layout's printed pages (FIL-4) as Inkscape pages: whole sheets, margins included, numbered as
+ * the PDF numbers them, in the SVG's units.
+ */
+function sheetPagesMarkup(pages: readonly SheetPage[], scale: number): string {
+	if (!pages.length) return '';
+	const n = (mm: number) => Number((mm * scale).toFixed(3));
+	const items = pages.map(
+		p =>
+			`<inkscape:page id="page-${p.number}" inkscape:label="Page ${p.number}" x="${n(p.x)}" y="${n(p.y)}" width="${n(p.width)}" height="${n(p.height)}" />`
+	);
+	return `<sodipodi:namedview id="layout-pages">\n    ${items.join('\n    ')}\n  </sodipodi:namedview>\n  `;
+}
+
+/** The layout's pattern info box (PRJ-7), where it prints: its shapes are in points. */
+function infoBoxSvg(box: LayoutSheet['infoBox'], scale: number): string {
+	if (!box) return '';
+	const n = (v: number) => Number(v.toFixed(4));
+	return `\n  <g id="pattern-info" transform="translate(${n(box.x * scale)} ${n(box.y * scale)}) scale(${n(scale / POINTS_PER_MM)})">${infoBoxMarkup(box.shapes)}</g>`;
 }
 
 /** One sketch's artwork as a bare SVG at scale 1, for the print reader. */
 export function artworkSvg(art: SketchArtwork): string {
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${art.bounds.join(' ')}">${[...art.images, ...art.groups].join('')}</svg>`;
+	const layoutBox = art.layoutBounds ? ` data-layout-box="${art.layoutBounds.join(' ')}"` : '';
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${art.bounds.join(' ')}"${layoutBox}>${[...art.images, ...art.groups].join('')}</svg>`;
 }
 
 export function exportSketchToSVG(
@@ -1139,35 +1186,56 @@ export function exportSketchToSVG(
 	viewportState?: { panX: number; panY: number; zoom: number },
 	scale = 1,
 	layers: SvgExportOptions = {},
-	dimensions?: SvgExportDimensions
+	dimensions?: SvgExportDimensions,
+	/** A print layout's arrangement (FIL-4); absent: the pieces are lined up in a row (PCE-3). */
+	arrangement?: LayoutSheet
 ): string {
 	const strokeWidth = layers.strokeWidth ?? SVG_EXPORT_STYLE.strokeWidth;
 	// Every shown size, nested (SIZ-6, SIZ-9); only the active piece's primary size has dimensions.
 	const shownSizes = sketch.sizeSettings.sizes
 		.filter(size => !hiddenSizes(sketch.sizeSettings).includes(size.id))
 		.map(size => size.id);
-	const graded = (pieceSketch: SketchDocument, withDimensions: boolean) =>
-		gradedArtwork(pieceSketch, shownSizes, (sizeSketch, hiddenIds, primary) =>
-			buildSketchArtwork(
-				sizeSketch,
-				viewportState,
-				scale,
-				{ ...layers, hiddenIds, dimensions: withDimensions && primary && layers.dimensions },
-				withDimensions && primary ? dimensions : undefined
-			)
+	const graded = (
+		pieceSketch: SketchDocument,
+		withDimensions: boolean,
+		sizeIds: readonly string[] = shownSizes,
+		offsets?: SizeGroup['offsets']
+	) =>
+		gradedArtwork(
+			pieceSketch,
+			sizeIds,
+			(sizeSketch, hiddenIds, primary) =>
+				buildSketchArtwork(
+					sizeSketch,
+					viewportState,
+					scale,
+					{ ...layers, hiddenIds, dimensions: withDimensions && primary && layers.dimensions },
+					withDimensions && primary ? dimensions : undefined
+				),
+			offsets,
+			scale
 		);
-	const active = graded(sketch, true);
-	const { bounds, body } = composePieceArtwork(
-		sketch,
-		active,
-		(_piece, pieceSketch) => graded(pieceSketch, false),
-		scale
-	);
+	const { bounds, body } = arrangement
+		? {
+				bounds: arrangement.bounds,
+				body: `${sheetPagesMarkup(arrangement.pages, scale)}${composeArrangedArtwork(
+					sketch,
+					shownSizes,
+					(pieceSketch, sizeIds, offsets, withDimensions) => graded(pieceSketch, withDimensions, sizeIds, offsets),
+					arrangement.matrices,
+					scale
+				)}${infoBoxSvg(arrangement.infoBox, scale)}`,
+			}
+		: composePieceArtwork(sketch, graded(sketch, true), (_piece, pieceSketch) => graded(pieceSketch, false), scale);
 	const viewBox = bounds.map(value => (value * scale).toFixed(2)).join(' ');
+	// Pages are Inkscape's (sodipodi:namedview); other SVG tools ignore them.
+	const pageNamespaces = arrangement
+		? ' xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"'
+		: '';
 	const metadataPayload: SketchFileMetadata = {
 		format: 'svg-sketcher',
 		version: SKETCH_FILE_VERSION,
-		generator: 'Sewing Pattern Sketcher',
+		generator: 'Prunus Domestic Sewing Pattern CAD',
 		createdAt: new Date().toISOString(),
 		viewport: viewportState,
 		displaySettings: { ...sketch.displaySettings },
@@ -1190,7 +1258,7 @@ export function exportSketchToSVG(
 
 	const jsonString = JSON.stringify(metadataPayload, null, 2).replace(/]]>/g, ']]]]><![CDATA[>');
 
-	return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">\n  <metadata id="sketcher-metadata">\n    <![CDATA[\n${jsonString}\n    ]]>\n  </metadata>\n  ${body}\n</svg>`;
+	return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg"${pageNamespaces} viewBox="${viewBox}">\n  <metadata id="sketcher-metadata">\n    <![CDATA[\n${jsonString}\n    ]]>\n  </metadata>\n  ${body}\n</svg>`;
 }
 
 export function importSketchFromSVG(

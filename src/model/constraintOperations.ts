@@ -3,6 +3,7 @@ import { matchesEndpoints } from './constraintLinks';
 import type { IConstraint } from '../solver/types';
 import {
 	FixedConstraint,
+	ProjectionConstraint,
 	CoincidentConstraint,
 	HorizontalConstraint,
 	VerticalConstraint,
@@ -306,6 +307,14 @@ export function removeConstraint(
 	if (c instanceof FixedConstraint) {
 		const pt = sketch.points.get(c.pointId);
 		if (pt && !sketch.isFixedReference(c.pointId)) pt.fixed = false;
+		sketch.rebuildParamManager();
+	}
+	// Deleting a projected link leaves its geometry where it is, free (PCE-15), unless a Fix holds it.
+	if (c instanceof ProjectionConstraint) {
+		for (const pointId of c.pointIds) {
+			const pt = sketch.points.get(pointId);
+			if (pt && !findConstraint(sketch, FixedConstraint, f => f.pointId === pointId)) pt.fixed = false;
+		}
 		sketch.rebuildParamManager();
 	}
 	sketch.constraints.delete(id);

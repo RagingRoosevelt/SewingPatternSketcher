@@ -1,4 +1,5 @@
 import type { SketchArtwork } from './io/svgIO';
+import type { SizeStyle } from './print/infoBox';
 import { SketchDocument } from './sketch';
 import {
 	applySketchParameters,
@@ -9,6 +10,7 @@ import {
 import type { SketchSnapshot } from './history';
 import { entitySizes, lineStyleName, sizeDash } from './sizes';
 import {
+	layoutElementId,
 	layoutGroups,
 	newPieceId,
 	pieceSnapshot,
@@ -82,6 +84,60 @@ export function composePieceArtwork(
 }
 
 /**
+ * The visible SVG of every layout element (PCE-11) placed as a print layout places it (FIL-4): each
+ * piece's size groups in their own group, moved and turned by their matrix (mm, from the piece's
+ * frame to the sheet). Elements the layout has no place for are left out.
+ */
+export function composeArrangedArtwork(
+	sketch: SketchDocument,
+	/** The sizes drawn; a group with none of them is left out. */
+	sizeIds: readonly string[],
+	build: (
+		pieceSketch: SketchDocument,
+		sizeIds: readonly string[],
+		offsets: SizeGroup['offsets'],
+		withDimensions: boolean
+	) => SketchArtwork,
+	matrices: Readonly<Record<string, readonly number[]>>,
+	scale: number
+): string {
+	const n = (v: number) => Number(v.toFixed(6));
+	const all = sketch.sizeSettings.sizes;
+	const parts: string[] = [];
+	for (const piece of sketch.pieces) {
+		const groups = layoutGroups(
+			piece,
+			all.map(size => size.id)
+		);
+		// The active piece's dimensions are its active size's: they go with the group drawing it.
+		const dimensioned =
+			piece.id === sketch.activePieceId
+				? (groups.find(g => g.sizeIds.includes(sketch.sizeSettings.active)) ?? groups[0])
+				: undefined;
+		for (const group of groups) {
+			const id = layoutElementId(piece, groups, group);
+			const m = matrices[id];
+			const drawn = all.length ? group.sizeIds.filter(size => sizeIds.includes(size)) : [];
+			if (!m || (all.length && !drawn.length)) continue;
+			const art = withPieceSketch(sketch, piece.id, s => build(s, drawn, group.offsets, group === dimensioned));
+			if (!art) continue;
+			// `~` joins a piece and its group in layout ids; it is no XML name character.
+			const domId = id.replace(/~/g, '-');
+			const inner = [...art.images, ...art.groups].map(g => g.replace(/<g id="/g, `<g id="${domId}-`)).join('\n    ');
+			const name =
+				groups.length > 1
+					? `${piece.name} (${group.sizeIds.map(size => all.find(s => s.id === size)?.name).join(', ')})`
+					: piece.name;
+			const matrix = [m[0], m[1], m[2], m[3], m[4] * scale, m[5] * scale].map(n).join(' ');
+			parts.push(
+				`<g id="${domId}" data-piece-name="${escapeAttr(name)}" transform="matrix(${matrix})">\n    ${inner}\n  </g>`
+			);
+		}
+	}
+	return parts.join('\n  ');
+}
+
+/**
  * A piece's artwork graded across sizes (SIZ-6, SIZ-9): the sketch is solved once per size with that
  * size's parameter values, and each size's elements go in their own group. With no sizes, or none
  * chosen, it is the plain artwork.
@@ -92,7 +148,9 @@ export function gradedArtwork(
 	/** primary: the active size, or the first when the active one is not drawn; it carries the dimensions. */
 	build: (sizeSketch: SketchDocument, hiddenIds: ReadonlySet<string>, primary: boolean) => SketchArtwork,
 	/** Each size's shift from its nested place, mm (PCE-11). */
-	offsets: SizeGroup['offsets'] = {}
+	offsets: SizeGroup['offsets'] = {},
+	/** The artwork's units per mm, as build draws it; bounds stay in mm. */
+	scale = 1
 ): SketchArtwork {
 	const settings = pieceSketch.sizeSettings;
 	const sizes = settings.sizes.filter(size => sizeIds.includes(size.id));
@@ -103,6 +161,8 @@ export function gradedArtwork(
 	let minY = Infinity;
 	let maxX = -Infinity;
 	let maxY = -Infinity;
+	// The sizes' layout bounds (PRJ-5), when any size draws more than it is placed by.
+	const layout = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity, extra: false };
 	let images: string[] = [];
 	const groups: string[] = [];
 	sizes.forEach(size => {
@@ -137,14 +197,42 @@ export function gradedArtwork(
 		minY = Math.min(minY, y + shift.y);
 		maxX = Math.max(maxX, x + w + shift.x);
 		maxY = Math.max(maxY, y + h + shift.y);
+		const [lx, ly, lw, lh] = art.layoutBounds ?? art.bounds;
+		layout.extra ||= !!art.layoutBounds;
+		layout.minX = Math.min(layout.minX, lx + shift.x);
+		layout.minY = Math.min(layout.minY, ly + shift.y);
+		layout.maxX = Math.max(layout.maxX, lx + lw + shift.x);
+		layout.maxY = Math.max(layout.maxY, ly + lh + shift.y);
 		const dash = sizeDash(settings.sizes, size);
 		const inner = art.groups.map(g => g.replace(/<g id="/g, `<g id="${size.id}-`)).join('\n    ');
-		const moved = shift.x || shift.y ? ` transform="translate(${shift.x} ${shift.y})"` : '';
+		const moved = shift.x || shift.y ? ` transform="translate(${shift.x * scale} ${shift.y * scale})"` : '';
 		groups.push(
 			`<g id="size-${size.id}"${moved} data-size-name="${escapeAttr(size.name)}" data-print-color="${size.color}"${dash.length ? ` data-print-dash="${dash.join(' ')}"` : ''}>\n    ${inner}\n  </g>`
 		);
 	});
-	return { bounds: [minX, minY, maxX - minX, maxY - minY], images, groups };
+	return {
+		bounds: [minX, minY, maxX - minX, maxY - minY],
+		...(layout.extra
+			? {
+					layoutBounds: [layout.minX, layout.minY, layout.maxX - layout.minX, layout.maxY - layout.minY] as [
+						number,
+						number,
+						number,
+						number,
+					],
+				}
+			: {}),
+		images,
+		groups,
+	};
+}
+
+/** Each printed size's name, color and line style (SIZ-5), for the pattern info box (PRJ-7). */
+export function sizeStyles(pieceSketch: SketchDocument, sizeIds: readonly string[]): SizeStyle[] {
+	const all = pieceSketch.sizeSettings.sizes;
+	return all
+		.filter(size => sizeIds.includes(size.id))
+		.map(size => ({ name: size.name, color: size.color, dash: [...sizeDash(all, size)] }));
 }
 
 /** The legend naming each printed size and its line style (SIZ-5). */
@@ -164,7 +252,7 @@ export function pieceGhostMarkup(
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
 	const parts: string[] = [];
 	for (const ghost of active?.ghosts ?? []) {
-		if (ghost.pieceId === sketch.activePieceId) continue;
+		if (ghost.pieceId === sketch.activePieceId || ghost.hidden) continue;
 		const art = withPieceSketch(sketch, ghost.pieceId, build);
 		if (!art) continue;
 		parts.push(
@@ -196,6 +284,15 @@ export function setGhostPlacement(sketch: SketchDocument, ghostId: string, place
 	const ghost = sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts?.find(g => g.id === ghostId);
 	if (!ghost) return;
 	ghost.placement = { ...placement };
+	sketch.notify();
+}
+
+/** Hides a ghost without removing it, or shows it again (PCE-10). */
+export function setGhostHidden(sketch: SketchDocument, ghostId: string, hidden: boolean): void {
+	const ghost = sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts?.find(g => g.id === ghostId);
+	if (!ghost || !!ghost.hidden === hidden) return;
+	if (hidden) ghost.hidden = true;
+	else delete ghost.hidden;
 	sketch.notify();
 }
 
@@ -231,15 +328,17 @@ function emptySnapshot(sketch: SketchDocument) {
 	return { ...scratch.takeSnapshot(), parameters: undefined };
 }
 
-/** Adds an empty piece, or a copy of one (PCE-5). */
+/** Adds an empty piece, or a copy of one (PCE-5): its drawing and its notes (PCE-14). */
 export function addPiece(sketch: SketchDocument, name: string, copyOf?: string): PieceRecord {
 	const source = copyOf ? pieceSnapshot(sketch, copyOf) : undefined;
+	const notes = copyOf ? sketch.pieces.find(p => p.id === copyOf)?.notes : undefined;
 	const id = newPieceId(sketch.pieces);
 	const piece: PieceRecord = {
 		id,
 		name,
 		placement: { x: 0, y: 0, rotation: 0 },
 		snapshot: source ? { ...structuredClone(source), parameters: undefined } : emptySnapshot(sketch),
+		...(notes && { notes }),
 	};
 	sketch.pieces.push(piece);
 	sketch.notify();
@@ -325,6 +424,7 @@ export function importPieces(
 		const piece = addPiece(sketch, name);
 		piece.snapshot = copy;
 		if (from.view) piece.view = { ...from.view };
+		if (from.notes) piece.notes = from.notes;
 		pieces.push(piece);
 	}
 	for (const [type, graphic] of Object.entries(source.customSymbols)) {
@@ -357,6 +457,18 @@ export function renamePiece(sketch: SketchDocument, id: string, name: string): v
 	const piece = sketch.pieces.find(p => p.id === id);
 	if (!piece || !name.trim()) return;
 	piece.name = name.trim();
+	sketch.notify();
+}
+
+/**
+ * Sets a piece's notes (PCE-14), kept as typed; blank removes them. Like the name, they are outside
+ * undo history (the text box has its own undo) and saved with the file and its recovery copy.
+ */
+export function setPieceNotes(sketch: SketchDocument, id: string, notes: string): void {
+	const piece = sketch.pieces.find(p => p.id === id);
+	if (!piece || (piece.notes ?? '') === (notes.trim() ? notes : '')) return;
+	if (notes.trim()) piece.notes = notes;
+	else delete piece.notes;
 	sketch.notify();
 }
 

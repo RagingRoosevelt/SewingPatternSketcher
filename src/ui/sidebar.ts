@@ -70,6 +70,8 @@ export class Sidebar {
 	private suppressRender = false;
 
 	onConfirmConstraintDelete?: ConfirmConstraintDelete;
+	/** Asks before a delete removes elements other pieces project (PCE-15); true to go ahead. */
+	confirmProjectedRemoval?: (ids: Iterable<string>) => boolean;
 
 	constructor(container: HTMLElement, sketch: SketchDocument, interaction?: CanvasInteraction) {
 		this.container = container;
@@ -875,7 +877,7 @@ export class Sidebar {
 						});
 						return;
 					}
-				}
+				} else if (this.confirmProjectedRemoval?.([id]) === false) return;
 				this.sketch.removeEntity(id);
 			});
 		});

@@ -33,7 +33,8 @@ marked "not yet implemented".
   opacity.
 - **DRW-13 Image trace.** Trace a raster image into sketch geometry.
 - **DRW-14 Project.** Project host-model edges and points into the sketch as fixed external
-  references; only the link is stored.
+  references; only the link is stored. Without a host, the same tool projects from a ghost
+  (PCE-15).
 
 ## Editing
 
@@ -49,7 +50,8 @@ marked "not yet implemented".
 - **EDT-6 Fillet.** Round corners.
 - **EDT-7 Chamfer.** Equal-distance, two-distance and distance-and-angle chamfers.
 - **EDT-8 Offset.** Offset connected chains on one or both sides.
-- **EDT-9 Mirror.** Mirror geometry about a line.
+- **EDT-9 Mirror.** Mirror geometry about a line. Pick the line (any line or an axis) first; the tool
+  then moves on to the geometry to mirror. Geometry selected before starting is that geometry.
 - **EDT-10 Patterns.** Circular (full, partial, symmetric) and rectangular (one-direction or
   symmetric per axis) patterns, with suppression of individual copies.
 - **EDT-11 Transform / copy.** Move, rotate, scale or copy a selection.
@@ -58,6 +60,9 @@ marked "not yet implemented".
   pans) opens a Select menu listing every element under the pointer, points first and nearest
   first: for picking one of several stacked elements, such as a dart point on its tip. Entries
   name the element's part in a symbol where it has one (dart point, dart tip, dart leg end).
+  When a constraint is under the pointer, a section named for it can delete it (asking first, as
+  the Delete key does, when it created geometry) and, for a dimension, switch it between imposed
+  and reference (CON-4).
 
 ## Constraints and dimensions
 
@@ -67,8 +72,14 @@ marked "not yet implemented".
 - **CON-2 References.** The origin and axes can be used as constraint references.
 - **CON-3 Dimensions.** Distance (aligned, horizontal, vertical), point-to-line distance, angle,
   radius and diameter. Between two circles or arcs: center distance, clearance (gap) or outside
-  span, cycled with Tab / Shift+Tab.
-- **CON-4 Reference and soft dimensions.** Dimensions can be driven or reference-only.
+  span, cycled with Tab / Shift+Tab. A spline's control lines and tangent handles take dimensions
+  like any line: a handle's length, its angle to another line, or a distance to its tip.
+- **CON-4 Reference and soft dimensions.** Dimensions can be driven or reference-only. A new
+  dimension that the rest of the sketch already sets comes in as a reference. The inspector
+  switches a selected dimension between imposed and reference, as does the right-click menu on it
+  (EDT-13). A reference measures the geometry and drives nothing; imposed again, it keeps the
+  value it measures, so nothing moves. One the rest of the sketch sets stays a reference, and the
+  user is told why. Making a dimension a reference drops its formula (undo brings it back).
 - **CON-5 Expressions.** Dimensions accept expressions (e.g. `width / 2`).
 - **CON-6 Parameters.** Named parameters with expressions and comments (Project → Parameters…,
   Ctrl/Cmd+P); editing one updates every dimension that uses it.
@@ -109,7 +120,11 @@ marked "not yet implemented".
 
 - **WSP-1 Grid.** Adaptive grid, toggleable. Its spacing is a round number of the display unit,
   and the axis labels are shown in that unit.
-- **WSP-2 View.** Pan, zoom, and fit to the sketch or selection.
+- **WSP-2 View.** Pan, zoom, and fit to the sketch or selection. Panning, zooming and hovering
+  stay smooth on a big pattern (thousands of lines, as an imported PDF pattern has): while the
+  view moves, what is drawn is moved and scaled to follow it, lines keeping their width, and it is
+  drawn properly once the view stays put for a moment or the pan ends; hovering redraws the
+  region fills only when the hovered region changes.
 - **WSP-3 Display toggles.** Independently toggle closed-region fills, constraint badges and
   dimension labels.
 - **WSP-4 New sketch.** Starting a new sketch asks for confirmation when unsaved content would be
@@ -122,7 +137,11 @@ marked "not yet implemented".
 
 ## Files
 
-- **FIL-1 Open.** Open an SVG from a file picker or by dropping it on the canvas.
+- **FIL-1 Open.** Open a project or any SVG from a file picker or by dropping it on the canvas.
+  Where the browser has its own open dialog (Chrome, Edge), it offers PD S.CAD patterns
+  (`.pdscad.svg`, FIL-5) and SVG images as separate choices, patterns first; on a Mac, whose
+  dialogs match only a file's last extension, SVG images come first. Other browsers show one
+  dialog with every SVG. Import Pieces (PCE-9) offers pattern PDFs as a third choice.
 - **FIL-2 Plain SVG import.** SVGs without Sketcher metadata import their supported shapes and
   paths as sketch geometry.
 - **FIL-3 Round trip.** Exported SVGs embed the editable sketch (geometry, constraints, parameters,
@@ -131,7 +150,17 @@ marked "not yet implemented".
   starting as the project's units, UNT-3), line width, and which layers are drawn in the SVG (solid
   geometry, engineering lines, region fills, reference images, dimensions and angles). The layer
   choice only affects what is drawn: the whole project is saved in the file either way. Line width
-  and layers persist in `localStorage`.
+  and layers persist in `localStorage`. When the project has print layouts (PRJ-5), Arrange pieces
+  chooses between a row (PCE-3) and one of the layouts: the pieces, each size group its own element
+  (PCE-11), are placed and turned as that layout places them, and the SVG defines the layout's
+  printed pages as Inkscape pages (whole sheets, margins included, numbered as the PDF numbers
+  them; other SVG tools ignore them). The view box covers every page. The choice is saved with the
+  project, so the next save starts from it; a layout that is removed falls back to a row.
+- **FIL-5 Project files.** A project saves as `name.pdscad.svg`: to the operating system it is
+  still an SVG (its thumbnails, previews and other SVG tools keep working), and the inner
+  extension marks it as a project, for FIL-1's open dialog. Whatever name the file was opened or
+  typed as, it saves with that extension, and the header shows the name without either. An editor
+  embedded in a host exports plain `.svg` names.
 
 ## Units
 
@@ -178,8 +207,9 @@ are number inputs: they show and take decimals in the display unit, not fraction
 
 ## Print
 
-File → Print PDF…. The PDF always holds solid geometry and engineering lines; region fills,
-dimensions (with their arrowheads) and construction lines are optional, chosen under Draw (PRT-1). Not yet done: reference
+File → Print PDF…. The PDF always holds solid geometry; region fills, dimensions (with their
+arrowheads), construction lines and each engineering line type are optional, chosen under Draw
+(PRT-1). Not yet done: reference
 images are not printed (the SVG export links them by file name, so the PDF would have to embed the
 image data itself).
 Since print layouts (PRJ-5), the page map and placement (PRT-4, PRT-5) live in the layout editor,
@@ -189,7 +219,11 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
 
 - **PRT-1 Printable PDF.** Export the sketch as a PDF at true scale (1:1 in sketch millimeters), as
   vector geometry. Line types and layer choices follow the SVG export (FIL-4). Construction geometry
-  is left out unless Draw → Construction lines is on; then it prints dashed and thin. Spline
+  is left out unless Draw → Construction lines is on; then it prints dashed and thin. Draw also
+  has a checkbox per engineering line type: fold lines, stitch lines, centerlines, hidden lines,
+  phantom lines and cutting plane lines. Fold and stitch lines are on by default and the others
+  off; the choice is saved with the project, like the rest of Draw. Leaving a line type out never
+  moves a piece: the layout places each piece with all its line types (PRJ-5). Spline
   handles and the coordinate axes never print.
 - **PRT-2 Output modes.** The print dialog's page size choice always starts with full size (one
   page sized to the sketch, for plotters and print shops), followed by the project's page sizes
@@ -197,7 +231,8 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   one is added the dialog says that tiled layouts can be added in Project → Print Layouts….
   Everything that changes the layout (orientation, margins, joins and overlap width) is set in the
   layout editor; the print dialog only chooses what is printed: sizes, pieces, overlap shading,
-  cut lines, alignment marks, join labels and the scale box.
+  cut lines, alignment marks, join labels and the scale box. Its Draw options never move a piece
+  or change the pages (PRJ-5); at full size the page grows to hold everything drawn.
 - **PRT-3 Page setup.** Poster mode offers the project's page sizes (PRJ-4); orientation
   portrait, landscape or "fewest pages" (picks whichever needs fewer pages); and a margin on each
   page edge, in inches or millimeters. The sketch stays inside the margin; labels and marks print
@@ -211,6 +246,15 @@ Reference for the tiling interface: the Poster Tiler page (`theodorelindsey_io/a
   map, or select one and use the arrow keys (Shift for bigger steps) and R to rotate it; Line up all
   pieces resets their places. The grid grows or shrinks to the fewest pages that hold the sketch at
   its current place, and a dragged place is kept when the grid is redrawn.
+  Shift-click picks more than one piece (Shift-click again drops one; Ctrl+A or ⌘A picks all, a
+  click on empty map picks none); dragging any picked piece moves them all, and so do the arrow
+  keys. The 90° buttons and R (Shift+R the other way) turn each picked piece about its own box's
+  center. With one piece picked, an angle slider (−180° to 180°) turns it to any angle in steps
+  chosen beside it (0.1°, 0.5°, 1°, 5°, 15° or 45°); while it moves the pages hold still, as in a
+  drag. Align is always shown, greyed out until two or more pieces are picked. With two or more
+  picked, Align lines up their boxes' left edges, centers or right edges
+  across, or their top edges, centers or bottom edges down, on the box around them all; with three
+  or more it also spaces them evenly across or down, the outermost two staying put.
 - **PRT-6 Joins.** Choose overlap (with an overlap width, and optional shading of the strip the
   next page covers) or trim and butt. Optional dashed cut lines. In a tiled layout only joins a
   piece crosses (its box covers both pages) get shading, cut lines, alignment keys and join
@@ -264,8 +308,11 @@ link below the app's folder would not find its assets. Add routing and an absolu
 
 ## Project settings
 
-Done except PRJ-6. Page sizes and print layouts are edited in Project → Print Layouts…, a full-window editor;
-the print dialog's Arrange pieces… button opens it on the chosen page size.
+Done except PRJ-6. Page sizes, print layouts and the pattern info box (PRJ-7) are edited in Project → Print Layouts…, a full-window editor;
+the print dialog's Arrange pieces… button opens it on the chosen page size, and the editor's Print
+PDF… button goes the other way: back to the print dialog it was opened from, or into it on the page
+size last shown. The editor looks like the print dialog: the same side panel of fieldsets beside the
+map, and its Close and Print PDF… buttons at the foot.
 
 - **PRJ-1 Project menu.** A Project menu in the header holds the settings that belong to the whole
   file. Its first item, Project Settings…, opens one dialog with a Units section (moved from
@@ -292,6 +339,15 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   Fit shows the whole grid again. Each piece's name prints on the piece, upright (18 pt Helvetica by default); on the map it shows at its print
   size and can be dragged anywhere inside the piece's box, and right-clicking it picks its font
   (Helvetica, Times or Courier) and size (12 to 72 pt); spot, font and size are saved per layout.
+  What Print PDF's Draw options add never moves a piece or changes the pages: pieces are placed,
+  and the grid, its printed pages and its joins (overlap shading, keys, labels) are worked out, by
+  each piece's layout box, which leaves out its dimensions and construction lines. Region fills lie
+  inside their pieces. A Show dimensions toggle (a view choice, on when dimensions print) draws
+  each dimension where it prints; drag one to move it, saved per layout in the piece's own frame,
+  and right-click it to put it back. A dimension that would print off the printed pages is moved by
+  the least onto the nearest printed page, on the map and in the PDF. Construction lines that run
+  off the printed pages are drawn on the map, and Print PDF warns which pieces they are on and
+  suggests making room in Arrange pieces….
   Each page size is a chip with a
   trash button to remove it. Layouts are saved with the file, and the
   print dialog starts from the layout of the chosen page size, so a pattern prints the same way
@@ -304,10 +360,29 @@ the print dialog's Arrange pieces… button opens it on the chosen page size.
   sized like a scale box; they print on those pages at that size, as vectors. The SVG is
   untrusted: it is cleaned of scripts, links and external references before it is shown or
   saved, and it is stored in the file.
+- **PRJ-7 Pattern info box.** The layout editor's Pattern info section holds the pattern's own
+  text, written in the Markdown subset of the Help pages (# headings, **bold**, *italic*, - lists,
+  with one indented level), and a legend whose parts are turned on one by one: the size legend
+  (each printed size's line style and color with its name, SIZ-5), the page count (with the grid,
+  as "6 pages · 3 across × 2 down") and an overview map (the printed pages, numbered in their
+  corners, with each piece's box and name on them). More legend parts can join later. The text and
+  legend are the project's, the same on every page size; the box shows once either has something
+  in it. Each layout keeps the box's place: a page (the first page by default, top left) and its
+  width (90 mm by default, set in the section). It is dragged on the map onto any page, even one no
+  piece is on or past the grid's last row or column: that page then prints, as a piece's would,
+  and the grid grows to hold it (while it is dragged the pages hold still, as for a piece). It is
+  kept inside its page's printable area, and counts only on its own page, not in a neighbor's
+  overlap strip. It is picked like a piece: Shift-click adds it to the selection, Ctrl/Cmd+A takes
+  it too, the arrow keys nudge it, and Align and Space evenly line it up with the pieces picked
+  (as an unturned box). The map draws it as the PDF prints it: both lay it out the same way, with
+  the PDF's Helvetica fonts, and a character those fonts lack prints as "?". Print PDF's page
+  count, the PDF and Save's layout pages (FIL-4) all count its page, and Save draws it there.
+  Tiled prints only; when the box shows the size legend, the first page's one-line legend is left
+  out. Saved in the file with the print layouts.
 
 ## Pattern pieces
 
-Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
+Done except PCE-12, PCE-13 and PCE-14. Switching pieces starts a new undo history.
 
 - **PCE-1 Several pieces per file.** A file holds any number of named pattern pieces (for example
   Front, Back, Sleeve, Facing). A new sketch starts with one piece.
@@ -316,7 +391,8 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
 - **PCE-3 Own coordinates, lined up on export.** Each piece is drawn in its own coordinate frame.
   The SVG export lines the pieces up left to right in list order, tops level, 20 mm apart, worked
   out afresh on every export, so pieces never overlap however they grow and there is nothing to
-  place by hand (placing pieces on pages is the print layouts' job, PRJ-5). Files keep a
+  place by hand (placing pieces on pages is the print layouts' job, PRJ-5), unless Save is set to
+  arrange them as a print layout does (FIL-4). Files keep a
   `placement` per piece for compatibility; it is no longer used.
 - **PCE-4 Saved view per piece.** Each piece keeps its own saved view (pan and zoom), so switching
   to a piece shows it as it was last edited.
@@ -341,10 +417,47 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   elements only on sizes the project lacks go on all sizes. The user is told what was kept or
   changed. Open question: let the user choose instead of these rules.
 - **PCE-10 Ghost pieces.** While editing a piece the user can add a ghost of another piece: a
-  dimmed, unselectable copy of it, placed by X, Y and rotation in the edited piece's own frame, for
+  dimmed copy of it that cannot be selected or edited (the Project tool picks from it, PCE-15),
+  placed by X, Y and rotation in the edited piece's own frame, for
   example to line up matching seams. A piece can have several ghosts. Ghosts follow later changes
   to the piece they show, are saved in the file's metadata with the piece being edited, and are
-  never part of any output (SVG artwork, PDF). Deleting a piece removes its ghosts.
+  never part of any output (SVG artwork, PDF). Deleting a piece removes its ghosts. Beside each
+  ghost's remove button, an eye button hides it and shows it again: a hidden ghost keeps its
+  placement and is saved as hidden, is not drawn, and cannot be projected from (PCE-15), though
+  what was projected from it keeps following it.
+- **PCE-15 Project from a ghost.** The Project tool (DRW-14) is available whenever the edited
+  piece has a ghost: the user picks a point, line, circle, arc or spline of a ghost to project it
+  into the piece; ellipses are not projected.
+  Projected geometry is the piece's own, held where its source is by a projected link.
+  - *Shown as a constraint.* The link is listed with the constraints (CON-9), naming the piece and
+    element it comes from, and badged on the canvas like one; hovering it highlights it and
+    clicking it selects it.
+  - *Not negotiable.* The solver does not weigh the link against other constraints: it holds the
+    geometry exactly where the source is, as Fix holds a point. A constraint, dimension or drag
+    that would need the geometry to move is refused, never the link.
+  - *Live.* The geometry follows later changes to the source piece, solved at the active size
+    (SIZ-8), so a projection grades with its source, and follows the ghost while that exists
+    (moving the ghost moves it). Each link keeps the ghost's placement and the source's last
+    shape, so removing the ghost changes nothing.
+  - *Line types.* A projected line, circle, arc or spline takes its source's line type (DRW-11:
+    solid, construction, fold, stitch and the rest; a spline's is solid or construction) and
+    follows later changes to it, until its line type is changed in the edited piece, which keeps
+    that one. Projecting in construction mode (X) makes it construction, which does not follow
+    either. The link's "Line type follows the source" checkbox in the inspector makes it follow
+    again.
+  - *Removing the link.* Deleting the link leaves the geometry where it is, as ordinary
+    geometry; deleting the geometry deletes its link.
+  - *Removing the source.* An edit that would remove an element another piece projects from
+    (Delete, Trim, Break, deleting the piece) warns first, naming the pieces that project it.
+    Trim and Break warn whenever they cut a projected element, though one that keeps its id
+    stays linked. If
+    the user goes ahead, the projection keeps its last shape, still held there, and its link
+    shows as unlinked; deleting the unlinked link frees the geometry. An undo that brings the
+    source back links it again.
+  - A projection of a projected element takes that element's stored shape, so pieces cannot
+    depend on each other in a loop.
+  - Links are new to the file payload: file version 6 and [file-schema.json](file-schema.json)
+    updates.
 - **PCE-11 Size groups in print layouts.** In a project with sizes, the pieces panel sets how the
   active piece's sizes print as layout elements: all sizes as one element, nested (the default);
   each size as its own element; or groups of sizes the user makes, each one element (a size in one
@@ -358,27 +471,68 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
 - **PCE-13 Import pieces from a pattern PDF.** So a user can alter a PDF pattern they own (for
   example with future fit wizards that guide fit changes), File → Import Pieces… also reads a
   vector PDF pattern, read here and never sent anywhere, through an import wizard, also opened
-  from File → Import Pattern PDF…. Done except: darts and cut lines in steps 3 and 4; notes come
+  from File → Import Pattern PDF…. A PDF encrypted against editing or copying that opens without
+  a password (RC4 or AES, the standard security handler) is read too; one that needs a password
+  to open, or can't be read, is refused with a message saying why. A file whose pages are taped
+  together into sheets (a copy-shop file whose pieces run from page to page, or a print-at-home
+  file of many small pages) is read as those sheets, each path and text once: pages that draw the
+  same paths, shifted by about a page's width or height, are tiles of one sheet, as each page
+  draws whole every path that crosses it. A text two pages split into runs differently, lines
+  they group into paths differently, or a line one page fills as well as strokes (a fill that
+  covers nothing is no fill), come in once, and a piece as big as a page that crosses
+  pages (a waistband) is not taken for a page's frame. What each page draws in one place on
+  itself to be taped to the others (its frame, the halves of alignment marks, scissors, its page
+  number, the labels naming its joins) is not part of the pattern: a path or text that at least
+  two of a sheet's pages, and a quarter of them, draw at the same place on their page. Step 1
+  draws it faintly; it is no piece's marking in step 3 and is not imported. Step 1 says which pages were put together,
+  and warns
+  when a page's drawing carries on over an edge with no page beside it (not for page frames,
+  tiling guides, hairlines or artwork far off the pages). The user can then say how the pages
+  fit, as the pattern's assembly map shows them: rows of page numbers, gaps, sheets, and a rough
+  overlap; each page is moved to line up with what it shares with the pages beside it, and
+  Automatic goes back to fitting the pages by themselves. Done except: darts and cut lines in steps 3 and 4; notes come
   in as plain text on their piece until PCE-14 exists; profiles and curves. Each size keeps the
   line style (dash pattern) its outlines have in the PDF (SIZ-5).
   1. *Layers.* The PDF's layers are listed beside the page drawn in them, sizes in their size
      colors; the user confirms which are sizes, prefilled from names like XS, M, 2XL or 36, and
-     can hide layers to inspect the others. Other layers are drawn on all sizes. The wizard's
+     can hide layers to inspect the others. Other layers are drawn on all sizes. A PDF that draws
+     every size on one layer (or has no layers) and tells them apart by line style has its sizes
+     read from its size legend: each size's name beside a short line in its style, the legend
+     maybe split over pages or in another of the pattern's files. Each size's lines then become
+     a layer of that size, listed with the others; a size whose style is the sheet's plain line
+     keeps its lines with the rest, and its outline is the one in that style in each piece the
+     other sizes draw. A legend is used only where the sheet draws its sizes' styles about equally
+     often, as each size draws its own outline of every graded piece: some PDFs fit each line's
+     dashes to its length, so their outlines don't match the legend's samples. The wizard's
      title names the PDF. Several PDFs can be chosen at once, for a pattern whose sizes are split
      across files: layers of the same name are one layer, and pieces of the same name in
      different files are one piece with all their sizes.
   2. *Pieces and their sizes.* A piece is a large closed outline, chained from stroked paths. The
-     wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" line,
-     less the pattern's title), and assigns each outline of a piece to a size from its layer and
+     chaining follows outlines drawn in pieces: a dashed line exported as separate dashes, dots
+     and corners with gaps between them (corners may be shorter than the gaps), a line broken by
+     a short straight gap, a dart's cap that stops just short of the seam, a notch drawn in the
+     outline's own line, an outline path that draws a notch before carrying on, a side drawn on
+     past the corner where the next side starts, and an outline drawn as one path that runs on
+     past its start. Gaps are drawn closed, and an outline goes the
+     outermost way (round a dart's cap, not across its mouth), as it is the cutting line. The
+     wizard lists the pieces it found, named from their label (the text with a "Cut 2 Self" or
+     "Cut two" line, less the pattern's title), and assigns each outline of a piece to a size from its layer and
      its line style, as the sheet's size legend ties styles to sizes. The order of a piece's
      nested outlines is only a hint (graded outlines do not always nest in size order) and never
      settles a size on its own. A piece whose signals disagree or leave a size open, or whose
-     outline count differs from the size count, is flagged. The user can rename a piece, set any outline's size, drop an
-     outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors.
+     outline count differs from the size count, is flagged. A small loop on a layer drawn on all
+     sizes inside a piece the size layers draw (a circled piece number) is a marking, not an
+     outline. The user can rename a piece, set any outline's size, drop an
+     outline from a piece, or merge pieces, seeing the outlines overlaid in their size colors, and
+     turn a piece a quarter turn either way, for a PDF that draws it on its side: step 3 shows it
+     turned, and it comes in turned, with its markings and text.
   3. *Notations.* For each notation type (piece label, size labels, notes text, grainline, place
      on fold, notches, buttons, buttonholes, darts, lengthen and shorten lines, fold and stitch
      lines, cut lines, hardware callouts, placement marks, scale test squares) the user presses the type's button and
-     picks one example on the sheet, or skips the type. Each type has its own color, on its
+     picks one example on the sheet, or skips the type. A piece's markings are what its outlines
+     hold, by a mark's first point; a mark starting up to 2 mm outside a piece is on it when its
+     middle or last point is, so a line drawn from a cutting line to the far one (a lengthen line)
+     is on its piece though it starts a hair outside. Each type has its own color, on its
      button and on its elements in the sheet. Hardware callouts and placement marks come in as
      drawn until pattern symbols exist for them. Types that take text and lines (a mark and its
      wording) match text by its wording as well, numbers aside, since one layer and text size
@@ -389,8 +543,39 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
      wording (for example "Cut on fold") is part of the symbol. Fold and stitch lines take text
      too; it comes in as text beside the line. Scale test squares are left out, as print layouts
      place their own scale boxes (PRJ-5).
+
+     *Sizes of markings.* Coming to step 3, the wizard guesses each marking's and text's sizes
+     where its layer doesn't say (a layer drawn on every size, or a PDF told apart by line style
+     whose plain-line size keeps its lines with the sheet's others); when unsure it leaves every
+     size. Notches and darts first: a mark whose open end (both ends, for a V or a slot), or two
+     points of a closed one, sit within 1.5 mm of some sizes' outlines and not the others' is
+     theirs, where the outlines run within a hair of each other it sits on them all, and one that
+     runs well across an outline doesn't sit on it. A mark alone (no alike copy beside it on another
+     size's outline or size layer) keeps those sizes only if it is short (15 mm at most) and runs
+     across no other size's outline: one lengthen line drawn across all the outlines to the largest
+     is every size's. A notch reaching from its outline to the next (graded outlines as far apart
+     as it is long) is on the outline it points away from, as the piece's clear notches point (in
+     or out). Graded copies of a mark (alike, side by side, a few per size at most) are then shared
+     out: by the size labels beside them ("30", "Size M"), matched copy to label for the least
+     distance in all; one per size in a stack where the outlines run together; by elimination,
+     when copies come as many per size as each other; and, one per size in a row, in the order
+     the outlines nest, whichever way keeps each copy as deep inside its own outline and as far
+     across its bounds as the others, the copies no farther apart than the outlines grow from size
+     to size (so buttons the same for every size are left alone). A small mark off the outlines at
+     the end of sized marks (a dart's point at its legs' tip) takes their sizes, and text naming
+     sizes is on them. Step 3's Sizes view shows the markings colored by size (black on every size,
+     dashed on a few) over the outlines in their size colors, by default only notches and darts
+     (marks meeting the outlines, and those classified as notches), or everything. The user picks
+     elements (click, Shift-click, or drag a box round them; Pick all like these) and sets their
+     sizes with All sizes and a checkbox per size, as the inspector's size checkboxes work (SIZ-2),
+     or puts them back to the guess; each size shows how many shown elements are on it, and
+     hovering it shows that size alone. The user's choices stay when going back to step 2 and on;
+     the guesses are made again, as step 2 may change an outline's size.
   4. *Conversion.* Confirmed notations become the matching pattern symbols (SYM) and text on their
-     piece and sizes; a symbol's wording becomes the label of the nearest symbol of its type. Notes text becomes notes (PCE-14); for each note the user picks whether it
+     piece and sizes (step 3's, guessed or set); a symbol's wording becomes the label of the nearest symbol of its type. A
+     notch sits on the nearest outline edge of one of its sizes (or drawn on every size), within
+     1.5 mm, and points the way the PDF draws it: out of the piece when most of its points off the
+     edge are outside that outline, else into it. Notes text becomes notes (PCE-14); for each note the user picks whether it
      belongs to the project or to the piece it sits on. Anything left unclassified comes in as
      plain lines.
   5. *Import.* A preview shows the converted pieces; the chosen ones are added through PCE-9's
@@ -411,13 +596,21 @@ Done except PCE-12 and PCE-13. Switching pieces starts a new undo history.
   user confirms which to replace with curves (all, none or chosen ones); a run with a corner keeps
   the corner.
 
-  Not yet: pieces split across pages.
-- **PCE-14 Notes.** Not yet implemented. Notes are formatted text the user writes, belonging to
+  Not yet: pieces split across pages that each draw only their own part (paths cut at the page
+  edge, as print-at-home files may), rather than whole paths joined as tiles.
+- **PCE-14 Notes.** Partly done. Notes are formatted text the user writes, belonging to
   the project or to one piece. A project can have several project notes, each placed and moved on
   print layout pages in the layout editor (PRJ-5) like a piece name. A piece note is placed within
   the piece in its sketch and edited in the piece's section of the sidebar. Notes keep newlines
   and support bold, italic, headings and lists, written in a Markdown subset in a plain text box
   with a preview (the subset Help's pages use), and print with that formatting.
+
+  Done: the piece notes text box. While a piece is edited, its section of the sidebar has a Notes
+  box with a preview under it, formatted as the print draws Markdown (`code` and links as their
+  text). The notes are kept as typed, with the piece in the file and the recovery copy; like the
+  piece's name they are outside undo history (the box has its own undo). A duplicated or imported
+  piece keeps its notes. Not yet: placing a piece note within the piece in its sketch, printing
+  notes, and project notes.
 - **PCE-12 Project reference images.** Not yet implemented. Reference images (DRW-12) can belong
   to the project instead of one piece, and any piece's sketch can show them. They come in through
   an import wizard with tools to set the image's orientation (for example a line that should be
@@ -441,12 +634,16 @@ images come from one size only.
   A template fills the list; after that the user can edit it like a DIY one.
 - **SIZ-2 Sizes as layers.** Every size is a layer available in every pattern piece. A CAD element
   is on all sizes by default, or on a chosen set of sizes. The user sets this from the element's
-  inspector and from its right-click menu, for one element or a selection.
+  inspector and from its right-click menu, for one element or a selection. In the inspector, with
+  "All sizes" checked, checking a size puts the selection on that size alone, without unchecking
+  "All sizes" first.
 - **SIZ-3 Show and hide.** The user shows or hides each size. Elements on a hidden size are not
   drawn and cannot be selected; elements on all sizes are always shown. The active size (SIZ-8) is
   always shown and has no show checkbox; its own show choice is kept, and applies again (with its
-  checkbox back) once another size is active. Elements on chosen sizes are drawn in their size's
-  color (or a mix when on several).
+  checkbox back) once another size is active. The menu's button shows every size, or, when every
+  size is already shown, hides them all (the active size stays shown). Elements on chosen sizes
+  are drawn in their size's color (or a mix when on several), pattern symbols (SYM) such as
+  notches and darts too, from the sizes of the points and lines they are drawn on.
 - **SIZ-4 Editing a size range.** Deleting or renaming a size updates every element that uses it.
   Deleting a size that elements use asks first and says how many elements would be removed.
 - **SIZ-5 Print by size.** The print dialog chooses which sizes to print: one, several or all.
@@ -504,7 +701,14 @@ or on a dart not split from a line takes the edge as straight across the opening
 lines only; constraints on the split line are dropped. Fold and stitch lines are line types (the
 line-type menu); a fold line's label is a text element. Custom graphics (SYM-13 to SYM-15) are in
 Project → Symbol Graphics…; darts keep their drawn geometry. An imported SVG keeps its shapes'
-geometry, fill and stroke only (no colors, line widths or text).
+geometry, fill and stroke and its text as plain characters (no colors, line widths, dashes or
+fonts). Not built in the symbol editor: text along a curve, dashed curves and ellipses (lines,
+circles and arcs can be dashed), and per-dimension choices of what stretches (a line symbol's
+drawing stretches along its line only, never across it). A symbol graphic saved
+before the sketch editor (paths only) is turned into sketch geometry when it is opened in the
+editor; its dimensioned parts become dimensioned lengths and radii, which keep their size as before
+for shapes held at an anchor, but an old stretch range (versions 4 and 5) is not carried over: the
+graphic draws as it did until it is saved again from the editor.
 
 - **SYM-1 Symbols are sketch elements.** Pattern symbols are elements of a pattern piece. They can
   be selected, moved, copied and deleted like other elements, can be put on chosen sizes (SIZ-2),
@@ -513,14 +717,31 @@ geometry, fill and stroke only (no colors, line widths or text).
   anchor points like any point.
 - **SYM-2 Size of a symbol.** Symbol graphics (arrowheads, scissors, button dots, labels) keep a
   fixed printed size, so they read the same on every pattern; only the parts that span geometry
-  (a grainline's shaft, a fold bracket's length) stretch.
+  (a grainline's shaft, a fold bracket's length) stretch. A custom graphic says which of its parts
+  keep their size by dimensioning them, and how its parts follow the anchors by constraining them
+  (SYM-14).
 - **SYM-3 Grainline.** A straight line with an arrowhead at each end, placed and rotated freely or
   constrained parallel to a line. An optional label prints along it (for example "Grain" or
   "Bias").
 - **SYM-4 Place on fold.** A bracket along a piece edge with arrows pointing at the edge and the
   label "Place on fold". It attaches to the edge and stretches along it.
 - **SYM-5 Notches.** Single, double or triple notches on a piece edge, at a point on that edge and
-  square to it. Notch style: triangle (pointing out of or into the piece) or slit line.
+  square to it. Its style (shape) and direction are set apart: a triangle or a slit line, 3 mm
+  deep, or a slot (2 mm wide and 10 mm long, open at the edge), each pointing out of the piece or
+  into it. A new notch
+  points into the piece, whatever its shape; one saved without a direction reads as a triangle
+  pointing out or a slit or slot cutting in. Files before version 6 kept one combined style
+  (triangle outward or inward); it reads as a triangle and its direction. Clicking a notch's
+  drawing with the Select tool (or hovering it) picks its point, as for a button or cut line, so it
+  can be dragged along its edge, and the sidebar's notch card sets its count and style, says which
+  way it points, and has a Flip direction button: the one control for which side of its line a
+  notch is drawn on. Changing its style keeps its direction. A notch drawn with the project's own
+  graphic (SYM-14) is drawn on the piece side of the edge, as a notch into the piece: one pointing
+  out of the piece is that drawing flipped across the edge, and a double or triple notch repeats it
+  side by side, as far apart as it is wide (at least 2.5 mm). A graphic saved before that (drawn
+  pointing up, out of the piece) turns to point the way the notch does. Which side is
+  out of the piece is worked out when the notch is placed: from the piece's outline for a notch
+  imported from a PDF (PCE-13), else as the side facing away from the sketch's middle.
 - **SYM-6 Buttons.** A circle of the button's diameter with two dots or an X inside. The style is
   a project setting; a user setting (stored in `localStorage`) gives the default for new projects.
 - **SYM-7 Buttonholes.** A line of the buttonhole's length with a bar across each end, or across
@@ -565,16 +786,88 @@ geometry, fill and stroke only (no colors, line widths or text).
 - **SYM-13 Custom symbol graphics.** For each symbol type the user can supply their own SVG
   instead of the built-in graphic. Custom graphics are kept in the user's library (stored locally,
   in the browser) and in the project file that uses them, so a file opens the same anywhere.
-- **SYM-14 Symbol editor.** An editor shows the supplied SVG and lets the user set the anchors the
-  symbol type needs, then preview it on sample geometry:
-  - Point symbols (buttons, notches, scissors): the anchor point, the direction the symbol points,
-    and, for notches, which side faces out of the piece.
-  - Line symbols (grainline, place on fold, buttonhole, lengthen/shorten, fold line): the two end
-    anchors, and which part between them stretches while the ends keep their size (SYM-2).
-  - Labels: where the label text goes and in which direction it reads.
+- **SYM-14 Symbol editor.** A drawing editor for a symbol type's graphic (a wizard), previewed on
+  sample geometry: a short and a long line for a line symbol, three sizes for a button, a notch
+  into the piece, one out of it and a double notch.
+  - A sketch: the drawing is a small sketch of its own (points, lines, circles, arcs and curves with
+    constraints and dimensions), solved by the app's own solver and drawn and edited with the main
+    canvas's renderer and tools, in the dialog's own canvas. It is in mm, on a grid and with
+    dimensions in the project's length unit (UNT-1).
+  - Anchors: each type's reference geometry is fixed in place, drawn in the fixed color and named on
+    the drawing; it cannot be moved or deleted, is never part of the symbol, and drawing snaps and
+    constrains to it like the origin and axes of a piece. Notches: the anchor point on the edge,
+    the edge (the piece's cutting line, left to right), and the normal line through the anchor,
+    square to the edge; the piece is the shaded side, below the edge. Line symbols (grainline,
+    place on fold, buttonhole, lengthen/shorten): Start, End and the line between them, Start at
+    the origin. Buttons: the center and the reference circle, the button at its drawn diameter, and
+    the axes through the center. Cut lines: the anchor point and the cutting line it points along.
+  - Instructions: the top of the editor says, for the chosen type, what is fixed, what to draw and
+    attach it to, what dimensions do there, and what construction lines are for. For a notch: draw
+    it on the piece side of the edge, constrained to the anchor and the normal line.
+  - Tools (the main canvas's, with its icons and names): select, point, line (and paths of lines),
+    rectangle, circle, polygon, arc, slot, curve (spline), ellipse (and elliptical arc) and the
+    editor's text; trim, extend, break, offset, fillet, chamfer, mirror, transform (move, rotate,
+    scale, copy) and circular and rectangular patterns; and the constraints: dimension (a line's
+    length, two points' distance, a point's distance to a line, a radius or diameter, an angle),
+    coincident, point on line, fix, horizontal or vertical, equal, parallel, collinear,
+    perpendicular, tangent, concentric, midpoint and symmetric, each attaching to the anchors too,
+    with the main canvas's badges. The active tool's options card (its ways of drawing, a
+    pattern's count, a transform's values) shows in the side panel, and Alt and a digit pick a way
+    of drawing, as on the main canvas. Points print nothing: they are handles to constrain to. Not
+    the main canvas's text (the editor has its own), symbols, darts, images or projections. A
+    constraint's badge is drawn over the points, and so takes its own clicks even where it sits on
+    a point or an anchor; a badge or dimension is selected and deleted like any element, and
+    double-clicking a dimension edits its value (an expression in the project's unit). The
+    solver's state shows under the drawing: degrees of freedom left, or over-constrained, with the
+    conflicting geometry red. Undo and redo cover every change in the editor. Escape never closes
+    the editor (its buttons do): it ends what the tool is doing and switches to Select, and on
+    Select it clears the selection; a popup in the editor (a dimension's value, a typed length)
+    closes on its own Escape.
+  - Styles: lines, circles and arcs can be dashed; closed shapes can be filled, with or without an
+    outline, and a shape inside another filled one is a hole. Filling any printed part of a closed
+    shape fills the shape: the smallest loop of printed lines and curves through that part, so an
+    arrowhead with curved sides fills from its straight back. Construction geometry (X) is a guide:
+    it holds other parts in place, shows dashed and never prints, on the pattern, in print or in a
+    saved SVG.
+  - Dimensions and size (SYM-2): a line symbol's drawing is solved a second time with End farther
+    along the line, and a button's with its circle bigger; first everything stretches with it (along
+    the line, or about the center), then the solver restores what the constraints hold. So
+    dimensioned parts keep their printed size, parts attached to an anchor follow it, and the rest
+    stretches or scales. Each coordinate keeps the rate it moved at, and on the pattern it is placed
+    at any length or diameter from those rates, without solving. Nothing stretches across a line
+    symbol's line. Notches and cut lines have no size on the pattern, so they print as drawn.
+  - Text: fixed text, centered on a point of the drawing, which can be constrained like any point,
+    with its height and angle. It keeps its printed size and always reads left to right or bottom
+    to top, whichever way the symbol turns; on a button it can scale with the button instead.
+  - Labels: a line symbol's label goes on a point of the drawing, shown at the printed label size
+    (4 mm), reading along the line. Selected (by clicking it or its point), its wording and its
+    angle from the line can be set. The wording prints on every symbol of the type that has no
+    label of its own; a symbol's own label (its sidebar card) takes over, and left empty the type's
+    built-in wording prints ("Place on fold", "Lengthen or shorten here"; none for a grainline or
+    buttonhole). The editor shows the wording, else the built-in one, else "Label".
+  - Starting points: an empty drawing; the built-in graphic as a drawing (its arrowheads and bars
+    dimensioned, points on the anchors attached to them); an imported SVG (SYM-15), its straight
+    segments as lines, its curves as curves with handles to edit, curves drawn as circles as
+    circles, points in the same place joined, points on an anchor attached to it and points on the
+    edge or the normal held there, a line symbol's short parts dimensioned; or a graphic from the
+    library or the project. The editor opens on the project's graphic for the type, or else on the
+    built-in one.
+  - Saving: the graphic keeps its drawing (constraints, dimensions, texts, fills) to edit again,
+    and the paths and texts it prints with, so placing it needs no solving.
+  - Older graphics: graphics saved before the sketch editor (paths with dimensioned parts, or a
+    stretch range from file versions 4 and 5) draw as they did. Opened in the editor they become a
+    drawing as an imported SVG does, their dimensioned parts dimensioned; an old notch, drawn
+    pointing up out of the piece, is turned onto the piece side; an old button graphic gets a
+    reference circle at the size it drew on a 15 mm button.
 - **SYM-15 Safe custom SVG.** Imported symbol SVGs are cleaned before use: scripts, event
   handlers, external references (links, images, fonts, stylesheets) and anything that would fetch
   from the network are removed, so a symbol file cannot run code or break the offline rule (PWA-2).
+  Text comes in as plain characters (at most 200 to a text, no control characters), drawn in the
+  app's font. A graphic's saved drawing (SYM-14) read from a file or the library is checked the
+  same way: plain ids, finite numbers, references only to its own geometry or its type's anchors,
+  only the constraint kinds the editor makes (not a projection from another piece), and plain
+  values (a pattern's or offset's records hold only ids, numbers, flags and the kinds of element,
+  under plain keys); a drawing that fails is dropped and the graphic still prints from its paths.
 
 ## File format
 

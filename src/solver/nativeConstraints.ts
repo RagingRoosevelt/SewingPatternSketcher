@@ -29,6 +29,7 @@ import {
 	RectangularPatternConstraint,
 	OffsetConstraint,
 	PointOnSplineConstraint,
+	ProjectionConstraint,
 } from './constraints';
 import type { IConstraint } from './types';
 import { type Description, point, scalar, constant } from './nativeConstraintData';
@@ -78,6 +79,7 @@ const classes = new Set<Function>([
 	OffsetConstraint,
 	PointOnSplineConstraint,
 	AutomaticSplineHandlesConstraint,
+	ProjectionConstraint,
 ]);
 const isAxis = (id: string) => id === 'axis_x' || id === 'axis_y';
 
@@ -99,6 +101,9 @@ export function describeNativeConstraint(c: IConstraint): Description | Descript
 			b: c.targetY,
 		};
 	}
+	// A projection's points are fixed parameters; only a circle's radius is an equation (PCE-15).
+	if (c instanceof ProjectionConstraint)
+		return c.circleId ? [{ kind: 4, refs: [scalar(`${c.circleId}.r`, c.targetRadius)], a: c.targetRadius!, b: 0 }] : [];
 	if (c instanceof CoincidentConstraint) return { kind: 1, refs: [...point(c.p1Id), ...point(c.p2Id)], a: 0, b: 0 };
 	if (c instanceof ConcentricConstraint)
 		return { kind: 1, refs: [...point(c.c1CenterId), ...point(c.c2CenterId)], a: 0, b: 0 };

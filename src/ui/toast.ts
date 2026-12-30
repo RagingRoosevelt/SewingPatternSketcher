@@ -7,7 +7,15 @@ export function showToast(msg: string): void {
 	toast.id = 'cad-toast';
 	toast.className = 'cad-toast';
 	toast.textContent = msg;
+	// Over a modal dialog only what is in the dialog shows.
 	document.body.appendChild(toast);
+	let dialog: Element | null = null;
+	try {
+		dialog = document.querySelector('dialog:modal');
+	} catch {
+		// A browser without :modal shows it on the page.
+	}
+	dialog?.appendChild(toast);
 
 	const timer = setTimeout(() => {
 		toast.classList.add('fade-out');

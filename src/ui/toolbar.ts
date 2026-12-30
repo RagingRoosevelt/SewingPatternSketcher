@@ -1,5 +1,7 @@
 import { ICONS } from './icons';
 import type { SketchDocument } from '../model/sketch';
+import { SYMBOL_LABELS } from '../model/symbols';
+import { SYMBOL_MODES, type SymbolMode } from '../canvas/tools';
 import type { CanvasInteraction, ToolType, ConstraintToolType } from '../canvas/interaction';
 import type { ToolModeChangeDetail } from '../canvas/tools/modeChangeEvent';
 import { showToast } from './toast';
@@ -12,6 +14,8 @@ interface ToolbarButtonDef {
 	tooltip?: string;
 	id?: string;
 	active?: boolean;
+	/** For the Symbol tool's buttons: the symbol the button places. */
+	symbol?: SymbolMode;
 }
 
 interface ToolModeButtonMeta {
@@ -20,7 +24,8 @@ interface ToolModeButtonMeta {
 	tooltip?: string;
 }
 
-const TOOLBAR_SECTIONS: ReadonlyArray<{
+/** The main toolbar's buttons; the symbol editor takes its tools' icons and names from here too. */
+export const TOOLBAR_SECTIONS: ReadonlyArray<{
 	title?: string;
 	attr: 'data-tool' | 'data-constraint';
 	items: ToolbarButtonDef[];
@@ -42,7 +47,7 @@ const TOOLBAR_SECTIONS: ReadonlyArray<{
 			{
 				key: 'project',
 				icon: ICONS.project,
-				title: 'Project edges and points of the model (U)',
+				title: 'Project points, lines and curves of a ghost or the model (U)',
 				tooltip: 'Project (U)',
 			},
 		],
@@ -79,12 +84,13 @@ const TOOLBAR_SECTIONS: ReadonlyArray<{
 		title: 'Pattern',
 		attr: 'data-tool',
 		items: [
-			{
+			// One button per symbol, all of them the Symbol tool (SYM-1).
+			...SYMBOL_MODES.map(symbol => ({
 				key: 'symbol',
-				icon: ICONS.grainline,
-				title: 'Pattern Symbol: grainline, fold, notch, button…',
-				tooltip: 'Symbol',
-			},
+				symbol,
+				icon: ICONS[symbol],
+				title: SYMBOL_LABELS[symbol],
+			})),
 			{ key: 'dart', icon: ICONS.dart, title: 'Dart (click an edge, then the apex)', tooltip: 'Dart' },
 			{
 				key: 'dart_double',
@@ -220,7 +226,7 @@ export class Toolbar {
 					.filter(item => item.key !== 'project' || this.interaction.projectTool.host)
 					.map(
 						item => `
-				<button class="tool-btn${item.active ? ' active' : ''}" ${section.attr}="${item.key}"${item.id ? ` id="${item.id}"` : ''} title="${item.title}">
+				<button class="tool-btn${item.active ? ' active' : ''}" ${section.attr}="${item.key}"${item.symbol ? ` data-symbol="${item.symbol}"` : ''}${item.id ? ` id="${item.id}"` : ''} title="${item.title}">
 					${item.icon}
 					<span class="btn-tooltip">${item.tooltip ?? item.title}</span>
 				</button>`
@@ -236,7 +242,8 @@ export class Toolbar {
 	private setupListeners(): void {
 		document.addEventListener('tool-mode-change', event => {
 			const { tool, mode } = (event as CustomEvent<ToolModeChangeDetail>).detail;
-			this.setToolMode(tool, mode);
+			if (tool === 'symbol') this.setActiveButton(this.interaction.activeTool);
+			else this.setToolMode(tool, mode);
 		});
 		this.interaction.onToolChange = tool => {
 			this.setActiveButton(tool);
@@ -252,6 +259,8 @@ export class Toolbar {
 				const tool = (btn.getAttribute('data-tool') ?? btn.getAttribute('data-constraint')) as
 					| ToolType
 					| ConstraintToolType;
+				const symbol = btn.dataset.symbol as SymbolMode | undefined;
+				if (symbol) this.interaction.symbolTool.setMode(symbol);
 				this.interaction.setTool(tool);
 			});
 		});
@@ -311,9 +320,10 @@ export class Toolbar {
 	}
 
 	setActiveButton(tool: ToolType): void {
-		this.container.querySelectorAll('[data-tool], [data-constraint]').forEach(b => {
+		const symbol = this.interaction.symbolTool?.currentMode;
+		this.container.querySelectorAll<HTMLElement>('[data-tool], [data-constraint]').forEach(b => {
 			const key = b.getAttribute('data-tool') ?? b.getAttribute('data-constraint');
-			b.classList.toggle('active', key === tool);
+			b.classList.toggle('active', key === tool && (!b.dataset.symbol || b.dataset.symbol === symbol));
 		});
 	}
 

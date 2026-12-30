@@ -1,6 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { SketchDocument } from '../src/model/sketch';
+import { SKETCH_FILE_VERSION } from '../src/model/io/fileLoader';
 import {
 	SketchPoint,
 	SketchLine,
@@ -150,7 +151,7 @@ describe('Primitive snapshot serialization', () => {
 		assert.equal(findSketchRegions(sketch).length, 0);
 
 		const svg = sketch.exportSVG(undefined, 1, { strokeWidth: 1 });
-		assert.match(svg, /"format": "svg-sketcher",\s*"version": 5,/);
+		assert.match(svg, new RegExp(`"format": "svg-sketcher",\\s*"version": ${SKETCH_FILE_VERSION},`));
 		assert.match(svg, /<g id="centerlines"/);
 		assert.match(svg, /<g id="hidden-lines"[^>]*stroke-dasharray="5 3">\s*<path /);
 		assert.match(svg, /<g id="phantom-lines"[^>]*stroke-dasharray="12 4 2 4 2 4">\s*<circle /);
@@ -169,9 +170,10 @@ describe('Primitive snapshot serialization', () => {
 		assert.equal(reopened.circles.get(phantom.id)?.lineType, 'phantom');
 		assert.equal(reopened.lines.get(cut.id)?.lineType, 'cutting_plane');
 
-		assert.equal(reopened.importSVG(svg.replace('"version": 5', '"version": 2')).success, true);
-		assert.match(reopened.exportSVG(), /"version": 5,/);
-		assert.deepEqual(reopened.importSVG(svg.replace('"version": 5', '"version": 99')), {
+		const version = `"version": ${SKETCH_FILE_VERSION}`;
+		assert.equal(reopened.importSVG(svg.replace(version, '"version": 2')).success, true);
+		assert.match(reopened.exportSVG(), new RegExp(`${version},`));
+		assert.deepEqual(reopened.importSVG(svg.replace(version, '"version": 99')), {
 			success: false,
 			error: 'Unsupported Sketcher SVG version 99',
 		});
@@ -201,9 +203,7 @@ describe('Primitive snapshot serialization', () => {
 					lineType === 'spline_handle' ? { ...line, isConstruction: true, isSplineHandle: true } : line
 				),
 				circles: [{ type: 'circle', id: circle.id, centerId: a.id, radius: 5, isConstruction: true }],
-				arcs: [
-					{ type: 'arc', id: arc.id, centerId: a.id, startPointId: b.id, endPointId: c.id, radius: 20 },
-				],
+				arcs: [{ type: 'arc', id: arc.id, centerId: a.id, startPointId: b.id, endPointId: c.id, radius: 20 }],
 			},
 		};
 		const svg = `<svg xmlns="http://www.w3.org/2000/svg"><metadata id="sketcher-metadata"><![CDATA[${JSON.stringify(file)}]]></metadata></svg>`;

@@ -1,10 +1,11 @@
 import { layerAxes, selectedSizedIds, sizeMenuEntries } from '../ui/panels/sizeMembership';
-import { closeSelectMenu, elementLabel, showSelectMenu } from '../ui/selectOtherMenu';
+import { closeSelectMenu, elementLabel, showSelectMenu, type MenuEntry } from '../ui/selectOtherMenu';
+import { canBeReference, setDimensionReference } from '../ui/dimensionReference';
 import type { SketchDocument } from '../model/sketch';
 import type { SketchSnapshot } from '../model/history';
 import { DEFAULT_ZOOM } from '../constants';
 import type { Viewport } from './viewport';
-import type { SVGRenderer } from './renderer';
+import type { RenderOptions, SVGRenderer } from './renderer';
 import { AABB, getCurveBoundingBoxes } from '../math/aabb';
 import { ORIGIN, Vec2 } from '../math/vector';
 import type {
@@ -52,6 +53,7 @@ import {
 	createToolMap,
 	ImageTool,
 	ProjectTool,
+	SymbolTool,
 	ConstraintTool,
 	SelectTool,
 	type SelectInteractionHost,
@@ -99,6 +101,17 @@ function supportsAuxiliaryLineType(primitive: ISketchPrimitive, type: AuxiliaryL
 		(isRoundCurveLineType(type) && (primitive instanceof SketchArc || primitive instanceof SketchCircle))
 	);
 }
+
+/** What the canvas is drawn with: the tool's own options over the spline handles and region hover. */
+const renderOptionsOf = (
+	tool: ToolType,
+	regionHoverPoint: Vec2 | null,
+	instance?: { getRenderOptions?: () => RenderOptions } | null
+): RenderOptions => ({
+	showSplineHandles: isConstraintTool(tool),
+	regionHoverPoint,
+	...(instance?.getRenderOptions?.() ?? {}),
+});
 
 export class CanvasInteraction implements SelectInteractionHost {
 	svg: SVGSVGElement;
@@ -155,6 +168,10 @@ export class CanvasInteraction implements SelectInteractionHost {
 
 	// Viewport panning state
 	private isPanning = false;
+	/** The canvas's place on the page, measured once rather than on every pointer event. */
+	private svgRect: DOMRect | null = null;
+	/** The full render due once the view stops moving (see moveView). */
+	private settleTimer: ReturnType<typeof setTimeout> | null = null;
 	/** Where a right press started: released in place, it opens the Select menu instead of panning. */
 	private rightPressAt: Vec2 | null = null;
 	private isSpacePressed = false;
@@ -191,6 +208,8 @@ export class CanvasInteraction implements SelectInteractionHost {
 	onToolChange?: (tool: ToolType) => void;
 	onReplaceImage?: (id: string) => void;
 	onConfirmConstraintDelete?: (constraints: IConstraint[]) => Promise<'delete-geometry' | 'keep-geometry' | 'cancel'>;
+	/** Asks before an edit removes elements other pieces project (PCE-15); true to go ahead. */
+	confirmProjectedRemoval?: (ids: Iterable<string>) => boolean;
 	onConstructionChange?: (isActive: boolean, type: AuxiliaryLineType) => void;
 	isSnappingEnabled = true;
 	onSnappingChange?: (active: boolean) => void;
@@ -276,6 +295,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 			get onConfirmConstraintDelete() {
 				return self.onConfirmConstraintDelete;
 			},
+			confirmProjectedRemoval: ids => self.confirmProjectedRemoval?.(ids) ?? true,
 			findSnap: (screen: Vec2, excludePointId?: string, allowGrid = true) =>
 				this.findSnap(screen, excludePointId, allowGrid),
 			findPointNear: (screen, thresholdPx) =>
@@ -397,6 +417,10 @@ export class CanvasInteraction implements SelectInteractionHost {
 		return this.tools.get('project') as ProjectTool;
 	}
 
+	get symbolTool(): SymbolTool {
+		return this.tools.get('symbol') as SymbolTool;
+	}
+
 	/** Without a host there is nothing to project, so the tool stays unavailable. */
 	setProjectionHost(host: ProjectionHost): void {
 		this.projectTool.host = host;
@@ -412,7 +436,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 
 	setTool(tool: ToolType): void {
 		if (this.isSettingTool) return;
-		if (tool === 'project' && !this.projectTool.host) return;
+		if (tool === 'project' && !(this.projectTool.host?.available?.() ?? !!this.projectTool.host)) return;
 		if (tool === 'distance') {
 			const { circleIds, arcIds, pointIds, lineIds } = this.sketch.selection;
 			const radialIds = [...circleIds, ...arcIds];
@@ -577,13 +601,39 @@ export class CanvasInteraction implements SelectInteractionHost {
 		return this.isDraggingPoint || this.curveDragState !== null;
 	}
 
+	/**
+	 * Shows a pan or zoom at once by moving what is drawn, and draws it properly once the view has
+	 * stayed put for a moment: drawing every element again on each wheel step or pointer move lags
+	 * on a big pattern. Without a browser's frames (tests), it draws at once.
+	 */
+	private moveView(): void {
+		if (typeof requestAnimationFrame === 'undefined') {
+			this.render();
+			return;
+		}
+		this.renderer.moveView(
+			this.sketch,
+			this.viewport,
+			renderOptionsOf(this.activeTool, this.regionHoverPoint, this.activeToolInstance)
+		);
+		if (this.activeToolInstance?.popup?.isOpen()) this.activeToolInstance.updatePopupPosition?.();
+		if (this.settleTimer) clearTimeout(this.settleTimer);
+		this.settleTimer = setTimeout(() => {
+			this.settleTimer = null;
+			this.render();
+		}, 150);
+	}
+
 	render(): void {
-		const toolRenderOptions = this.activeToolInstance?.getRenderOptions?.() ?? {};
-		this.renderer.render(this.sketch, this.viewport, {
-			showSplineHandles: isConstraintTool(this.activeTool),
-			regionHoverPoint: this.regionHoverPoint,
-			...toolRenderOptions,
-		});
+		if (this.settleTimer) {
+			clearTimeout(this.settleTimer);
+			this.settleTimer = null;
+		}
+		this.renderer.render(
+			this.sketch,
+			this.viewport,
+			renderOptionsOf(this.activeTool, this.regionHoverPoint, this.activeToolInstance)
+		);
 		this.highlightManager.refresh(this.activeToolInstance);
 
 		// Update popup positions on screen during zoom / pan
@@ -600,7 +650,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 
 	animateViewportTo(targetPanX: number, targetPanY: number, targetZoom: number, duration = 700): void {
 		this.viewport.animateTo(targetPanX, targetPanY, targetZoom, duration, () => {
-			this.render();
+			this.moveView();
 			this.onViewportChange?.();
 		});
 	}
@@ -645,6 +695,14 @@ export class CanvasInteraction implements SelectInteractionHost {
 	}
 
 	private bindEvents(): void {
+		// The canvas's place on the page changes when it or the window is resized or scrolled.
+		const remeasure = () => {
+			this.svgRect = null;
+		};
+		if (typeof ResizeObserver !== 'undefined') new ResizeObserver(remeasure).observe(this.svg);
+		window.addEventListener('resize', remeasure);
+		window.addEventListener('scroll', remeasure, true);
+		this.svg.addEventListener('mouseenter', remeasure);
 		this.svg.addEventListener('mousedown', this.handleMouseDown.bind(this));
 		window.addEventListener('mousemove', this.handleMouseMove.bind(this));
 		window.addEventListener('mouseup', this.handleMouseUp.bind(this));
@@ -751,6 +809,8 @@ export class CanvasInteraction implements SelectInteractionHost {
 					this.setTool('select');
 					return;
 				}
+				const selected = Object.values(this.sketch.selection).flatMap(ids => [...ids]);
+				if (this.confirmProjectedRemoval && !this.confirmProjectedRemoval(selected)) return;
 				const affected = this.sketch.getCreatedGeometryConstraintsForSelection();
 				if (affected.length > 0 && this.onConfirmConstraintDelete) {
 					void this.onConfirmConstraintDelete(affected).then(choice => {
@@ -778,7 +838,9 @@ export class CanvasInteraction implements SelectInteractionHost {
 	}
 
 	getScreenPos(e: MouseEvent): Vec2 {
-		const rect = this.svg.getBoundingClientRect();
+		// Measuring the canvas makes the browser lay out what was last drawn, at once; it is measured
+		// again only when it may have moved (see bindEvents).
+		const rect = (this.svgRect ??= this.svg.getBoundingClientRect());
 		return new Vec2(e.clientX - rect.left, e.clientY - rect.top);
 	}
 
@@ -879,7 +941,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 			const dir = new Vec2().subVectors(screen, this.lastMouseScreen);
 			this.viewport.pan(dir.x, dir.y);
 			this.lastMouseScreen = screen;
-			this.render();
+			this.moveView();
 			return;
 		}
 
@@ -951,6 +1013,8 @@ export class CanvasInteraction implements SelectInteractionHost {
 		if (this.isPanning) {
 			this.isPanning = false;
 			this.updateCursor();
+			// The pan is over: draw it properly now rather than after the pause.
+			if (this.settleTimer) this.render();
 		}
 		SelectTool.handleMouseUp(this, e);
 		this.highlightManager?.update(this.activeToolInstance, this.lastMouseScreen);
@@ -960,11 +1024,39 @@ export class CanvasInteraction implements SelectInteractionHost {
 	private openSelectMenu(e: MouseEvent): void {
 		if (this.activeTool !== 'select') return;
 		const hits = findAllSelectableNear(this.sketch, this.viewport, this.getScreenPos(e));
+		// A dimension's label is picked by the element under the pointer, as a left click picks it:
+		// the distance test only reaches the dimension line.
+		const label = e.target instanceof Element ? e.target.closest('[data-type="constraint"][data-id]') : null;
+		const labelId = label?.getAttribute('data-id');
+		if (labelId && this.sketch.constraints.has(labelId) && !hits.some(h => h.id === labelId)) {
+			const firstElement = hits.findIndex(h => h.type !== 'point');
+			hits.splice(firstElement < 0 ? hits.length : firstElement, 0, { id: labelId, type: 'constraint' });
+		}
 		if (!hits.length) return;
 		// Sizes apply to the selection when the click is on it, else to the element under the pointer.
 		const elements = hits.filter(h => h.type !== 'constraint');
 		const onSelection = elements.some(h => this.sketch.isEntitySelected(h.id, h.type));
 		const sizeTargets = onSelection ? selectedSizedIds(this.sketch) : elements.slice(0, 1).map(h => h.id);
+		// The constraint under the pointer: a dimension's imposed/reference switch (CON-4), and Delete.
+		const constraintId = hits.find(h => h.type === 'constraint')?.id;
+		const constraint = constraintId ? this.sketch.constraints.get(constraintId) : undefined;
+		const constraintEntries: MenuEntry[] = constraint
+			? [
+					...(canBeReference(constraint)
+						? [
+								{
+									label: 'Reference dimension',
+									checked: !!constraint.isReference,
+									run: () => {
+										setDimensionReference(this.sketch, constraint.id, !constraint.isReference);
+										this.render();
+									},
+								},
+							]
+						: []),
+					{ label: 'Delete', run: () => this.deleteConstraint(constraint.id) },
+				]
+			: [];
 		showSelectMenu(
 			[
 				{
@@ -977,6 +1069,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 						},
 					})),
 				},
+				{ title: constraint?.name ?? 'Constraint', entries: constraintEntries },
 				...layerAxes(this.sketch).map(axis => ({
 					title: onSelection && sizeTargets.length > 1 ? `${axis.title} (${sizeTargets.length} selected)` : axis.title,
 					entries: sizeMenuEntries(axis, sizeTargets),
@@ -987,6 +1080,21 @@ export class CanvasInteraction implements SelectInteractionHost {
 		);
 	}
 
+	/** Deletes a constraint, asking first when it created geometry (as the sidebar's delete does). */
+	private deleteConstraint(id: string): void {
+		const affected = this.sketch.getCreatedGeometryConstraintsForIds([id]);
+		if (affected.length > 0 && this.onConfirmConstraintDelete) {
+			void this.onConfirmConstraintDelete(affected).then(choice => {
+				if (choice === 'cancel') return;
+				this.sketch.removeConstraint(id, { deleteCreatedGeometry: choice === 'delete-geometry' });
+				this.render();
+			});
+			return;
+		}
+		this.sketch.removeConstraint(id);
+		this.render();
+	}
+
 	private handleWheel(e: WheelEvent): void {
 		this.cancelAnimation();
 		e.preventDefault();
@@ -994,7 +1102,7 @@ export class CanvasInteraction implements SelectInteractionHost {
 		// Smooth continuous zoom factor depending exponentially on deltaY via Math.pow
 		const zoomFactor = Math.pow(2, -e.deltaY * 0.0015);
 		this.viewport.zoomAt(screen, zoomFactor);
-		this.render();
+		this.moveView();
 		this.onViewportChange?.();
 	}
 

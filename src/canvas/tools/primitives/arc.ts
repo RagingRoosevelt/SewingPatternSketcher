@@ -372,7 +372,8 @@ export class ArcTool extends BaseTool {
 		} else if (this.drawingStep === 1) {
 			const p1World = this.startWorldPos!;
 			const effectiveWorld = snap ? snap.worldPos : world;
-			if (p1World.distanceTo(effectiveWorld) < 2) {
+			// A click in place is not a second point: closer than 2 mm, or 8 px when zoomed in on small work.
+			if (p1World.distanceTo(effectiveWorld) < Math.min(2, 8 / this.ctx.viewport.zoom)) {
 				return;
 			}
 
@@ -465,7 +466,7 @@ export class ArcTool extends BaseTool {
 			const center = this.centerWorldPos!;
 			const cursor = snap?.worldPos ?? world;
 			const locked = this.popup.isLocked('radius');
-			if (!locked && center.distanceTo(cursor) < 2) return;
+			if (!locked && center.distanceTo(cursor) < Math.min(2, 8 / this.ctx.viewport.zoom)) return;
 
 			const { start, equal } = this.getCenterStart(center, cursor, snap);
 			this.equalRadiusId = equal?.id;

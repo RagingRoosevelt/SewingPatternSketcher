@@ -59,12 +59,12 @@ it('mirrors a fixed reference line across another fixed reference line', () => {
 	const { interaction, click, hover } = canvasFor(sketch);
 	interaction.setTool('mirror');
 	const tool = interaction.activeToolInstance as MirrorTool;
+	click(10, 35);
+	assert.equal(tool.state?.mirrorLineId, axis(10)[0].id);
+	assert.equal(tool.state?.phase, 'objects', 'Moves on to the objects once the line is picked');
 	assert.equal(hover(25, 50)?.id, source[0].id);
 	click(25, 50);
 	assert.deepEqual([...tool.state!.selectedObjectIds], [source[0].id]);
-	tool.setPhase('mirror_line');
-	click(10, 35);
-	assert.equal(tool.state?.mirrorLineId, axis(10)[0].id);
 	assert.equal(tool.executeMirror(), true);
 
 	const snapshot = sketch.takeSnapshot();

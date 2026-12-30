@@ -29,6 +29,8 @@ export interface PieceRecord {
 	sizeGroups?: SizeGroup[];
 	/** Views the piece is in (VIEW-2); absent means every view. Not `view`, the saved pan and zoom. */
 	views?: string[];
+	/** The piece's notes (PCE-14): Markdown (parseMarkdownBlocks) as typed; absent when blank. */
+	notes?: string;
 }
 
 /** Sizes that print together as one layout element, each moved within it (PCE-11). */
@@ -64,6 +66,8 @@ export interface PieceGhost {
 	id: string;
 	pieceId: string;
 	placement: Placement;
+	/** Hidden for now (PCE-10): not drawn and not projected from, but kept, with its placement. */
+	hidden?: true;
 }
 
 export const DEFAULT_PIECE_NAME = 'Piece 1';
@@ -101,6 +105,7 @@ export function readPieces(raw: unknown, activeId: unknown): { pieces: PieceReco
 			...(Array.isArray(r.sizeGroups) && { sizeGroups: readSizeGroups(r.sizeGroups) }),
 			...(Array.isArray(r.views) &&
 				r.views.length && { views: r.views.filter((v): v is string => typeof v === 'string') }),
+			...(typeof r.notes === 'string' && r.notes.trim() && { notes: r.notes }),
 		});
 	}
 	// A ghost shows another piece that exists.
@@ -147,6 +152,7 @@ function readGhosts(raw: unknown[]): PieceGhost[] {
 			id: r.id,
 			pieceId: r.pieceId,
 			placement: { x: finite(p.x), y: finite(p.y), rotation: finite(p.rotation) },
+			...(r.hidden === true && { hidden: true as const }),
 		});
 	}
 	return ghosts;

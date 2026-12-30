@@ -239,6 +239,7 @@ import {
 	type SvgExportSettings,
 	type SvgExportDimensions,
 } from './io/svgIO';
+import type { LayoutSheet } from './print/layoutSheet';
 
 export type { SketchFileMetadata };
 
@@ -1691,6 +1692,12 @@ export class SketchDocument {
 		return applyConstraintValueDirectly(this, c, newValue, displayMode);
 	}
 
+	/** Switches a dimension between imposed and reference (CON-4); see SolveCoordinator. */
+	setDimensionReference(constraintId: string, reference: boolean): 'done' | 'dependent' | 'rejected' {
+		const constraint = this.constraints.get(constraintId);
+		return constraint ? this.solverCoordinator.setDimensionReference(constraint, reference) : 'rejected';
+	}
+
 	updateDimensionalConstraint(
 		constraintId: string,
 		newValue: number | string,
@@ -2090,9 +2097,11 @@ export class SketchDocument {
 		viewportState?: { panX: number; panY: number; zoom: number },
 		scale = 1,
 		layers?: SvgExportOptions,
-		dimensions?: SvgExportDimensions
+		dimensions?: SvgExportDimensions,
+		/** A print layout's arrangement and pages (FIL-4); absent: pieces in a row (PCE-3). */
+		arrangement?: LayoutSheet
 	): string {
-		return exportSketchToSVG(this, viewportState, scale, layers, dimensions);
+		return exportSketchToSVG(this, viewportState, scale, layers, dimensions, arrangement);
 	}
 
 	importSVG(svgString: string): {

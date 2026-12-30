@@ -4,7 +4,7 @@ import { isDrawingLineType, isRoundCurveLineType, type LineType, type RoundCurve
 import type { SketchFileMetadata } from './svgIO';
 
 /** Version this build writes. Its format is described by file-schema.json. */
-export const SKETCH_FILE_VERSION = 5;
+export const SKETCH_FILE_VERSION = 6;
 
 type FileData = Record<string, unknown> & { version: unknown };
 
@@ -16,6 +16,8 @@ const UPGRADES: Record<number, (data: FileData) => FileData> = {
 	3: data => ({ ...data, version: 4 }),
 	// Version 5 adds views (VIEW-6); a file without them has no views and everything in every view.
 	4: data => ({ ...data, version: 5 }),
+	// Version 6 adds projected links (PCE-15); a file without them has none.
+	5: data => ({ ...data, version: 6 }),
 	// Some files in the version 1 format carry the number 2.
 	2: data => ({ ...data, version: 1 }),
 };

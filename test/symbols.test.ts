@@ -6,12 +6,16 @@ import {
 	addDoubleDart,
 	addLineSymbol,
 	addPointSymbol,
+	notchLook,
 	readSymbols,
 	symbolGraphic,
+	symbolsMarkup,
 	updateSymbol,
 	type DartSymbol,
 } from '../src/model/symbols';
 import { readExportedSvg } from '../src/model/print/pdf';
+import { findPointSymbolNear } from '../src/canvas/hitTesting';
+import { Viewport } from '../src/canvas/viewport';
 
 const close = (a: number, b: number, tol = 1e-3) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 const pathPoints = (d: string) => [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]);
@@ -47,16 +51,16 @@ describe('pattern symbols', () => {
 		assert.equal(sketch.symbols.size, 1);
 	});
 
-	it('squares notches to their edge and points them out of the piece', () => {
+	it('squares notches to their edge and points them into the piece', () => {
 		const { sketch, edge } = edgeSketch();
 		const p = sketch.addPoint({ x: 50, y: 0 });
 		sketch.addPointOnLineConstraint(p.id, edge.id);
 		const notch = addPointSymbol(sketch, 'notch', p.id, { curveId: edge.id, count: 2 });
 		const g = symbolGraphic(sketch, notch, 'dots')!;
 		assert.equal(g.paths.length, 2);
-		// The piece is below the edge, so the triangles point up: negative y in SVG.
+		// The piece is below the edge, so the triangles point down: positive y in SVG.
 		const tips = g.paths.map(path => pathPoints(path.d)[1]);
-		for (const [, y] of tips) close(y, -3);
+		for (const [, y] of tips) close(y, 3);
 		assert.deepEqual(
 			tips.map(([x]) => x),
 			[48.75, 51.25]
@@ -160,5 +164,106 @@ describe('pattern symbols', () => {
 			]).map(s => s.id),
 			['s1']
 		);
+	});
+});
+
+describe('picking symbols on the canvas (SYM-5)', () => {
+	it('picks a notch by its drawing, which picks its point, and flips it out of the piece', () => {
+		const { sketch, edge } = edgeSketch();
+		const p = sketch.addPoint({ x: 50, y: 0 });
+		sketch.addPointOnLineConstraint(p.id, edge.id);
+		const notch = addPointSymbol(sketch, 'notch', p.id, { curveId: edge.id });
+		const viewport = new Viewport(800, 600);
+		viewport.zoom = 10;
+		const at = (x: number, y: number) => viewport.worldToScreen({ x, y });
+		// The triangle points down, into the piece, 3 mm: its tip is 30 px from the point.
+		assert.equal(findPointSymbolNear(sketch, viewport, at(50, -2.8))?.id, notch.id);
+		assert.equal(findPointSymbolNear(sketch, viewport, at(50, 5)), null, 'Not across the line');
+		assert.equal(findPointSymbolNear(sketch, viewport, at(80, 0)), null, 'Not along the line');
+		// Its direction is the one control for which side of the line it is drawn on.
+		updateSymbol(sketch, notch.id, { notchDirection: 'out' });
+		assert.equal(findPointSymbolNear(sketch, viewport, at(50, 2.8))?.id, notch.id, 'Out of the piece, above');
+		assert.equal(findPointSymbolNear(sketch, viewport, at(50, -5)), null);
+	});
+});
+
+describe('symbols on sizes (SIZ-3)', () => {
+	it("gives a symbol its anchors' color, still showing it selected", () => {
+		const { sketch, edge } = edgeSketch();
+		const p = sketch.addPoint({ x: 50, y: 0 });
+		const notch = addPointSymbol(sketch, 'notch', p.id, { curveId: edge.id });
+		const plain = addPointSymbol(sketch, 'notch', sketch.addPoint({ x: 20, y: 0 }).id, { curveId: edge.id });
+		sketch.selection.pointIds.add(p.id);
+		const { markup } = symbolsMarkup(sketch, {
+			buttonStyle: 'dots',
+			stroke: 'currentColor',
+			strokeWidth: 0.3,
+			selectedClass: 'is-selected',
+			colorOf: ids => (ids.includes(p.id) ? '#ea580c' : undefined),
+		});
+		assert.match(
+			markup,
+			new RegExp(`data-symbol="${notch.id}"[^>]*class="is-sized is-selected" style="--size-color: #ea580c"`)
+		);
+		assert.match(markup, new RegExp(`data-symbol="${plain.id}" data-symbol-type="notch">`));
+	});
+});
+
+describe('notch shapes and directions (SYM-5)', () => {
+	const notchAt = (options: Record<string, unknown>) => {
+		const { sketch, edge } = edgeSketch();
+		const p = sketch.addPoint({ x: 50, y: 0 });
+		sketch.addPointOnLineConstraint(p.id, edge.id);
+		const notch = addPointSymbol(sketch, 'notch', p.id, { curveId: edge.id, ...options });
+		return { notch, g: symbolGraphic(sketch, notch, 'dots')! };
+	};
+
+	it('points a new notch into the piece, whatever its shape', () => {
+		const triangle = notchAt({});
+		assert.deepEqual(notchLook(triangle.notch), { shape: 'triangle', direction: 'in' });
+		// The piece is below the edge: in is down, positive y in SVG.
+		close(pathPoints(triangle.g.paths[0].d)[1][1], 3);
+		const slit = notchAt({ notchStyle: 'slit' });
+		assert.deepEqual(notchLook(slit.notch), { shape: 'slit', direction: 'in' });
+		close(pathPoints(slit.g.paths[0].d)[1][1], 3);
+		const out = notchAt({ notchDirection: 'out' });
+		close(pathPoints(out.g.paths[0].d)[1][1], -3);
+	});
+
+	it('reads a notch saved with no direction as before: a triangle out, a slit or slot in', () => {
+		assert.deepEqual(notchLook({ id: 'n', type: 'notch', pointId: 'p', notchStyle: 'triangle' }), {
+			shape: 'triangle',
+			direction: 'out',
+		});
+		assert.deepEqual(notchLook({ id: 'n', type: 'notch', pointId: 'p', notchStyle: 'slit' }), {
+			shape: 'slit',
+			direction: 'in',
+		});
+	});
+
+	it('cuts a slot 2 mm wide and 10 mm long, open at the edge, either way', () => {
+		const slot = notchAt({ notchStyle: 'slot' });
+		const pts = pathPoints(slot.g.paths[0].d);
+		assert.equal(pts.length, 4);
+		close(Math.abs(pts[0][0] - pts[3][0]), 2);
+		close(pts[0][1], 0);
+		close(pts[1][1], 10);
+		const out = notchAt({ notchStyle: 'slot', notchDirection: 'out' });
+		close(pathPoints(out.g.paths[0].d)[1][1], -10);
+		// A triangle or slit stays 3 mm deep.
+		close(pathPoints(notchAt({ notchStyle: 'slit' }).g.paths[0].d)[1][1], 3);
+	});
+
+	it('reads the older combined styles as a triangle and its direction', () => {
+		assert.deepEqual(notchLook({ id: 'n', type: 'notch', pointId: 'p', notchStyle: 'triangle_in' }), {
+			shape: 'triangle',
+			direction: 'in',
+		});
+		assert.deepEqual(notchLook({ id: 'n', type: 'notch', pointId: 'p', notchStyle: 'triangle_out' }), {
+			shape: 'triangle',
+			direction: 'out',
+		});
+		const old = notchAt({ notchStyle: 'triangle_in' });
+		close(pathPoints(old.g.paths[0].d)[1][1], 3);
 	});
 });

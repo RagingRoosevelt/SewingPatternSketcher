@@ -494,96 +494,122 @@ body {
 	cursor: default;
 }
 
+/* While a pan or zoom moves what is drawn in screen pixels, its lines keep their width. */
+#cad-svg.is-view-moving
+	:is(
+		.image-layer,
+		.region-layer,
+		.reference-geometry-layer,
+		.geometry-layer,
+		.text-layer,
+		.region-hover-layer,
+		.constraint-layer,
+		.reference-point-layer,
+		.point-layer,
+		.dof-layer,
+		.mirror-preview-layer,
+		.pattern-preview-layer,
+		.pattern-checkbox-layer,
+		.fillet-layer,
+		.chamfer-layer,
+		.offset-layer
+	)
+	* {
+	vector-effect: non-scaling-stroke;
+}
+
 /* CAD Canvas Primitives Cursor & Highlighting */
-#cad-svg .sketch-entity,
-#cad-svg .dimension-item,
-#cad-svg .constraint-badge,
+:is(#cad-svg, #symbol-canvas) .sketch-entity,
+:is(#cad-svg, #symbol-canvas) .dimension-item,
+:is(#cad-svg, #symbol-canvas) .constraint-badge,
 #cad-svg * {
 	cursor: inherit;
 }
 
-#cad-svg .reference-layer,
-#cad-svg .reference-layer * {
+:is(#cad-svg, #symbol-canvas) .reference-layer,
+:is(#cad-svg, #symbol-canvas) .reference-layer * {
 	pointer-events: none !important;
 }
 
-#cad-svg .visible-primitive,
-#cad-svg .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas) .visible-primitive,
+:is(#cad-svg, #symbol-canvas) .visible-spline-handle {
 	transition:
 		stroke 0.08s ease,
 		stroke-width 0.08s ease;
 }
 
-#cad-svg .visible-point {
+:is(#cad-svg, #symbol-canvas) .visible-point {
 	stroke-width: 1.3px;
 	transition:
 		stroke 0.08s ease,
 		r 0.08s ease;
 }
 
-#cad-svg .sketch-point.is-selected .visible-point {
+:is(#cad-svg, #symbol-canvas) .sketch-point.is-selected .visible-point {
 	stroke-width: 2px;
 }
 
-#cad-svg .sketch-line.is-selected .visible-primitive {
+:is(#cad-svg, #symbol-canvas) .sketch-line.is-selected .visible-primitive {
 	stroke-width: 2.5px;
 }
 
-#cad-svg .sketch-spline-tangent .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas) .sketch-spline-tangent .visible-spline-handle {
 	stroke-width: 1.5px;
 }
 
-#cad-svg .sketch-spline-tangent.is-selected .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas) .sketch-spline-tangent.is-selected .visible-spline-handle {
 	stroke-width: 2.5px;
 }
 
-#cad-svg .constraint-badge rect {
+:is(#cad-svg, #symbol-canvas) .constraint-badge rect {
 	stroke-width: 1px;
 }
 
 /* --- Select Tool Hover Highlighting (Sky Blue) --- */
-#cad-svg:not(.is-dragging) .sketch-entity:not(.is-selected).select-hover .visible-primitive,
-#cad-svg:not(.is-dragging) .sketch-entity:not(.is-selected).select-hover .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-entity:not(.is-selected).select-hover .visible-primitive,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-entity:not(.is-selected).select-hover .visible-spline-handle {
 	stroke: var(--canvas-selected) !important;
 	stroke-width: 2px !important;
 	filter: drop-shadow(0 0 3px color-mix(in srgb, var(--canvas-selected) 45%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-point:not(.is-selected).select-hover .visible-point {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-point:not(.is-selected).select-hover .visible-point {
 	stroke: var(--canvas-selected) !important;
 	stroke-width: 2px !important;
 	r: 5px !important;
 	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--canvas-selected) 85%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-entity.is-selected.select-hover .visible-primitive,
-#cad-svg:not(.is-dragging) .sketch-entity.is-selected.select-hover .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-entity.is-selected.select-hover .visible-primitive,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-entity.is-selected.select-hover .visible-spline-handle {
 	stroke: var(--canvas-selected-hover) !important;
 	stroke-width: 3px !important;
 	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--canvas-selected-hover) 85%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-point.is-selected.select-hover .visible-point {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-point.is-selected.select-hover .visible-point {
 	stroke: var(--canvas-selected-hover) !important;
 	stroke-width: 2px !important;
 	r: 5.5px !important;
 	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--canvas-selected-hover) 90%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-line.is-selected.select-hover .visible-primitive {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-line.is-selected.select-hover .visible-primitive {
 	stroke-width: 3.5px !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-spline-tangent:not(.is-selected).select-hover .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging)
+	.sketch-spline-tangent:not(.is-selected).select-hover
+	.visible-spline-handle {
 	stroke-width: 2.5px !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-spline-tangent.is-selected.select-hover .visible-spline-handle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-spline-tangent.is-selected.select-hover .visible-spline-handle {
 	stroke-width: 3.5px !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-text-entity.select-hover text,
-#cad-svg:not(.is-dragging) .sketch-text-entity.select-hover path {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-text-entity.select-hover text,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-text-entity.select-hover path {
 	fill: var(--canvas-selected-hover) !important;
 	filter: drop-shadow(0 0 4px color-mix(in srgb, var(--canvas-selected-hover) 70%, transparent)) !important;
 }
@@ -594,148 +620,148 @@ body {
 	cursor: pointer;
 }
 
-#cad-svg:not(.is-dragging) .sketch-axis-line.select-hover line:not(.hit-area) {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-axis-line.select-hover line:not(.hit-area) {
 	stroke: var(--canvas-selected) !important;
 	stroke-width: 2.5px !important;
 	filter: drop-shadow(0 0 3px color-mix(in srgb, var(--canvas-selected) 45%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-axis-line.selected line:not(.hit-area),
-#cad-svg:not(.is-dragging) .sketch-axis-line.is-selected line:not(.hit-area) {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-axis-line.selected line:not(.hit-area),
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-axis-line.is-selected line:not(.hit-area) {
 	stroke: var(--canvas-primary) !important;
 	stroke-width: 2.5px !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-origin-marker.select-hover path,
-#cad-svg:not(.is-dragging) .sketch-origin-marker.select-hover circle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.select-hover path,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.select-hover circle {
 	stroke: var(--canvas-selected) !important;
 	filter: drop-shadow(0 0 5px color-mix(in srgb, var(--canvas-selected) 85%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-origin-marker.select-hover path {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.select-hover path {
 	fill: var(--canvas-selected) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-origin-marker.selected path,
-#cad-svg:not(.is-dragging) .sketch-origin-marker.is-selected path,
-#cad-svg:not(.is-dragging) .sketch-origin-marker.selected circle,
-#cad-svg:not(.is-dragging) .sketch-origin-marker.is-selected circle {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.selected path,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.is-selected path,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.selected circle,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.is-selected circle {
 	stroke: var(--canvas-primary) !important;
 }
 
-#cad-svg:not(.is-dragging) .sketch-origin-marker.selected path,
-#cad-svg:not(.is-dragging) .sketch-origin-marker.is-selected path {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.selected path,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .sketch-origin-marker.is-selected path {
 	fill: var(--canvas-primary) !important;
 }
 
-#cad-svg.tool-delete .sketch-axis-line,
-#cad-svg.tool-delete .sketch-origin-marker {
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-axis-line,
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-origin-marker {
 	cursor: not-allowed;
 	pointer-events: none !important;
 }
 
 /* When a constraint tool is active, spline curves cannot be constrained directly:
    disable pointer-events on splines while keeping points and handles active */
-#cad-svg.tool-constraint .sketch-spline,
-#cad-svg.tool-constraint .sketch-spline * {
+:is(#cad-svg, #symbol-canvas).tool-constraint .sketch-spline,
+:is(#cad-svg, #symbol-canvas).tool-constraint .sketch-spline * {
 	pointer-events: none !important;
 }
 
 /* When trim, break, or delete tool is active, spline tangent handles cannot be trimmed or deleted directly:
    disable pointer-events on tangent handles */
-#cad-svg.tool-trim .sketch-spline-handle,
-#cad-svg.tool-trim .sketch-spline-handle *,
-#cad-svg.tool-delete .sketch-spline-handle,
-#cad-svg.tool-delete .sketch-spline-handle * {
+:is(#cad-svg, #symbol-canvas).tool-trim .sketch-spline-handle,
+:is(#cad-svg, #symbol-canvas).tool-trim .sketch-spline-handle *,
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-spline-handle,
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-spline-handle * {
 	pointer-events: none !important;
 }
 
 /* Hover highlighting on dimension annotations (Select mode) */
-#cad-svg:not(.is-dragging) .dimension-item.select-hover line,
-#cad-svg:not(.is-dragging) .dimension-item.select-hover path {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover line,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover path {
 	stroke: var(--canvas-primary) !important;
 	stroke-width: 2px !important;
 }
 
-#cad-svg:not(.is-dragging) .dimension-item.select-hover [marker-start] {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover [marker-start] {
 	marker-start: url(#dim-arrow-selected) !important;
 }
 
-#cad-svg:not(.is-dragging) .dimension-item.select-hover [marker-end] {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover [marker-end] {
 	marker-end: url(#dim-arrow-selected) !important;
 }
 
-#cad-svg:not(.is-dragging) .dimension-item.select-hover rect {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover rect {
 	stroke: var(--canvas-primary) !important;
 	fill: var(--canvas-selected-bg) !important;
 	stroke-width: 1px !important;
 	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--canvas-primary) 35%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .dimension-item.select-hover text {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .dimension-item.select-hover text {
 	fill: var(--canvas-primary) !important;
 }
 
-#cad-svg:not(.is-dragging) .constraint-badge.select-hover rect {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .constraint-badge.select-hover rect {
 	stroke: var(--canvas-primary) !important;
 	fill: var(--canvas-selected-bg) !important;
 	stroke-width: 1px !important;
 	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--canvas-primary) 35%, transparent)) !important;
 }
 
-#cad-svg:not(.is-dragging) .constraint-badge.select-hover text,
-#cad-svg:not(.is-dragging) .constraint-badge.select-hover:not([data-badge="fixed"]) path {
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .constraint-badge.select-hover text,
+:is(#cad-svg, #symbol-canvas):not(.is-dragging) .constraint-badge.select-hover:not([data-badge="fixed"]) path {
 	fill: var(--canvas-primary) !important;
 }
 
 /* --- Delete Tool Hover Highlighting (Red) --- */
-#cad-svg.tool-delete .sketch-entity.delete-hover .visible-primitive {
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-entity.delete-hover .visible-primitive {
 	stroke: var(--canvas-delete) !important;
 	stroke-width: 2px !important;
 	filter: drop-shadow(0 0 3px color-mix(in srgb, var(--canvas-delete) 45%, transparent)) !important;
 }
 
-#cad-svg.tool-delete .sketch-point.delete-hover .visible-point {
+:is(#cad-svg, #symbol-canvas).tool-delete .sketch-point.delete-hover .visible-point {
 	stroke: var(--canvas-delete) !important;
 	stroke-width: 2px !important;
 	r: 5px !important;
 	filter: drop-shadow(0 0 5px var(--canvas-delete)) !important;
 }
 
-#cad-svg.tool-delete .constraint-badge.delete-hover rect {
+:is(#cad-svg, #symbol-canvas).tool-delete .constraint-badge.delete-hover rect {
 	stroke: var(--canvas-delete) !important;
 	fill: var(--canvas-delete-bg) !important;
 	stroke-width: 1px !important;
 	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--canvas-delete) 45%, transparent)) !important;
 }
 
-#cad-svg.tool-delete .constraint-badge.delete-hover text,
-#cad-svg.tool-delete .constraint-badge.delete-hover path {
+:is(#cad-svg, #symbol-canvas).tool-delete .constraint-badge.delete-hover text,
+:is(#cad-svg, #symbol-canvas).tool-delete .constraint-badge.delete-hover path {
 	fill: var(--canvas-delete) !important;
 }
 
-#cad-svg.tool-delete .dimension-item.delete-hover line,
-#cad-svg.tool-delete .dimension-item.delete-hover path {
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover line,
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover path {
 	stroke: var(--canvas-delete) !important;
 	stroke-width: 2px !important;
 }
 
-#cad-svg.tool-delete .dimension-item.delete-hover [marker-start] {
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover [marker-start] {
 	marker-start: url(#dim-arrow-delete) !important;
 }
 
-#cad-svg.tool-delete .dimension-item.delete-hover [marker-end] {
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover [marker-end] {
 	marker-end: url(#dim-arrow-delete) !important;
 }
 
-#cad-svg.tool-delete .dimension-item.delete-hover rect {
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover rect {
 	stroke: var(--canvas-delete) !important;
 	fill: var(--canvas-delete-bg) !important;
 	stroke-width: 1px !important;
 	filter: drop-shadow(0 0 2px color-mix(in srgb, var(--canvas-delete) 45%, transparent)) !important;
 }
 
-#cad-svg.tool-delete .dimension-item.delete-hover text {
+:is(#cad-svg, #symbol-canvas).tool-delete .dimension-item.delete-hover text {
 	fill: var(--canvas-delete) !important;
 }
 
@@ -2412,6 +2438,7 @@ textarea.pattern-num-input {
 }
 
 /* --- PRINT LAYOUT EDITOR: the page map gets most of the window (PRJ-5) --- */
+/* The editor frame the symbol editor and the size group dialog use. */
 .layout-editor {
 	width: var(--wizard-width);
 	height: var(--wizard-height);
@@ -2452,6 +2479,34 @@ textarea.pattern-num-input {
 .layout-editor-header h2 {
 	margin: 0;
 	font-size: 16px;
+}
+
+/*
+ * Print Layouts is a wizard like Print PDF: .svg-export-dialog gives it the dialogs' frame,
+ * fieldsets and fields, and its body is Print PDF's (.print-layout, .print-options, .print-pages).
+ */
+.svg-export-dialog.print-layouts {
+	width: var(--wizard-width);
+	height: var(--wizard-height);
+	max-height: none;
+}
+
+.print-layouts[open] {
+	display: flex;
+	flex-direction: column;
+}
+
+.print-layouts form {
+	flex: 1;
+	min-height: 0;
+	grid-template-rows: auto 1fr auto;
+}
+
+.print-layouts-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
 }
 
 .layout-tabs {
@@ -2550,6 +2605,61 @@ textarea.pattern-num-input {
 	touch-action: none;
 }
 
+.print-layouts-side {
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+}
+
+.print-layouts-main {
+	grid-template-rows: auto 1fr;
+	align-content: stretch;
+	min-height: 0;
+}
+
+/* Framed like Print PDF's preview. */
+.print-layouts .layout-map {
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+}
+
+/* The 90° turns, and the align buttons, in a row. */
+.layout-turn,
+.layout-align-row {
+	display: flex;
+	gap: 6px;
+}
+
+.layout-turn .btn-header {
+	flex: 1;
+}
+
+.layout-angle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+/* The slider looks like the image trace dialog's, not like the row's text fields. */
+.layout-angle input[type="range"] {
+	width: 140px;
+	padding: 0;
+	border: 0;
+	background: none;
+	accent-color: var(--cad-blue);
+	cursor: pointer;
+}
+
+.layout-angle input[type="range"]:disabled {
+	cursor: default;
+}
+
+.layout-angle output {
+	min-width: 44px;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
 .layout-map:focus-visible {
 	outline: 2px solid var(--cad-blue);
 }
@@ -2586,6 +2696,45 @@ textarea.pattern-num-input {
 	fill: var(--text-primary);
 }
 
+/* Construction lines print dashed and thin; they never place a piece (PRJ-5). */
+.layout-piece-construction {
+	fill: none;
+	stroke: var(--text-secondary);
+	stroke-width: 0.8;
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+}
+
+/* A dimension, where it prints: drag it to move it (PRJ-5). */
+.layout-dimension[data-dimension] {
+	cursor: move;
+}
+
+.layout-dimension-line {
+	fill: none;
+	stroke: var(--cad-amber);
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+.layout-dimension-fill,
+.layout-dimension-text {
+	fill: var(--cad-amber);
+}
+
+.layout-dimension-text {
+	text-anchor: middle;
+	dominant-baseline: central;
+}
+
+/* A wide invisible stroke, so a thin dimension line is easy to grab. */
+.layout-dimension-hit {
+	fill: none;
+	stroke: transparent;
+	stroke-width: 10;
+	vector-effect: non-scaling-stroke;
+}
+
 .layout-piece-name {
 	fill: var(--cad-blue);
 	font-weight: 600;
@@ -2595,7 +2744,7 @@ textarea.pattern-num-input {
 }
 
 .layout-selected {
-	margin: 0 0 6px;
+	margin: 0;
 }
 
 @media (max-width: 720px) {
@@ -3130,6 +3279,12 @@ textarea.pattern-num-input {
 	display: none;
 }
 
+/* Print PDF's warning sits in its column, under the page caption (PRJ-5). */
+.print-dialog .trace-warning-banner {
+	margin: 0;
+	font-size: 12px;
+}
+
 .trace-modal-footer {
 	padding: 10px 14px;
 	border-top: 1px solid var(--border-color);
@@ -3540,71 +3695,159 @@ textarea.pattern-num-input {
 	vector-effect: non-scaling-stroke;
 }
 
+/* A symbol on chosen sizes in its first size's color (SIZ-3); a selected one still shows selected. */
+.symbol-layer .is-sized {
+	color: var(--size-color);
+}
+
 .symbol-layer .is-selected {
 	color: var(--cad-blue);
 }
 
 /* --- SYMBOL GRAPHICS EDITOR (SYM-14) --- */
 .symbol-editor-main {
-	grid-template-rows: 1fr auto;
-	gap: 12px;
+	grid-template-rows: auto auto 1fr auto auto;
+	gap: 8px;
 }
 
+/* Fieldsets are as wide as their content by default, which overflows the side panel. */
+.symbol-editor .layout-editor-side fieldset:not([hidden]) {
+	display: grid;
+	gap: 6px;
+	min-inline-size: 0;
+}
+
+.symbol-editor .layout-editor-side fieldset > label:not([hidden]) {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.symbol-start,
+.symbol-tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+
+.symbol-tools-gap {
+	width: 8px;
+}
+
+/* The active tool's options card, as the main sidebar shows it. */
+.symbol-editor .layout-editor-side .symbol-tool-options:not([hidden]) {
+	display: block;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+/* What the drawing is expected to be, for the symbol chosen. */
+.symbol-instructions {
+	max-height: 10em;
+	overflow: auto;
+	padding: 8px 12px;
+	border: 1px solid var(--border-color);
+	border-radius: 8px;
+	background: var(--bg-hover, rgb(15 23 42 / 6%));
+	font-size: 13px;
+	line-height: 1.4;
+}
+
+.symbol-instructions-title {
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+
+.symbol-instructions ul {
+	margin: 0;
+	padding-left: 18px;
+}
+
+.symbol-status {
+	min-height: 1.3em;
+	margin: 0;
+	color: var(--text-secondary);
+	font-size: 12px;
+}
+
+.symbol-status.is-error {
+	color: var(--canvas-conflict);
+}
+
+/* The main canvas's drawing, in the dialog: the same tools, styles and hover marks. */
 .symbol-canvas {
+	display: block;
 	width: 100%;
 	height: 100%;
 	min-height: 0;
 	touch-action: none;
 	border: 1px solid var(--border-color);
 	border-radius: 8px;
-}
-
-.symbol-canvas-box {
-	fill: none;
-	stroke: var(--border-color);
-	stroke-dasharray: 4 3;
-	vector-effect: non-scaling-stroke;
-}
-
-.symbol-canvas-line {
-	fill: none;
-	stroke: var(--text-primary);
-	stroke-width: 1.5;
-	vector-effect: non-scaling-stroke;
-}
-
-.symbol-canvas-fill {
-	fill: var(--text-primary);
-}
-
-.symbol-canvas-axis {
-	stroke: var(--cad-blue);
-	stroke-dasharray: 5 4;
-	stroke-width: 1;
-	vector-effect: non-scaling-stroke;
-}
-
-.symbol-handle {
-	fill: var(--cad-blue);
-	stroke: #fff;
-	stroke-width: 1.5;
-	vector-effect: non-scaling-stroke;
-	cursor: grab;
-}
-
-.symbol-handle-stretch0,
-.symbol-handle-stretch1 {
-	fill: #ea580c;
-}
-
-.symbol-handle-label {
-	fill: #16a34a;
-}
-
-.symbol-handle:focus-visible {
+	background: var(--canvas-background);
 	outline: none;
-	stroke: var(--text-primary);
-	stroke-width: 3;
+	cursor: default;
+}
+
+.symbol-canvas:focus-visible {
+	outline: 2px solid var(--cad-blue);
+	outline-offset: 1px;
+}
+
+#symbol-canvas * {
+	cursor: inherit;
+}
+
+#symbol-canvas.is-view-moving :is(.symbol-under, .symbol-over, .geometry-layer, .constraint-layer, .point-layer) * {
+	vector-effect: non-scaling-stroke;
+}
+
+/* The piece's side of a notch's edge, fills and anchor names never take a click; texts do. */
+.symbol-under,
+.symbol-anchor-label {
+	pointer-events: none;
+}
+
+.symbol-piece-side,
+.symbol-preview-piece {
+	fill: var(--canvas-motion);
+	opacity: 0.08;
+}
+
+.symbol-fill {
+	fill: var(--canvas-unconstrained);
+	opacity: 0.35;
+}
+
+.symbol-anchor-label {
+	fill: var(--canvas-fixed);
+	font-size: 12px;
+}
+
+.symbol-piece-label {
+	font-weight: 600;
+}
+
+.symbol-text {
+	fill: var(--canvas-unconstrained);
+	cursor: move;
+}
+
+/* A text's box, under its letters, so a click between them picks it too. */
+.symbol-text-hit {
+	fill: transparent;
+	cursor: move;
+}
+
+.symbol-text.is-selected {
+	fill: var(--canvas-selected);
+}
+
+.symbol-label {
+	fill: var(--canvas-constrained);
+	font-style: italic;
+	opacity: 0.8;
 }
 
 .symbol-preview {
@@ -3684,10 +3927,15 @@ input.parameter-name-fixed {
 
 .piece-ghost {
 	display: grid;
-	grid-template-columns: 1fr auto;
+	grid-template-columns: 1fr auto auto;
 	align-items: center;
 	border-top: 1px solid var(--border-color);
 	padding-top: 4px;
+}
+
+/* A hidden ghost (PCE-10) keeps its row and placement, faded. */
+.piece-ghost.is-hidden .piece-ghost-name {
+	opacity: 0.55;
 }
 
 .piece-ghost .piece-place {
@@ -3822,6 +4070,38 @@ input.parameter-name-fixed {
 	pointer-events: none;
 }
 
+/* The pattern info box on the layout map, drawn as it prints (PRJ-7). */
+.print-map-info {
+	cursor: move;
+}
+
+/* Picked for lining up, like a piece (PRJ-7): its frame in the selection color. */
+.print-map-info.is-selected > rect:first-child {
+	stroke: var(--cad-blue);
+	stroke-width: 2;
+}
+
+.print-map-info rect,
+.print-map-info line {
+	vector-effect: non-scaling-stroke;
+}
+
+.print-map-info text {
+	pointer-events: none;
+}
+
+.layout-info-text {
+	width: 100%;
+	min-height: 80px;
+	resize: vertical;
+	padding: 6px 8px;
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	background: var(--bg-surface);
+	color: inherit;
+	font: inherit;
+}
+
 /* A whole sheet behind its printable area: the band showing is the margin (PRJ-5). */
 .print-map-sheet {
 	fill: var(--bg-surface-hover);
@@ -3893,6 +4173,48 @@ input.parameter-name-fixed {
 	font-size: 12px;
 }
 
+/* A piece's notes (PCE-14): the Markdown box and its preview. */
+.piece-notes {
+	display: grid;
+	gap: 4px;
+	padding: 8px 0;
+	font-size: 12px;
+}
+
+.piece-notes-text {
+	min-height: 60px;
+	font-size: 12px;
+}
+
+.piece-notes-preview {
+	padding: 4px 8px;
+	border-left: 2px solid var(--border-color);
+	color: var(--text-secondary);
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+
+.piece-notes-preview[hidden] {
+	display: none;
+}
+
+.piece-notes-preview :is(h2, h3, h4, h5, p, ul) {
+	margin: 4px 0;
+}
+
+.piece-notes-preview :is(h2, h3, h4, h5) {
+	color: var(--text-primary);
+	font-size: 13px;
+}
+
+.piece-notes-preview h2 {
+	font-size: 14px;
+}
+
+.piece-notes-preview ul {
+	padding-left: 16px;
+}
+
 /* Pattern PDF import wizard (PCE-13). */
 .svg-export-dialog.pdf-wizard {
 	width: var(--wizard-width);
@@ -3956,6 +4278,12 @@ input.parameter-name-fixed {
 	align-content: start;
 }
 
+/* Turning a piece drawn on its side (PCE-13 step 2). */
+.pdf-piece-turn {
+	display: flex;
+	gap: 6px;
+}
+
 .pdf-piece-issue {
 	color: var(--warning-color, #d97706);
 }
@@ -4014,7 +4342,7 @@ input.parameter-name-fixed {
 	background: var(--bg-surface-hover);
 }
 
-.pdf-notation-type[aria-pressed='true'] {
+.pdf-notation-type[aria-pressed="true"] {
 	border-color: var(--c);
 	background: var(--c);
 	color: #fff;
@@ -4112,6 +4440,155 @@ input.parameter-name-fixed {
 .pdf-layers .pdf-swatch {
 	display: inline-block;
 	vertical-align: middle;
+}
+
+.pdf-pages {
+	display: grid;
+	gap: 6px;
+	margin-top: 12px;
+}
+
+.pdf-pages h3 {
+	margin: 0;
+	font-size: 1em;
+	overflow-wrap: anywhere;
+}
+
+.pdf-pages p {
+	margin: 0;
+}
+
+.pdf-pages details {
+	display: grid;
+	gap: 6px;
+}
+
+.pdf-pages summary {
+	cursor: pointer;
+	margin-bottom: 6px;
+}
+
+.pdf-pages-map {
+	width: 100%;
+	box-sizing: border-box;
+	font-family: ui-monospace, monospace;
+	resize: vertical;
+	margin: 6px 0;
+}
+
+.pdf-pages-overlap input {
+	width: 4.5em;
+}
+
+.pdf-pages-actions {
+	display: flex;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+/* Filled shapes see-through, so the lines and pages under them show. */
+.pdf-page path {
+	fill-opacity: 0.25;
+}
+
+.pdf-page .pdf-tile {
+	fill: none;
+	stroke: var(--text-secondary);
+	stroke-width: 1px;
+	stroke-dasharray: 6 4;
+	vector-effect: non-scaling-stroke;
+	opacity: 0.6;
+}
+
+.pdf-page .pdf-tile-number {
+	fill: var(--text-secondary);
+	opacity: 0.6;
+}
+
+/* What the pages draw to be taped together (frames, alignment marks, page numbers): not part of the pattern. */
+.pdf-page .pdf-guide {
+	opacity: 0.3;
+}
+
+/* Step 3's Meaning or Sizes, and which markings Sizes shows (PCE-13). */
+.pdf-check,
+.pdf-sizes-filter {
+	margin-bottom: 6px;
+}
+
+.pdf-check .seg-btn,
+.pdf-sizes-filter .seg-btn {
+	flex: 1;
+}
+
+.pdf-sizes {
+	padding: 0;
+}
+
+.pdf-sizes .size-membership-list {
+	grid-template-columns: 1fr 1fr;
+}
+
+.pdf-sizes .pdf-notation-count {
+	margin-left: auto;
+}
+
+.pdf-sizes-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+/* Markings in their sizes' colors, black on every size, dashed on a few; the picked ones stand out. */
+.pdf-sheet .pdf-sheet-outline.sized {
+	stroke: var(--c);
+	opacity: 0.8;
+}
+
+.pdf-sheet g.sized path:not(.pdf-sheet-hit) {
+	stroke: var(--c);
+	stroke-width: 1.75;
+}
+
+.pdf-sheet g.sized text {
+	fill: var(--c);
+}
+
+.pdf-sheet g.multi path:not(.pdf-sheet-hit) {
+	stroke-dasharray: 4 2;
+}
+
+.pdf-sheet g.picked .pdf-sheet-hit {
+	stroke: var(--cad-blue);
+	stroke-opacity: 0.3;
+}
+
+.pdf-sheet g.picked path:not(.pdf-sheet-hit) {
+	stroke-width: 3;
+}
+
+.pdf-sheet g.picked text {
+	font-weight: bold;
+	stroke: var(--cad-blue);
+	stroke-opacity: 0.4;
+	stroke-width: 0.6;
+	paint-order: stroke;
+}
+
+/* Hovering a size shows it alone. */
+.pdf-sheet .dim {
+	opacity: 0.12;
+}
+
+.pdf-pick-band {
+	fill: var(--cad-blue);
+	fill-opacity: 0.08;
+	stroke: var(--cad-blue);
+	stroke-width: 1;
+	stroke-dasharray: 4 3;
+	vector-effect: non-scaling-stroke;
+	pointer-events: none;
 }
 
 .view-word {

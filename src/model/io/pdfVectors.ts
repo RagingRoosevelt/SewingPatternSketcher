@@ -3,6 +3,7 @@
  * Pattern PDFs put each size on its own layer (XS, S, M...), so layers map onto sizes.
  * Coordinates are in mm, y down, origin at the page's top left.
  */
+import { loadPdf } from './pdfDecrypt';
 import {
 	decodePDFRawStream,
 	PDFArray,
@@ -59,9 +60,36 @@ export interface VectorPage {
 	texts: VectorText[];
 	/** Layer names in first-use order. */
 	layers: string[];
+	/** For pages joined into one sheet (pdfTiles): where each page sits on it, and which page it is. */
+	tiles?: { x: number; y: number; widthMm: number; heightMm: number; page: number }[];
+	/**
+	 * For pages joined into one sheet: what each page draws in one place on itself, for taping the
+	 * pages together (frames, alignment marks, page numbers). Shown, but not part of the pattern.
+	 */
+	guides?: { paths: VectorPath[]; texts: VectorText[] };
 }
 
 const PT = 25.4 / 72;
+
+/** Whether each part of a path, curve controls too, lies along one line, so filling it covers nothing. */
+function fillsNothing(segments: PathSegment[]): boolean {
+	const parts: { x: number; y: number }[][] = [];
+	for (const s of segments)
+		if (s.kind === 'M') parts.push([{ x: s.x, y: s.y }]);
+		else if (s.kind === 'L') parts[parts.length - 1]?.push({ x: s.x, y: s.y });
+		else if (s.kind === 'C')
+			parts[parts.length - 1]?.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }, { x: s.x, y: s.y });
+	return parts.every(pts => {
+		const a = pts[0];
+		const away = (p: { x: number; y: number }) => Math.hypot(p.x - a.x, p.y - a.y);
+		const b = pts.reduce((far, p) => (away(p) > away(far) ? p : far), a);
+		const length = away(b);
+		// Within a hundredth of a millimetre of the line from the first point to the farthest.
+		return (
+			length < 1e-6 || pts.every(p => Math.abs((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)) < 0.01 * length)
+		);
+	});
+}
 type Matrix = [number, number, number, number, number, number];
 const mul = (m: Matrix, n: Matrix): Matrix => [
 	m[0] * n[0] + m[1] * n[2],
@@ -201,7 +229,7 @@ function textOf(o: PDFObject | undefined): string {
 }
 
 export async function readVectorPages(bytes: Uint8Array): Promise<VectorPage[]> {
-	const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+	const doc = await loadPdf(bytes);
 	return doc.getPages().map(page => {
 		const { width, height } = page.getSize();
 		const out: VectorPath[] = [];
@@ -261,14 +289,17 @@ function run(
 		return '';
 	};
 	const paint = (stroke: boolean, fill: boolean) => {
-		if (path.length && (stroke || fill)) {
+		// A fill that covers nothing (of a straight line) is no fill: a page may fill and stroke a
+		// line that the page beside it only strokes, and both are the same line.
+		const filled = fill && !fillsNothing(path);
+		if (path.length && (stroke || filled)) {
 			const l = layer();
 			if (!layers.includes(l)) layers.push(l);
 			out.push({
 				layer: l,
 				segments: path,
 				stroke: stroke ? gs.stroke : undefined,
-				fill: fill ? gs.fill : undefined,
+				fill: filled ? gs.fill : undefined,
 				width: gs.width * scale(),
 				dash: gs.dash.map(d => d * scale()),
 			});

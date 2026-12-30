@@ -1,7 +1,7 @@
 import type { ToolContext } from './types';
 import { ORIGIN, Vec2 } from '../../math/vector';
 import { LINE_DISTANCE_PX, POINT_DISTANCE_PX } from '../distances';
-import { findExternalReferenceNear } from '../hitTesting';
+import { findExternalReferenceNear, findPointSymbolNear } from '../hitTesting';
 
 export interface HoverTarget {
 	type: 'point' | 'line' | 'circle' | 'arc' | 'ellipse' | 'elliptical_arc' | 'spline' | 'text' | 'constraint';
@@ -16,6 +16,13 @@ export interface FindHoverTargetOptions {
 	pointRadius?: number;
 	/** Include geometry projected from the host, except the support face. */
 	allowExternalReferences?: boolean;
+	/** A notch, button or cut line's drawing stands for its point, as the Select tool picks it. */
+	allowPointSymbols?: boolean;
+	/**
+	 * Constraint badges and dimensions as targets (default). Tools that can't use them leave them out,
+	 * so what is under or beside a badge is still found.
+	 */
+	allowConstraints?: boolean;
 }
 
 export function findHoverTarget(
@@ -27,6 +34,7 @@ export function findHoverTarget(
 	const allowSplineHandles = options.allowSplineHandles ?? false;
 	const allowAxes = options.allowAxes ?? true;
 	const allowOrigin = options.allowOrigin ?? true;
+	const allowConstraints = options.allowConstraints ?? true;
 	const pointRadius = options.pointRadius ?? POINT_DISTANCE_PX;
 	const maxProximityDist = options.maxProximityDist ?? LINE_DISTANCE_PX;
 
@@ -42,7 +50,7 @@ export function findHoverTarget(
 			if (allowAxes && (id === 'axis_x' || id === 'axis_y') && type === 'line') {
 				return { type: 'line', id };
 			}
-			if (type === 'constraint' && id && ctx.sketch.constraints.has(id)) {
+			if (allowConstraints && type === 'constraint' && id && ctx.sketch.constraints.has(id)) {
 				const c = ctx.sketch.constraints.get(id);
 				if (c && !c.isInternalConstraint?.(ctx.sketch)) {
 					return { type: 'constraint', id };
@@ -52,7 +60,7 @@ export function findHoverTarget(
 	}
 
 	// 2. Proximity check on constraint badges in SVG DOM
-	if (ctx.svg && typeof ctx.svg.querySelectorAll === 'function') {
+	if (allowConstraints && ctx.svg && typeof ctx.svg.querySelectorAll === 'function') {
 		for (const badge of Array.from(ctx.svg.querySelectorAll<SVGGElement>('.constraint-badge[data-id]'))) {
 			if (badge.style?.display === 'none') continue;
 			const rect = badge.querySelector('rect');
@@ -81,12 +89,14 @@ export function findHoverTarget(
 	if (allowOrigin && sOrigin.distanceTo(screen) <= pointRadius) {
 		return { type: 'point', id: 'origin' };
 	}
+	const symbol = options.allowPointSymbols ? findPointSymbolNear(ctx.sketch, ctx.viewport, screen) : null;
+	if (symbol) return { type: 'point', id: symbol.pointId };
 
 	// 4. Dimensional constraints vs curve geometry by proximity
 	let bestDist = maxProximityDist;
 	let bestTarget: HoverTarget | null = null;
 
-	const c = ctx.findConstraintNear?.(screen);
+	const c = allowConstraints ? ctx.findConstraintNear?.(screen) : null;
 	const line = ctx.findLineNear(screen);
 	const validLine =
 		line && (allowSplineHandles || (!line.isSplineHandle && !ctx.sketch.isSplineHandleLine(line.id))) ? line : null;

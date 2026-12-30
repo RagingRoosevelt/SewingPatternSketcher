@@ -10,31 +10,107 @@ import { newSizeId, sizeColor, type SizeDef } from '../sizes';
 import { addLineSymbol, addPointSymbol, type LineSymbol, type LineSymbolType } from '../symbols';
 import {
 	findPdfPieces,
+	guessSizeLayers,
+	longestPath,
 	mergePdfPieces,
 	type NotationType,
 	type PdfPiece,
 	pathPoints,
+	pointInPolygon,
 	type SheetElement,
+	turnPoint,
 } from './pdfPattern';
+import { legendLayers, readSizeLegend, type SizeLegendEntry } from './pdfSizeLegend';
+import { arrangeLayouts, arrangePages, buildSheets, loosePages, type PageLayout, type PageSheet } from './pdfTiles';
 import { readVectorPages, type VectorPage, type VectorPath, type VectorText } from './pdfVectors';
 
 export interface PdfPattern {
+	/** The sheets the pieces are found on: a page, or pages put together (PCE-13). */
 	pages: VectorPage[];
-	/** The file each page came from: a pattern's sizes may be split across several PDFs. */
+	/** The file each sheet came from: a pattern's sizes may be split across several PDFs. */
 	pageFiles: string[];
 	/** Every page's layers, in first-seen order; layers of the same name in several files are one. */
 	layers: string[];
+	/** Each file's pages as read, and how they are put together into the sheets above. */
+	files?: PdfPatternFile[];
+	/** For each sheet, its file's pages it is made of, from 0. */
+	sheetPages?: number[][];
+	/** Sizes read from a size legend (pdfSizeLegend): each size layer's line style. */
+	sizeStyles?: Map<string, string>;
+}
+
+export interface PdfPatternFile {
+	name: string;
+	pages: VectorPage[];
+	sheets: PageSheet[];
+	/** How the user said the pages fit, when they did; otherwise they fit by what they share. */
+	layouts?: PageLayout[];
+	/** Pages whose drawing runs on past their sheet: a page they join was not found. */
+	loose: number[];
+	/** The size legend whose sizes the pages draw on layers of their own, when they had none. */
+	legend?: SizeLegendEntry[];
+}
+
+/** A file's pages arranged: by the user's layouts when given, else by what the pages share. */
+export function arrangeFile(name: string, pages: VectorPage[], layouts?: PageLayout[]): PdfPatternFile {
+	const sheets = layouts?.length ? arrangeLayouts(pages, layouts) : arrangePages(pages);
+	return { name, pages, sheets, layouts: layouts?.length ? layouts : undefined, loose: loosePages(pages, sheets) };
+}
+
+/** The pattern's sheets and layers from its files' arrangements. */
+export function patternOf(files: PdfPatternFile[]): PdfPattern {
+	const pages: VectorPage[] = [];
+	const pageFiles: string[] = [];
+	const sheetPages: number[][] = [];
+	const sizeStyles = new Map<string, string>();
+	for (const file of files) {
+		pages.push(...buildSheets(file.pages, file.sheets));
+		for (const sheet of file.sheets) {
+			pageFiles.push(file.name);
+			sheetPages.push(sheet.pages);
+		}
+		for (const e of file.legend ?? []) if (!sizeStyles.has(e.name)) sizeStyles.set(e.name, e.style);
+	}
+	return {
+		pages,
+		pageFiles,
+		layers: [...new Set(pages.flatMap(p => p.layers))],
+		files,
+		sheetPages,
+		sizeStyles: sizeStyles.size ? sizeStyles : undefined,
+	};
+}
+
+/** The pattern with one file's pages arranged again: by the user's layouts, or by themselves. */
+export function rearrangePattern(pattern: PdfPattern, file: number, layouts?: PageLayout[]): PdfPattern {
+	const files = [...(pattern.files ?? [])];
+	files[file] = { ...arrangeFile(files[file].name, files[file].pages, layouts), legend: files[file].legend };
+	return patternOf(files);
+}
+
+/**
+ * Each file's pages, with the sizes of a size legend on layers of their own (pdfSizeLegend) in
+ * the files whose layers are not sizes: the file's own legend, or else one in another of the
+ * pattern's files.
+ */
+export function sizeLegendFiles(
+	files: { name: string; pages: VectorPage[] }[]
+): { name: string; pages: VectorPage[]; legend?: SizeLegendEntry[] }[] {
+	const unsized = files.map(f => !guessSizeLayers([...new Set(f.pages.flatMap(p => p.layers))]).length);
+	const shared = readSizeLegend(files.flatMap((f, i) => (unsized[i] ? f.pages : [])));
+	return files.map((f, i) => {
+		const own = unsized[i] ? readSizeLegend(f.pages) : [];
+		const legend = own.length ? own : shared;
+		const sized = unsized[i] && legend.length ? legendLayers(f.pages, legend) : null;
+		return sized ? { name: f.name, pages: sized, legend } : f;
+	});
 }
 
 export async function readPdfPattern(files: { name: string; bytes: Uint8Array }[]): Promise<PdfPattern> {
-	const pages: VectorPage[] = [];
-	const pageFiles: string[] = [];
-	for (const file of files)
-		for (const page of await readVectorPages(file.bytes)) {
-			pages.push(page);
-			pageFiles.push(file.name);
-		}
-	return { pages, pageFiles, layers: [...new Set(pages.flatMap(p => p.layers))] };
+	const read: { name: string; pages: VectorPage[] }[] = [];
+	for (const file of files) read.push({ name: file.name, pages: await readVectorPages(file.bytes) });
+	// A file's pages that tile one sheet are read as that sheet: pieces may cross them.
+	return patternOf(sizeLegendFiles(read).map(f => ({ ...arrangeFile(f.name, f.pages), legend: f.legend })));
 }
 
 /** The pieces on every page; a piece named the same in another file (its other sizes) joins it. */
@@ -42,7 +118,7 @@ export function findPatternPieces(pattern: PdfPattern, sizeLayers: string[]): Pd
 	const pieces: PdfPiece[] = [];
 	const byName = new Map<string, { piece: PdfPiece; file: string }>();
 	for (const [i, page] of pattern.pages.entries())
-		for (const piece of findPdfPieces(page, { sizeLayers })) {
+		for (const piece of findPdfPieces(page, { sizeLayers, sizeStyles: pattern.sizeStyles })) {
 			const key = piece.name.trim().toLowerCase();
 			const same = byName.get(key);
 			if (same && same.file !== pattern.pageFiles[i]) mergePdfPieces(same.piece, piece);
@@ -57,11 +133,14 @@ export function findPatternPieces(pattern: PdfPattern, sizeLayers: string[]): Pd
 /**
  * A new project holding the pieces, with the size layers as its sizes. Markings the user
  * classified become pattern symbols, sewing lines or text (PCE-13 step 4); the rest are lines.
+ * Each marking and text is on the sizes `elementSizes` gives it (guessed or set in step 3, by size
+ * layer; none for every size), else on its layer's.
  */
 export function piecesToSketch(
 	found: PdfPiece[],
 	sizeLayers: string[],
-	notations: ReadonlyMap<SheetElement, NotationType> = new Map()
+	notations: ReadonlyMap<SheetElement, NotationType> = new Map(),
+	elementSizes: ReadonlyMap<SheetElement, string[]> = new Map()
 ): SketchDocument {
 	const sizes: SizeDef[] = [];
 	for (const [i, name] of sizeLayers.entries())
@@ -81,7 +160,7 @@ export function piecesToSketch(
 		const scratch = new SketchDocument();
 		scratch.setSizeSettings(settings);
 		// Thousands of points and curves: no undo snapshots, solves or notifications while drawing.
-		scratch.runSilentDerivedUpdate(() => drawPiece(scratch, piece, sizeIdByLayer, notations));
+		scratch.runSilentDerivedUpdate(() => drawPiece(scratch, piece, sizeIdByLayer, notations, elementSizes));
 		const record = addPiece(source, piece.name);
 		record.snapshot = { ...scratch.takeSnapshot(), parameters: undefined };
 	}
@@ -101,7 +180,7 @@ function outlineDash(found: PdfPiece[], layer: string): number[] {
 	for (const piece of found)
 		for (const o of piece.outlines) {
 			if (o.layer !== layer) continue;
-			const longest = o.paths.reduce((x, y) => (y.segments.length > x.segments.length ? y : x));
+			const longest = longestPath(o.paths);
 			const dash = longest.dash.map(d => Number(d.toFixed(2)));
 			const key = dash.join();
 			counts.set(key, { dash, n: (counts.get(key)?.n ?? 0) + 1 });
@@ -114,14 +193,19 @@ function drawPiece(
 	sketch: SketchDocument,
 	piece: PdfPiece,
 	sizeIdByLayer: Map<string, string>,
-	notations: ReadonlyMap<SheetElement, NotationType>
+	notations: ReadonlyMap<SheetElement, NotationType>,
+	elementSizes: ReadonlyMap<SheetElement, string[]>
 ): void {
 	const outer = piece.outlines[0].polygon;
 	const xs = outer.map(p => p.x);
 	const ys = outer.map(p => p.y);
 	const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
 	const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-	const toWorld = (x: number, y: number) => new Vec2(x - cx, cy - y);
+	// Turned as the user asked (a piece drawn on its side), about its centre.
+	const toWorld = (x: number, y: number) => {
+		const p = turnPoint({ x, y }, { x: cx, y: cy }, piece.turns ?? 0);
+		return new Vec2(p.x - cx, cy - p.y);
+	};
 
 	// Points shared by consecutive segments (and by paths that meet) are one sketch point.
 	const pointAt = new Map<string, string>();
@@ -214,6 +298,13 @@ function drawPiece(
 		const id = sizeIdByLayer.get(layer);
 		return id ? [id] : undefined;
 	};
+	/** An element's size ids: as guessed or set, else its layer's; undefined for every size. */
+	const elementSizesOf = (e: SheetElement) => {
+		const layers = elementSizes.get(e);
+		if (!layers) return sizesOf(e.layer);
+		const ids = [...sizeIdByLayer].filter(([l]) => layers.includes(l)).map(([, id]) => id);
+		return ids.length && ids.length < sizeIdByLayer.size ? ids : undefined;
+	};
 	// Outline points and the edges through them, so a notch can sit on its edge.
 	// aId and bId: the sketch points at a chord's ends, where it has them.
 	const edges: { a: Pt; b: Pt; aId?: string; bId?: string; lineId: string; layer: string }[] = [];
@@ -229,6 +320,33 @@ function drawPiece(
 		if (sizes) (pt as { sizes?: string[] }).sizes = [...sizes];
 		return pt.id;
 	};
+	// Which side of an outline edge is out of the piece, 1 left of the edge's direction (its sketch
+	// line's or spline's, a to b), -1 right: just beside the edge, the side its outline doesn't hold.
+	// The outline says so exactly, where a guess from the piece's middle fails on a concave edge.
+	const outlineOf = (edge: (typeof edges)[number]) =>
+		piece.outlines.find(o => o.layer === edge.layer)?.polygon.map(p => toWorld(p.x, p.y));
+	const outsideOf = (edge: (typeof edges)[number], at: Pt): 1 | -1 | undefined => {
+		const outline = outlineOf(edge);
+		const dir = toWorld(edge.b.x, edge.b.y).sub(toWorld(edge.a.x, edge.a.y));
+		if (!outline || dir.length() < 1e-9) return undefined;
+		dir.normalize();
+		const beside = toWorld(at.x, at.y).add({ x: -dir.y * 0.25, y: dir.x * 0.25 });
+		return pointInPolygon(beside, outline) ? -1 : 1;
+	};
+	// Which way a notch points as the PDF draws it: out of the piece when most of its points off
+	// its outline (by over 0.3 mm) are outside the outline, into it when they are inside.
+	const pointing = (edge: (typeof edges)[number], pts: Pt[]): 'in' | 'out' | undefined => {
+		const outline = outlineOf(edge);
+		if (!outline) return undefined;
+		let [inside, outside] = [0, 0];
+		for (const p of pts) {
+			const at = toWorld(p.x, p.y);
+			if (outline.some((a, i) => segmentDistance(at, a, outline[(i + 1) % outline.length]) <= 0.3)) continue;
+			if (pointInPolygon(at, outline)) inside++;
+			else outside++;
+		}
+		return inside || outside ? (outside > inside ? 'out' : 'in') : undefined;
+	};
 	const LINE_SYMBOLS: Partial<Record<NotationType, LineSymbolType>> = {
 		grainline: 'grainline',
 		place_on_fold: 'place_on_fold',
@@ -238,7 +356,7 @@ function drawPiece(
 	const lineSymbols: { symbol: LineSymbol; type: NotationType; mid: Pt }[] = [];
 	for (const marking of piece.markings) {
 		const type = notations.get(marking);
-		const sizes = sizesOf(marking.layer);
+		const sizes = elementSizesOf(marking);
 		const pts = pathPoints(marking);
 		const lineSymbol = type && LINE_SYMBOLS[type];
 		if (type === 'omit' || type === 'scale_box') continue;
@@ -261,7 +379,9 @@ function drawPiece(
 			let d = 1.5;
 			for (const p of pts)
 				for (const edge of edges) {
-					if (sizes && edge.layer !== marking.layer && sizeIdByLayer.has(edge.layer)) continue;
+					// Only its own sizes' outlines, and those drawn on every size.
+					const edgeSize = sizeIdByLayer.get(edge.layer);
+					if (sizes && edgeSize && !sizes.includes(edgeSize)) continue;
 					const [dx, dy] = [edge.b.x - edge.a.x, edge.b.y - edge.a.y];
 					const t = Math.max(
 						0,
@@ -275,7 +395,11 @@ function drawPiece(
 			const pointId = !near
 				? freePoint(pts[0], sizes)
 				: ((near.t < 0.02 ? near.edge.aId : near.t > 0.98 ? near.edge.bId : undefined) ?? freePoint(near.at, sizes));
-			addPointSymbol(sketch, 'notch', pointId, near ? { curveId: near.edge.lineId } : {});
+			const direction = near && pointing(near.edge, pts);
+			addPointSymbol(sketch, 'notch', pointId, {
+				...(near && { curveId: near.edge.lineId, side: outsideOf(near.edge, near.at) }),
+				...(direction && { notchDirection: direction }),
+			});
 		} else if (type === 'button' && pts.length) {
 			const xs = pts.map(p => p.x);
 			const ys = pts.map(p => p.y);
@@ -294,7 +418,7 @@ function drawPiece(
 		const type = notations.get(text);
 		// Text that is its own thing, or the wording of a mark with no label of its own.
 		if (type && ['notes', 'hardware', 'placement', 'fold', 'stitch'].includes(type))
-			addNote(sketch, text, toWorld, sizesOf(text.layer));
+			addNote(sketch, text, toWorld, elementSizesOf(text));
 		else if (type && LINE_SYMBOLS[type]) {
 			// A symbol's wording labels the nearest symbol of its type on the piece.
 			let nearest: (typeof lineSymbols)[number] | undefined;
@@ -308,6 +432,13 @@ function drawPiece(
 			if (nearest) nearest.symbol.label = text.text.replace(/\s*\n\s*/g, ' ');
 		}
 	}
+}
+
+/** How far p is from the segment a-b. */
+function segmentDistance(p: Pt, a: Pt, b: Pt): number {
+	const [dx, dy] = [b.x - a.x, b.y - a.y];
+	const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+	return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 
 /**

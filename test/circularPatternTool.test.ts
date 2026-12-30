@@ -415,11 +415,12 @@ describe('RectangularPatternTool & Panel Integration', () => {
 					raw: {} as MouseEvent,
 				});
 			};
+			// Mirror takes its line first, then moves on to the objects.
+			if (tool instanceof MirrorTool) click(0, 25);
 			click(15, 10);
 			assert.ok(tool.state?.selectedObjectIds.has(source.id));
 			if (tool instanceof MirrorTool) {
-				tool.setPhase('mirror_line');
-				click(0, 25);
+				assert.equal(tool.state?.mirrorLineId, axis.id);
 			} else if (tool instanceof CircularPatternTool) {
 				tool.setPhase('center_point');
 				click(0, 0);

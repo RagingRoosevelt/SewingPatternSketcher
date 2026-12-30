@@ -100,6 +100,14 @@ export class SVGRenderer {
 	externalReferenceVertices: readonly SketchPoint[] = [];
 	private cachedRegions: SketchRegion[] = [];
 	private regionGeometryKey: string | null = null;
+	/** The regions' outlines in screen pixels, for the viewport `regionPathsView` names. */
+	private regionPaths: string[] = [];
+	private regionPathsView = '';
+	/** Which regions were last drawn hovered, so a hover that changes nothing draws nothing. */
+	private drawnRegionHover: string | null = null;
+	/** The pan and zoom the screen-pixel layers were last drawn at, and whether moveView has moved them since. */
+	private drawnView: { panX: number; panY: number; zoom: number } | null = null;
+	private viewMoved = false;
 	private gridRenderKey: string | null = null;
 	private cachedViewport: Viewport | null = null;
 	deferRegionSolve = false;
@@ -204,7 +212,62 @@ export class SVGRenderer {
 		createArrowMarker('dim-arrow-delete', COLORS.delete);
 	}
 
+	/**
+	 * The layers drawn in screen pixels for the viewport at the time, which moveView moves. Not the
+	 * grid and origin axes (drawn again, as cheap), the pieces' backdrop and symbols (drawn in mm,
+	 * under the viewport's own transform), or tool previews and overlays (drawn by the tools).
+	 */
+	private screenLayers(): SVGGElement[] {
+		return [
+			this.imageGroup,
+			this.regionGroup,
+			this.referenceGeometryGroup,
+			this.geometryGroup,
+			this.textGroup,
+			this.regionHoverGroup,
+			this.constraintGroup,
+			this.referencePointGroup,
+			this.pointGroup,
+			this.dofGroup,
+			this.mirrorGroup,
+			this.patternGroup,
+			this.patternCheckboxGroup,
+			this.filletGroup,
+			this.chamferGroup,
+			this.offsetGroup,
+		];
+	}
+
+	/**
+	 * Shows the drawing at the viewport's new pan and zoom without drawing it again, while the user
+	 * pans or zooms: what is drawn in screen pixels is moved and scaled to where the viewport now
+	 * puts it (lines keep their width), and the grid is drawn anew. A full render afterwards draws
+	 * it properly, with points, labels and marks at their size again.
+	 */
+	moveView(sketch: SketchDocument, viewport: Viewport, options: RenderOptions = {}): void {
+		const from = this.drawnView;
+		if (!from) {
+			this.render(sketch, viewport, options);
+			return;
+		}
+		const k = viewport.zoom / from.zoom;
+		const transform = `translate(${viewport.panX - from.panX * k} ${viewport.panY - from.panY * k}) scale(${k})`;
+		for (const layer of this.screenLayers()) layer.setAttribute('transform', transform);
+		if (!this.viewMoved) this.svg.classList.add('is-view-moving');
+		this.viewMoved = true;
+		const world = `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.zoom})`;
+		this.pieceGroup.setAttribute('transform', world);
+		this.symbolGroup.setAttribute('transform', world);
+		this.renderGrid(sketch, viewport, options.showGrid ?? this.gridVisible, options);
+	}
+
 	render(sketch: SketchDocument, viewport: Viewport, options: RenderOptions = {}): void {
+		if (this.viewMoved) {
+			for (const layer of this.screenLayers()) layer.removeAttribute('transform');
+			this.svg.classList.remove('is-view-moving');
+			this.viewMoved = false;
+		}
+		this.drawnView = { panX: viewport.panX, panY: viewport.panY, zoom: viewport.zoom };
 		// Elements only on hidden sizes are not drawn (SIZ-3).
 		const hiddenBySize = sketch.getHiddenBySizeIds();
 		if (hiddenBySize.size) {
@@ -220,12 +283,23 @@ export class SVGRenderer {
 		this.renderRegions(sketch, viewport, options.regionHoverPoint ?? null);
 		this.renderGeometry(sketch, viewport, options);
 		this.symbolGroup.setAttribute('transform', `translate(${viewport.panX} ${viewport.panY}) scale(${viewport.zoom})`);
+		// A symbol on chosen sizes takes its first size's color, as lines and points do (SIZ-3).
+		const sizeSettings = sketch.sizeSettings;
 		this.symbolGroup.innerHTML = symbolsMarkup(sketch, {
 			buttonStyle: sketch.symbolSettings.buttonStyle,
 			hiddenIds: options.hiddenEntityIds,
 			stroke: 'currentColor',
 			strokeWidth: 0.3,
 			selectedClass: 'is-selected',
+			colorOf: anchorIds => {
+				if (!sizeSettings.sizes.length) return undefined;
+				for (const id of anchorIds) {
+					const entity = sketch.getSizedEntity(id);
+					const sizes = entity && entitySizes(entity, sizeSettings);
+					if (sizes?.length) return sizeSettings.sizes.find(s => s.id === sizes[0])?.color;
+				}
+				return undefined;
+			},
 		}).markup;
 		this.textRotationGizmo = null;
 		this.textDragGizmo = null;
@@ -288,6 +362,7 @@ export class SVGRenderer {
 			if (geometryKey !== this.regionGeometryKey) {
 				this.cachedRegions = findCurveRegions(curves);
 				this.regionGeometryKey = geometryKey;
+				this.regionPathsView = '';
 				this.onRegionSolve?.(performance.now() - start);
 			}
 		}
@@ -297,7 +372,8 @@ export class SVGRenderer {
 
 	updateRegionHover(hoverPoint: Vec2 | null): boolean {
 		const hovered = hoverPoint ? regionsContainingPoint(hoverPoint, this.cachedRegions) : [];
-		if (this.cachedViewport) this.drawRegions(hoverPoint, hovered);
+		// Regions moved by moveView are drawn for the view before it; the next full render draws them.
+		if (this.cachedViewport && !this.viewMoved) this.drawRegions(hoverPoint, hovered);
 		return hovered.some(Boolean);
 	}
 
@@ -328,21 +404,34 @@ export class SVGRenderer {
 		hoverPoint: Vec2 | null,
 		hoveredRegions = hoverPoint ? regionsContainingPoint(hoverPoint, this.cachedRegions) : []
 	): void {
+		// Each region's outline in screen pixels, worked out again only when the view or the regions
+		// change; and the regions drawn again only when which are hovered changes.
+		const viewport = this.cachedViewport!;
+		const view = `${viewport.panX}|${viewport.panY}|${viewport.zoom}`;
+		if (view !== this.regionPathsView) {
+			this.regionPaths = this.cachedRegions.map(region =>
+				[region.points, ...region.holes]
+					.map(
+						ring =>
+							`M ${ring
+								.map(p => {
+									const s = viewport.worldToScreen(p);
+									return `${s.x.toFixed(2)} ${s.y.toFixed(2)}`;
+								})
+								.join(' L ')} Z`
+					)
+					.join(' ')
+			);
+			this.regionPathsView = view;
+			this.drawnRegionHover = null;
+		}
+		const hoverKey = this.cachedRegions.map((_, i) => (hoveredRegions[i] ? 1 : 0)).join('');
+		if (hoverKey === this.drawnRegionHover) return;
+		this.drawnRegionHover = hoverKey;
 		this.regionGroup.innerHTML = '';
 		this.regionHoverGroup.innerHTML = '';
-		for (const [index, region] of this.cachedRegions.entries()) {
+		for (const [index, d] of this.regionPaths.entries()) {
 			const hovered = hoveredRegions[index] ?? false;
-			const d = [region.points, ...region.holes]
-				.map(
-					ring =>
-						`M ${ring
-							.map(p => {
-								const s = this.cachedViewport!.worldToScreen(p);
-								return `${s.x.toFixed(2)} ${s.y.toFixed(2)}`;
-							})
-							.join(' L ')} Z`
-				)
-				.join(' ');
 			createSvgPath(
 				d,
 				{

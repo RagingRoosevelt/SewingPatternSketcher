@@ -6,13 +6,17 @@ import {
 	movePieceInList,
 	removeGhost,
 	renamePiece,
+	setGhostHidden,
 	setGhostPlacement,
+	setPieceNotes,
 	setPieceViews,
 	setSizeGrouping,
 } from '../../model/pieceOperations';
 import { entityViews, isHiddenByView } from '../../model/views';
 import { formatLength, lengthSuffix } from '../../model/units';
 import { escapeHtml } from './inspector/inlineValueControl';
+import { ICONS } from '../icons';
+import { renderNoteMarkdown } from '../markdown';
 
 /** What the piece list asks the app to do; the app owns the viewport each piece keeps. */
 export interface PieceActions {
@@ -23,7 +27,7 @@ export interface PieceActions {
 	arrange(pieceId: string, groupId: string): void;
 }
 
-/** Which views the piece is in (VIEW-2): all, or the checked ones. */
+/** Which views the piece is in (VIEW-2): all, or the checked ones; checking one from "All" picks it alone. */
 function pieceViewsMarkup(sketch: SketchDocument, piece: PieceRecord): string {
 	const { views, word } = sketch.viewSettings;
 	if (!views.length) return '';
@@ -36,7 +40,7 @@ function pieceViewsMarkup(sketch: SketchDocument, piece: PieceRecord): string {
 			${views
 				.map(
 					v =>
-						`<label style="--size-color: ${v.color}"><input type="checkbox" data-piece-view="${escapeHtml(v.id)}" ${on?.includes(v.id) ? 'checked' : ''} ${on ? '' : 'disabled'} /> ${escapeHtml(v.name)}</label>`
+						`<label style="--size-color: ${v.color}"><input type="checkbox" data-piece-view="${escapeHtml(v.id)}" ${on?.includes(v.id) ? 'checked' : ''} /> ${escapeHtml(v.name)}</label>`
 				)
 				.join('')}
 		</div>
@@ -92,7 +96,18 @@ function sizeLayoutMarkup(sketch: SketchDocument, piece: PieceRecord): string {
 	</div>`;
 }
 
-/** Sidebar list of pattern pieces (PCE-5), the active piece's ghosts and size grouping. */
+/** The piece's notes (PCE-14): Markdown in a plain text box, and its preview once there is any. */
+function notesMarkup(piece: PieceRecord): string {
+	const notes = piece.notes ?? '';
+	return `<div class="piece-notes">
+		<label class="inspector-param-label" for="piece-notes-text">Notes</label>
+		<textarea id="piece-notes-text" class="layout-info-text piece-notes-text" data-piece-notes rows="3" spellcheck="true" placeholder="Markdown: # heading, **bold**, *italic*, - list">
+${escapeHtml(notes)}</textarea>
+		<div class="piece-notes-preview" data-piece-notes-preview aria-label="Notes preview"${notes.trim() ? '' : ' hidden'}>${renderNoteMarkdown(notes)}</div>
+	</div>`;
+}
+
+/** Sidebar list of pattern pieces (PCE-5), the active piece's ghosts, size grouping and notes. */
 export function renderPiecesPanel(sketch: SketchDocument): string {
 	const name = (id: string) => sketch.pieces.find(p => p.id === id)?.name ?? id;
 	const active = sketch.pieces.find(p => p.id === sketch.activePieceId);
@@ -103,7 +118,8 @@ export function renderPiecesPanel(sketch: SketchDocument): string {
 		? (
 				pieceViewsMarkup(sketch, active) +
 				ghostsMarkup(sketch, active, field, name) +
-				sizeLayoutMarkup(sketch, active)
+				sizeLayoutMarkup(sketch, active) +
+				notesMarkup(active)
 			).trim()
 		: '';
 	return `
@@ -153,8 +169,9 @@ function ghostsMarkup(
 				</label>
 				${(active.ghosts ?? [])
 					.map(
-						g => `<div class="piece-ghost" data-ghost-row="${escapeHtml(g.id)}">
+						g => `<div class="piece-ghost${g.hidden ? ' is-hidden' : ''}" data-ghost-row="${escapeHtml(g.id)}">
 					<span class="piece-ghost-name">${escapeHtml(name(g.pieceId))}</span>
+					<button type="button" class="btn-header btn-icon" data-ghost-visible="${escapeHtml(g.id)}" aria-pressed="${!g.hidden}" aria-label="${g.hidden ? 'Show' : 'Hide'} ghost of ${escapeHtml(name(g.pieceId))}" title="${g.hidden ? 'Show' : 'Hide'}">${g.hidden ? ICONS.eye_off : ICONS.eye}</button>
 					<button type="button" class="btn-header btn-icon" data-ghost-remove="${escapeHtml(g.id)}" aria-label="Remove ghost of ${escapeHtml(name(g.pieceId))}" title="Remove">×</button>
 					<div class="piece-place">
 						${field('x', 'X', g.placement.x, lengthSuffix(), g.id)}
@@ -179,6 +196,12 @@ export function bindPiecesPanel(
 	panel.addEventListener('click', e => {
 		const arrange = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-arrange-group]');
 		if (arrange) return actions.arrange(sketch.activePieceId, arrange.getAttribute('data-arrange-group')!);
+		const visible = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ghost-visible]');
+		if (visible) {
+			const id = visible.dataset.ghostVisible!;
+			const shown = sketch.pieces.find(p => p.id === sketch.activePieceId)?.ghosts?.find(g => g.id === id);
+			return shown && setGhostHidden(sketch, id, !shown.hidden);
+		}
 		const ghost = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-ghost-remove]');
 		if (ghost) return removeGhost(sketch, ghost.dataset.ghostRemove!);
 		const button = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-piece-action]');
@@ -228,6 +251,10 @@ export function bindPiecesPanel(
 			renamePiece(sketch, active.id, input.value);
 			return;
 		}
+		if (input.matches('[data-piece-notes]')) {
+			setPieceNotes(sketch, active.id, input.value);
+			return;
+		}
 		const key = input.dataset.place as 'x' | 'y' | 'rotation' | undefined;
 		if (!key) return;
 		const entry = key === 'rotation' ? undefined : sketch.resolveEntry(input.value, 'length');
@@ -241,7 +268,18 @@ export function bindPiecesPanel(
 		const ghost = ghostId && active.ghosts?.find(g => g.id === ghostId);
 		if (ghost) setGhostPlacement(sketch, ghost.id, { ...ghost.placement, [key]: value });
 	});
+	// Notes are kept as they are typed, so they reach the recovery copy and count as unsaved work.
+	panel.addEventListener('input', e => {
+		const box = e.target as HTMLTextAreaElement;
+		if (!box.matches('[data-piece-notes]')) return;
+		setPieceNotes(sketch, sketch.activePieceId, box.value);
+		const preview = panel.querySelector<HTMLElement>('[data-piece-notes-preview]');
+		if (!preview) return;
+		preview.innerHTML = renderNoteMarkdown(box.value);
+		preview.hidden = !box.value.trim();
+	});
+	// Typing in the panel is no canvas shortcut.
 	panel.addEventListener('keydown', e => {
-		if ((e.target as HTMLElement).matches('input')) e.stopPropagation();
+		if ((e.target as HTMLElement).matches('input, textarea')) e.stopPropagation();
 	});
 }

@@ -109,6 +109,8 @@ export interface SnapResult {
 
 /** A host application that can project its own geometry into the sketch. Positions are client coordinates. */
 export interface ProjectionHost {
+	/** Whether there is anything to project from now (a ghost, PCE-15); available when absent. */
+	available?(): boolean;
 	/** Called with null once the pointer stops pointing at the canvas. */
 	hover(client: Vec2 | null): void;
 	pick(client: Vec2, construction: boolean): void;
@@ -165,6 +167,8 @@ export interface ToolContext {
 
 	/** Confirmation callback when deleting a constraint that created/cloned geometry */
 	onConfirmConstraintDelete?(constraints: IConstraint[]): Promise<'delete-geometry' | 'keep-geometry' | 'cancel'>;
+	/** Asks before an edit removes elements other pieces project (PCE-15); true to go ahead. */
+	confirmProjectedRemoval?(ids: Iterable<string>): boolean;
 
 	/** Snapping helper */
 	findSnap(screen: Vec2, excludePointId?: string, allowGrid?: boolean): SnapResult | null;

@@ -47,6 +47,7 @@ export class DeleteTool extends BaseTool {
 				return;
 			}
 		}
+		if (target.type !== 'constraint' && this.ctx.confirmProjectedRemoval?.([target.id]) === false) return;
 		this.ctx.sketch.beginTransaction();
 		this.ctx.sketch.removeEntity(target.id);
 		this.ctx.sketch.commitTransaction();

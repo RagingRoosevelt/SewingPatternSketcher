@@ -1,4 +1,5 @@
 import type { IConstraint } from '../types';
+import { ProjectionConstraint, type ProjectionSource } from './projection';
 import {
 	BaseConstraint,
 	FixedConstraint,
@@ -47,6 +48,15 @@ interface ConstraintSnapshotBase {
 
 type ConstraintSnapshotData =
 	| { type: 'fixed' | 'drag_point'; pointId: string; targetX: number; targetY: number }
+	| {
+			type: 'projected';
+			targetId: string;
+			pointIds: string[];
+			circleId?: string;
+			targetRadius?: number;
+			source: ProjectionSource;
+			unlinked?: boolean;
+	  }
 	| { type: 'coincident' | 'horizontal' | 'vertical'; p1Id: string; p2Id: string }
 	| {
 			type: 'distance';
@@ -263,6 +273,7 @@ const constraintClasses: Record<string, { prototype: BaseConstraint }> = {
 	symmetry: SymmetryConstraint,
 	circular_pattern: CircularPatternConstraint,
 	rectangular_pattern: RectangularPatternConstraint,
+	projected: ProjectionConstraint,
 };
 
 /** Copies data fields only; runtime UI state and methods stay on the class instance. */

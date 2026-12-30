@@ -1,4 +1,4 @@
-# Release a new version of Sewing Pattern Sketcher
+# Release a new version of Prunus Domestic Sewing Pattern CAD
 
 Work through these steps in order, and stop to ask the user where a step says so.
 Adapted from RRQuilts' release process.

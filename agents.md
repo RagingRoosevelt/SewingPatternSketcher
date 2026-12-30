@@ -31,3 +31,12 @@
   may collect under `## Unreleased`). The user picks which lines are `[major]`. `package.json`'s
   version matches the newest released changelog version (a test checks). Update `ROADMAP.md` at
   each release. Both show in the app at Help › Changelog and Help › Roadmap.
+
+## Commands
+Host needs only Docker, make, git; the Makefile runs Node and Rust in the `build` image
+(`Dockerfile`). Run `make` for the list: `make dev` (`POLL=1` if edits aren't picked up),
+`make test`, `make lint`, `make format`, `make build`, `make check`, `make serve`,
+`make commit MSG="…"`, `make push` (refuses on `main`), `make release`.
+- Port 7000 is the user's dev server: never use it, and never stop or restart a server on it. An
+  agent's `make dev` serves on 7001 (the Makefile sees `CLAUDECODE` or `AI_AGENT` and refuses
+  `PORT=7000`); if 7001 is taken, use `PORT=7002` and so on.

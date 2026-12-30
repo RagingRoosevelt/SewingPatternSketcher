@@ -1,4 +1,6 @@
 import fixedRaw from '../assets/icons/fixed.svg?raw';
+// The Project tool's chain link, as the toolbar shows it.
+import linkRaw from '../assets/icons/project.svg?raw';
 import collinearRaw from '../assets/icons/badge-collinear.svg?raw';
 import symmetryRaw from '../assets/icons/badge-symmetry.svg?raw';
 import circularPatternRaw from '../assets/icons/badge-circular-pattern.svg?raw';
@@ -57,6 +59,8 @@ const BADGE_ICONS: Record<string, BadgeIconDef> = {
 	circular_pattern: parseSvgIcon(circularPatternRaw),
 	rectangular_pattern: parseSvgIcon(rectangularPatternRaw),
 	tangent: parseSvgIcon(badgeTangentRaw),
+	projected: parseSvgIcon(linkRaw),
+	projected_unlinked: parseSvgIcon(linkRaw),
 };
 
 export function getBadgeIcon(name: string, position: Vec2, color: string): SVGElement | null {
@@ -94,7 +98,15 @@ export function renderConstraintBadge(
 	);
 	g.style.display = visible ? '' : 'none';
 
-	const color = label === 'fixed' ? COLORS.fixed : isHighlighted ? COLORS.primary : COLORS.badgeText;
+	// A projected link holds its geometry as Fix does (PCE-15); unlinked, it shows as a conflict.
+	const color =
+		label === 'fixed' || label === 'projected'
+			? COLORS.fixed
+			: label === 'projected_unlinked'
+				? COLORS.conflict
+				: isHighlighted
+					? COLORS.primary
+					: COLORS.badgeText;
 	const icon = getBadgeIcon(label, position, color);
 
 	createSvgRect(

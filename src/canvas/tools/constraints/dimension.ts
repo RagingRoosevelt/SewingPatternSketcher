@@ -464,8 +464,10 @@ export class DimensionTool extends BaseTool {
 		return false;
 	}
 
+	// A spline's control lines and tangent handles take dimensions too: a handle's length and its
+	// angle to another line shape the curve (CON-3).
 	override getHoverTargetOptions(): FindHoverTargetOptions {
-		return { allowSplineHandles: false };
+		return { allowSplineHandles: true, allowConstraints: false };
 	}
 
 	override onMouseDown(e: ToolMouseEvent): boolean | void {

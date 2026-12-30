@@ -24,7 +24,11 @@ const FONT_STYLES = [
 // Arial, Times New Roman and Courier New, so text keeps its size and files keep those names.
 function getFontFileName(family: string, bold: boolean, italic: boolean): string {
 	const fam = family.toLowerCase();
-	const base = fam.includes('times') ? 'LiberationSerif' : fam.includes('courier') ? 'LiberationMono' : 'LiberationSans';
+	const base = fam.includes('times')
+		? 'LiberationSerif'
+		: fam.includes('courier')
+			? 'LiberationMono'
+			: 'LiberationSans';
 	const suffix = bold && italic ? '-BoldItalic' : bold ? '-Bold' : italic ? '-Italic' : '-Regular';
 	return `${base}${suffix}.ttf`;
 }

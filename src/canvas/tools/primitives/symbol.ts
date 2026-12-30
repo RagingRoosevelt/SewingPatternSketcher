@@ -5,6 +5,7 @@ import { createSvgLine } from '../../svg';
 import { COLORS } from '../../styles';
 import { VariationToolPanel } from '../../../ui/panels/tools';
 import { showToast } from '../../../ui/toast';
+import { dispatchToolModeChange } from '../modeChangeEvent';
 import {
 	addDart,
 	addDoubleDart,
@@ -17,6 +18,16 @@ import {
 import type { SketchDocument } from '../../../model/sketch';
 
 export type SymbolMode = LineSymbolType | PointSymbolType;
+/** The symbols the tool places, in toolbar and panel order. */
+export const SYMBOL_MODES: readonly SymbolMode[] = [
+	'grainline',
+	'place_on_fold',
+	'notch',
+	'button',
+	'buttonhole',
+	'lengthen',
+	'scissors',
+];
 const LINE_MODES: readonly SymbolMode[] = ['grainline', 'place_on_fold', 'buttonhole', 'lengthen'];
 
 const CURVE_SNAPS = new Set(['line', 'circle', 'spline', 'ellipse']);
@@ -40,21 +51,27 @@ export class SymbolTool extends BaseTool {
 			description: 'Select a symbol:',
 			dataAttribute: 'data-symbol-mode',
 			cancelButtonId: 'btn-symbol-cancel-icon',
-			modes: (['grainline', 'place_on_fold', 'notch', 'button', 'buttonhole', 'lengthen', 'scissors'] as const).map(
-				id => ({ id, label: SYMBOL_LABELS[id], title: SYMBOL_LABELS[id], iconName: id })
-			),
+			modes: SYMBOL_MODES.map(id => ({ id, label: SYMBOL_LABELS[id], title: SYMBOL_LABELS[id], iconName: id })),
 			getCurrentMode: () => this.mode,
-			onSelectMode: mode => {
-				this.cancel();
-				this.mode = mode;
-				this.onStateChange?.();
-			},
+			onSelectMode: mode => this.setMode(mode),
 			onCancel: () => this.ctx?.setTool('select'),
 			getHint: () => this.hint(),
 			bindStateChange: cb => {
 				this.onStateChange = cb;
 			},
 		});
+	}
+
+	get currentMode(): SymbolMode {
+		return this.mode;
+	}
+
+	/** Chooses the symbol to place, from the panel or its toolbar button. */
+	setMode(mode: SymbolMode): void {
+		this.cancel();
+		this.mode = mode;
+		this.onStateChange?.();
+		dispatchToolModeChange('symbol', mode);
 	}
 
 	private hint(): string {

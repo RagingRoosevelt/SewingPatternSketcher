@@ -121,8 +121,43 @@ export class SolveCoordinator {
 		return this.sketch.constraints.get(constraint.id) === constraint;
 	}
 
-	updateConstraint(constraint: IConstraint, edit: () => boolean, restoreScene?: () => void): boolean {
-		if (constraint.isReference) return false;
+	/**
+	 * Makes a dimension a reference, measured and not imposed, or imposes it again at the value it
+	 * measures, so nothing moves (CON-4). Imposing it is refused when the rest of the sketch already
+	 * sets it ('dependent') or the solver cannot hold it ('rejected', reported as a failed solve).
+	 */
+	setDimensionReference(constraint: IConstraint, reference: boolean): 'done' | 'dependent' | 'rejected' {
+		if (!constraint.isDimensional || !constraint.updateReferenceValue || constraint.isSoft) return 'rejected';
+		if (!!constraint.isReference === reference) return 'done';
+		if (reference) {
+			this.sketch.pushHistory(false);
+			constraint.isReference = true;
+			constraint.updateReferenceValue(this.paramManager.getCurrentValues(), this.sketch);
+			this.solve();
+			return 'done';
+		}
+		const others = [...this.sketch.constraints.values()].filter(c => !this.sketch.hasMissingFixedReference(c));
+		if (isDependentDimension(this.paramManager, others, constraint, this.sketch)) return 'dependent';
+		const imposed = this.updateConstraint(
+			constraint,
+			() => {
+				constraint.isReference = false;
+				return true;
+			},
+			undefined,
+			true
+		);
+		return imposed ? 'done' : 'rejected';
+	}
+
+	updateConstraint(
+		constraint: IConstraint,
+		edit: () => boolean,
+		restoreScene?: () => void,
+		/** Lets the edit make a reference dimension imposed (setDimensionReference). */
+		fromReference = false
+	): boolean {
+		if (constraint.isReference && !fromReference) return false;
 		if (!this.pendingConstraints.size && !this.sketch.isInTransaction()) {
 			this.pendingConstraintSnapshot = this.sketch.takeSnapshot();
 		}

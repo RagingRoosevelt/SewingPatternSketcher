@@ -463,11 +463,7 @@ describe('Origin & Axis Constraints', () => {
 
 			for (const [x, y, orientation] of placements) {
 				const cursor = new Vec2(x, y);
-				assert.equal(
-					determineDistanceOrientation(a, b, cursor).orientation,
-					orientation,
-					`Cursor at (${x}, ${y})`
-				);
+				assert.equal(determineDistanceOrientation(a, b, cursor).orientation, orientation, `Cursor at (${x}, ${y})`);
 				assert.equal(
 					determineDistanceOrientation(b, a, cursor).orientation,
 					orientation,
@@ -484,10 +480,7 @@ describe('Origin & Axis Constraints', () => {
 				orientation: 'vertical',
 				offsetScreen: 10,
 			});
-			assert.equal(
-				determineDistanceOrientation(origin, new Vec2(100, 1), new Vec2(-1, 0.5)).orientation,
-				'vertical'
-			);
+			assert.equal(determineDistanceOrientation(origin, new Vec2(100, 1), new Vec2(-1, 0.5)).orientation, 'vertical');
 			assert.deepEqual(determineDistanceOrientation(origin, origin, new Vec2(50, 50)), {
 				orientation: 'aligned',
 				offsetScreen: 0,
@@ -1732,6 +1725,61 @@ describe('Origin & Axis Constraints', () => {
 			} finally {
 				(globalThis as any).document = origDoc;
 			}
+		});
+
+		it('takes the mirror line first, then moves on to the objects (EDT-9)', () => {
+			const sketch = new SketchDocument();
+			const viewport = new Viewport(800, 600);
+			const line = sketch.addLine(sketch.addPoint({ x: 20, y: 20 }).id, sketch.addPoint({ x: 40, y: 30 }).id);
+			const tool = new MirrorTool();
+			tool.activate(createMirrorContext(sketch, viewport).ctx);
+			const click = (x: number, y: number) => {
+				const screen = viewport.worldToScreen(new Vec2(x, y));
+				const world = new Vec2(x, y);
+				tool.onMouseDown({
+					screen,
+					client: screen,
+					world,
+					effectiveWorld: world,
+					effectiveScreen: screen,
+					snap: null,
+					raw: {} as MouseEvent,
+				});
+			};
+			const panel = () => tool.sidebarPanel.render();
+
+			assert.equal(tool.state?.phase, 'mirror_line');
+			assert.ok(panel().indexOf('Mirror Line') < panel().indexOf('Objects to Mirror'), 'The line is step 1');
+			assert.ok(panel().includes('Click the line or axis to mirror across.'));
+
+			click(0, 60);
+			assert.equal(tool.state?.mirrorLineId, 'axis_y');
+			assert.equal(tool.state?.phase, 'objects');
+			assert.ok(panel().includes('Click or box-select the geometry to mirror.'));
+
+			// The line clicked now is an object to mirror, not the mirror line.
+			click(30, 25);
+			assert.deepEqual([...tool.state!.selectedObjectIds], [line.id]);
+			assert.equal(tool.state?.mirrorLineId, 'axis_y');
+			assert.ok(panel().includes('Ready to apply!'));
+
+			// Clearing the line goes back to picking it.
+			tool.sidebarPanel.options.steps[0].onClear?.();
+			assert.equal(tool.state?.mirrorLineId, null);
+			assert.equal(tool.state?.phase, 'mirror_line');
+		});
+
+		it('starts on the objects when an axis was selected with them', () => {
+			const sketch = new SketchDocument();
+			const viewport = new Viewport(800, 600);
+			const line = sketch.addLine(sketch.addPoint({ x: 20, y: 20 }).id, sketch.addPoint({ x: 40, y: 30 }).id);
+			sketch.selectEntity(line.id, 'line', false);
+			sketch.selectEntity('axis_x', 'line', true);
+			const tool = new MirrorTool();
+			tool.activate(createMirrorContext(sketch, viewport).ctx);
+			assert.equal(tool.state?.mirrorLineId, 'axis_x');
+			assert.deepEqual([...tool.state!.selectedObjectIds], [line.id]);
+			assert.equal(tool.state?.phase, 'objects');
 		});
 	});
 });

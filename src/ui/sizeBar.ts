@@ -62,7 +62,12 @@ function bindLayerBar(
 				</div>`
 				)
 				.join('')}
-			<button type="button" class="btn-header" data-show-all>Show all</button>`;
+			${
+				// With every one shown, hide them all instead (the active one stays shown).
+				items.every(s => s.id === active || !hidden.includes(s.id))
+					? '<button type="button" class="btn-header" data-hide-all>Hide all</button>'
+					: '<button type="button" class="btn-header" data-show-all>Show all</button>'
+			}`;
 	};
 	const update = () => {
 		const { items, active } = config.settings();
@@ -96,7 +101,9 @@ function bindLayerBar(
 		config.setHidden(target.checked ? hidden.filter(h => h !== id) : [...hidden, id]);
 	});
 	menu.addEventListener('click', e => {
-		if ((e.target as HTMLElement).matches('[data-show-all]')) config.setHidden([]);
+		const target = e.target as HTMLElement;
+		if (target.matches('[data-show-all]')) config.setHidden([]);
+		else if (target.matches('[data-hide-all]')) config.setHidden(config.settings().items.map(s => s.id));
 	});
 	menu.addEventListener('keydown', e => {
 		e.stopPropagation();

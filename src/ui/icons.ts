@@ -45,6 +45,8 @@ import centerline from '../assets/icons/centerline.svg?raw';
 import hiddenLine from '../assets/icons/hidden-line.svg?raw';
 import phantomLine from '../assets/icons/phantom-line.svg?raw';
 import cuttingPlane from '../assets/icons/cutting-plane.svg?raw';
+import foldLine from '../assets/icons/fold-line.svg?raw';
+import stitchLine from '../assets/icons/stitch-line.svg?raw';
 import snap from '../assets/icons/snap.svg?raw';
 import trim from '../assets/icons/trim.svg?raw';
 import fillet from '../assets/icons/fillet.svg?raw';
@@ -74,6 +76,17 @@ import alignRight from '../assets/icons/align-right.svg?raw';
 import alignTop from '../assets/icons/align-top.svg?raw';
 import alignMiddle from '../assets/icons/align-middle.svg?raw';
 import alignBottom from '../assets/icons/align-bottom.svg?raw';
+// Lining up pattern pieces' boxes in print layouts (PRT-5), not text.
+import pieceAlignLeft from '../assets/icons/piece-align-left.svg?raw';
+import pieceAlignCenter from '../assets/icons/piece-align-center.svg?raw';
+import pieceAlignRight from '../assets/icons/piece-align-right.svg?raw';
+import pieceAlignTop from '../assets/icons/piece-align-top.svg?raw';
+import pieceAlignMiddle from '../assets/icons/piece-align-middle.svg?raw';
+import pieceAlignBottom from '../assets/icons/piece-align-bottom.svg?raw';
+import pieceDistributeX from '../assets/icons/piece-distribute-x.svg?raw';
+import pieceDistributeY from '../assets/icons/piece-distribute-y.svg?raw';
+import rotateCw from '../assets/icons/rotate-cw.svg?raw';
+import rotateCcw from '../assets/icons/rotate-ccw.svg?raw';
 import placementAbove from '../assets/icons/placement-above.svg?raw';
 import placementBelow from '../assets/icons/placement-below.svg?raw';
 import flipHorizontal from '../assets/icons/flip-horizontal.svg?raw';
@@ -108,9 +121,13 @@ import parameters from '../assets/icons/parameters.svg?raw';
 import github from '../assets/icons/github.svg?raw';
 import themeLight from '../assets/icons/theme-light.svg?raw';
 import themeDark from '../assets/icons/theme-dark.svg?raw';
+import eye from '../assets/icons/eye.svg?raw';
+import eyeOff from '../assets/icons/eye-off.svg?raw';
 
 export const ICONS = {
 	github,
+	eye,
+	eye_off: eyeOff,
 	theme_light: themeLight,
 	theme_dark: themeDark,
 	select,
@@ -166,6 +183,16 @@ export const ICONS = {
 	align_top: alignTop,
 	align_middle: alignMiddle,
 	align_bottom: alignBottom,
+	piece_align_left: pieceAlignLeft,
+	piece_align_center: pieceAlignCenter,
+	piece_align_right: pieceAlignRight,
+	piece_align_top: pieceAlignTop,
+	piece_align_middle: pieceAlignMiddle,
+	piece_align_bottom: pieceAlignBottom,
+	piece_distribute_x: pieceDistributeX,
+	piece_distribute_y: pieceDistributeY,
+	rotate_cw: rotateCw,
+	rotate_ccw: rotateCcw,
 	placementAbove,
 	placementBelow,
 	placement_above: placementAbove,
@@ -179,6 +206,8 @@ export const ICONS = {
 	hidden: hiddenLine,
 	phantom: phantomLine,
 	cutting_plane: cuttingPlane,
+	fold: foldLine,
+	stitch: stitchLine,
 	snap,
 	trim,
 	extend,

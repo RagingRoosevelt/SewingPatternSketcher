@@ -25,12 +25,16 @@ export class DimensionModal {
 	private openedTime = 0;
 	private pendingCreation = false;
 
-	constructor(sketch: SketchDocument) {
+	/** Lives in `host` and takes its keys and clicks from there: a dialog, for a sketch drawn in one. */
+	private readonly host: HTMLElement | null;
+
+	constructor(sketch: SketchDocument, host?: HTMLElement) {
 		this.sketch = sketch;
+		this.host = host ?? null;
 
 		this.modalEl = document.createElement('div');
 		this.modalEl.className = 'dimension-popup hidden';
-		document.body.appendChild(this.modalEl);
+		(host ?? document.body).appendChild(this.modalEl);
 
 		this.bindEvents();
 	}
@@ -263,7 +267,9 @@ export class DimensionModal {
 	}
 
 	private bindEvents(): void {
-		window.addEventListener('keydown', e => {
+		const events: Pick<EventTarget, 'addEventListener'> = this.host ?? window;
+		events.addEventListener('keydown', event => {
+			const e = event as KeyboardEvent;
 			if (this.modalEl.classList.contains('hidden')) return;
 
 			if (e.key === 'Enter') {
@@ -274,7 +280,7 @@ export class DimensionModal {
 			}
 		});
 
-		window.addEventListener('mousedown', e => {
+		events.addEventListener('mousedown', e => {
 			if (this.modalEl.classList.contains('hidden')) return;
 			if (!this.modalEl.contains(e.target as Node)) {
 				if (performance.now() - this.openedTime > 150) {

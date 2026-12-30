@@ -33,7 +33,8 @@ export type ConstraintType =
 	| 'symmetry'
 	| 'circular_pattern'
 	| 'rectangular_pattern'
-	| 'offset';
+	| 'offset'
+	| 'projected';
 
 export interface ParamRef {
 	id: string;

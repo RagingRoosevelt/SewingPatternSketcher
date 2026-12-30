@@ -1,3 +1,6 @@
+import { DRAWING_LINE_TYPES, type DrawingLineType } from '../lineTypes';
+import type { InfoBoxPlace } from './infoBox';
+
 /** Print settings saved with the sketch (PRT-10). Lengths are millimeters. */
 export interface PrintSettings {
 	mode: 'full' | 'poster';
@@ -18,10 +21,14 @@ export interface PrintSettings {
 	scaleBoxes?: Record<string, ScaleBox | null>;
 	/** Alignment keys moved, added or removed, by join; only for the print, like scaleBoxes. */
 	keys?: Record<string, number[]>;
+	/** Where the layout puts the pattern info box (PRJ-7); only for the print, like scaleBoxes. */
+	infoBox?: InfoBoxPlace;
 	/** Also print the closed-region fills, the dimensions and angles, and construction lines (PRT-1). */
 	regions: boolean;
 	dimensions: boolean;
 	construction: boolean;
+	/** The drawing line types printed, such as fold and stitch lines (PRT-1); others are left out. */
+	lineTypes: DrawingLineType[];
 	/** The sketch's top-left corner from the first page's printable corner; null to center it. */
 	placement: { x: number; y: number } | null;
 }
@@ -122,6 +129,7 @@ export const DEFAULT_PRINT_SETTINGS: Readonly<PrintSettings> = Object.freeze<Pri
 	regions: false,
 	dimensions: false,
 	construction: false,
+	lineTypes: ['fold', 'stitch'],
 	placement: null,
 });
 
@@ -151,6 +159,9 @@ export function readPrintSettings(raw: unknown): PrintSettings {
 		regions: flag(r.regions, d.regions),
 		dimensions: flag(r.dimensions, d.dimensions),
 		construction: flag(r.construction, d.construction),
+		lineTypes: Array.isArray(r.lineTypes)
+			? DRAWING_LINE_TYPES.filter(type => (r.lineTypes as unknown[]).includes(type))
+			: [...d.lineTypes],
 		placement:
 			p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y)
 				? { x: p.x as number, y: p.y as number }

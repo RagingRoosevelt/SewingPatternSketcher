@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { SketchDocument } from '../src/model/sketch';
 import { loadSketchFile, SKETCH_FILE_VERSION } from '../src/model/io/fileLoader';
+import { ProjectionConstraint } from '../src/solver/constraints/projection';
 import type { SketchSnapshot } from '../src/model/history';
 
 // Fixtures of published file versions. They are frozen: never regenerate one, add a new fixture instead.
@@ -92,11 +93,12 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 	for (const variant of defs.constraint.oneOf) {
 		for (const type of variant.properties.type.enum ?? [variant.properties.type.const]) {
 			const ofType = constraints.filter(c => c.type === type);
-			need(`constraint:${type}`, ofType.length > 0);
+			need(`constraint:${type}`, ofType.length > 0, variant);
 			for (const key of Object.keys(variant.properties)) {
 				need(
 					`constraint:${type}.${key}`,
-					ofType.some(c => key in c)
+					ofType.some(c => key in c),
+					variant
 				);
 			}
 		}
@@ -107,11 +109,20 @@ function missingSchemaFields(metadata: Record<string, unknown>): string[] {
 describe('file versions', () => {
 	const current = load(fixture('v1.svg')).takeSnapshot();
 
-	for (const name of ['v1.svg', 'v2.svg', 'v3.svg', 'v4.svg', 'v5.svg']) {
+	for (const name of ['v1.svg', 'v2.svg', 'v3.svg', 'v4.svg', 'v5.svg', 'v6.svg']) {
 		it(`${name} uses every field in file-schema.json`, () => {
 			assert.deepEqual(missingSchemaFields(metadataOf(fixture(name))), []);
 		});
 	}
+
+	it('loads version 6 with its projected link (PCE-15)', () => {
+		const sketch = load(fixture('v6.svg'));
+		const link = sketch.constraints.get('c_proj-1');
+		assert.ok(link instanceof ProjectionConstraint);
+		assert.equal(link.unlinked, true);
+		assert.equal(link.source.pieceName, 'Back');
+		assert.equal(sketch.points.get('Point-113')!.fixed, true);
+	});
 
 	it('loads version 1 unchanged', () => {
 		assertClose(current, metadataOf(fixture('v1.svg')).snapshot);
@@ -128,6 +139,7 @@ describe('file versions', () => {
 			regions: false,
 			dimensions: false,
 			construction: false,
+			lineTypes: ['fold', 'stitch'],
 		});
 	});
 

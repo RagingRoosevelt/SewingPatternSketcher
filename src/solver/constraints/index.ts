@@ -29,4 +29,5 @@ export * from './ellipticalArcEndpoints';
 export * from './offset';
 export * from './pointOnEllipse';
 export * from './pointOnSpline';
+export * from './projection';
 export * from './serialization';

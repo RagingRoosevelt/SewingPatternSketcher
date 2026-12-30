@@ -14,8 +14,8 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       manifest: {
-        name: 'Sewing Pattern Sketcher',
-        short_name: 'Pattern Sketcher',
+        name: 'Prunus Domestic Sewing Pattern CAD',
+        short_name: 'PD S.CAD',
         description: 'Parametric sewing pattern drafting',
         start_url: './',
         scope: './',

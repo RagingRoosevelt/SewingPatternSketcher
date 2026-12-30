@@ -158,7 +158,9 @@ export class EllipseTool extends BaseTool {
 		} else if (this.drawingStep === 1) {
 			const center = this.centerWorldPos!;
 			const position = this.getMajorPoint(center, world);
-			if (!this.popup.isLocked('major') && center.distanceTo(position) < 2) return;
+			// A click in place is not an axis: closer than 2 mm, or 8 px when zoomed in on small work.
+			if (!this.popup.isLocked('major') && center.distanceTo(position) < Math.min(2, 8 / this.ctx.viewport.zoom))
+				return;
 			this.majPtId = sketch.addPoint(position).id;
 			this.majWorldPos = position;
 			this.drawingStep = 2;

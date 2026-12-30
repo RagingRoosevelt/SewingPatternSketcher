@@ -1,6 +1,6 @@
-# Sewing Pattern Sketcher
+# Prunus Domestic Sewing Pattern CAD
 
-Sewing Pattern Sketcher is a browser-based 2D CAD editor for drawings that stay editable through dimensions, geometric constraints, and named parameters. Its geometric solver updates the sketch as you drag geometry or change a dimension, and SVG exports can be reopened for further editing.
+Prunus Domestic Sewing Pattern CAD (PD S.CAD for short) is a browser-based 2D CAD editor for drawings that stay editable through dimensions, geometric constraints, and named parameters. Its geometric solver updates the sketch as you drag geometry or change a dimension, and SVG exports can be reopened for further editing.
 
 ## Live Demo
 
@@ -8,7 +8,7 @@ Try it online: **[https://sewing.prunusdomestic.com](https://sewing.prunusdomest
 
 Forked from [SVG Sketcher](https://github.com/damir3/SVGSketcher) by damir3.
 
-![Sewing Pattern Sketcher interface](./docs/screenshot.png)
+![PD S.CAD interface](./docs/screenshot.png)
 
 ## Features
 
@@ -17,7 +17,7 @@ Forked from [SVG Sketcher](https://github.com/damir3/SVGSketcher) by damir3.
 - **Geometric constraints.** Fix points, make entities coincident, or constrain a point to an object or midpoint. Apply horizontal, vertical, parallel, perpendicular, collinear, tangent, concentric, symmetric, equal-length, and equal-radius relationships. Use the origin and axes as references.
 - **Dimensions and parameters.** Set distances, angles, radii, and diameters. Drive dimensions with expressions such as `width / 2` and change related dimensions together by editing a named parameter. Use the inspector to edit properties and check the sketch's remaining degrees of freedom.
 - **Sketching workspace.** Use an adaptive grid, snap to geometry, and draw construction geometry. Select and drag entities or use directional box selection. Pan, zoom, fit the view to the sketch or selection, and undo or redo edits. Toggle closed-region fills, constraint badges, and dimension labels independently, and switch between light and dark color themes.
-- **SVG import and export.** Open or drop an SVG onto the canvas. Import supported SVG shapes and paths as sketch geometry. Sewing Pattern Sketcher exports include editable geometry, constraints, parameters, and the saved view in metadata alongside the visible SVG artwork.
+- **SVG import and export.** Open or drop an SVG onto the canvas. Import supported SVG shapes and paths as sketch geometry. PD S.CAD exports include editable geometry, constraints, parameters, and the saved view in metadata alongside the visible SVG artwork.
 
 Click the DoF badge in the footer to toggle motion arrows. Purple arrows show how points can move, including sliding along a line and rotating around a fixed center. Orange arrows mark adjustable radii. Linked points can share a degree of freedom, so several arrows may correspond to a single DoF.
 
@@ -47,21 +47,24 @@ With **Extend**, click near the end you want to extend. A shared vertex stays in
 
 ## Development
 
-Start the local development server:
+The host needs only Docker, make and git: the Makefile runs Node and Rust in a build container. Run `make` for the list of targets.
+
+Start the local development server (it installs dependencies and builds the kernel first when needed):
 
 ```bash
-npm run dev
+make dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+Open [http://localhost:7000](http://localhost:7000) in your browser. Use `POLL=1 make dev` if edits aren't picked up, or `PORT=…` for another port. Coding agents get 7001 and may not use 7000, so an agent's dev server never takes yours.
 
-Build for production:
+- `make test`: TypeScript and Rust tests
+- `make lint` / `make format`: type check and format check, or format the code
+- `make build`: production build into `dist/`; `make serve` serves it on :4173
+- `make check`: lint, test, build
+- `make commit MSG="…"`: check, then commit everything; `make push` refuses a dirty tree or `main`
+- `make release`: pick major, minor or hotfix, then Claude follows [scripts/release.md](./scripts/release.md)
 
-```bash
-npm run build
-```
-
-The editor runs on a Rust/WebAssembly geometry and solver kernel (`npm run build:kernel`). See [Rust kernel setup and verification](./docs/rust-kernel.md).
+The editor runs on a Rust/WebAssembly geometry and solver kernel (`make kernel`). To work without Docker, see [Rust kernel setup and verification](./docs/rust-kernel.md) for the npm scripts and toolchain.
 
 Reproducible large scenes and WASM performance measurements are available in the [performance benchmark guide](./benchmarks/README.md).
 

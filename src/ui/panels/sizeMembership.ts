@@ -52,7 +52,8 @@ export function layerAxes(sketch: SketchDocument): LayerAxis[] {
 
 /**
  * Inspector cards that put the selection on every size or view, or on chosen ones (SIZ-2,
- * VIEW-2). A layer is checked when every selected element is on it.
+ * VIEW-2). A layer is checked when every selected element is on it. With "All" checked, checking
+ * a layer puts the selection on that one alone, with no need to uncheck "All" first.
  */
 export function renderSizeMembershipCard(sketch: SketchDocument): string {
 	const ids = selectedSizedIds(sketch);
@@ -71,7 +72,7 @@ export function renderSizeMembershipCard(sketch: SketchDocument): string {
 				${axis.items
 					.map(
 						s =>
-							`<label style="--size-color: ${s.color}"><input type="checkbox" data-layer-id="${escapeHtml(s.id)}" ${checked(s.id) ? 'checked' : ''} ${all ? 'disabled' : ''} /> ${escapeHtml(s.name)}</label>`
+							`<label style="--size-color: ${s.color}"><input type="checkbox" data-layer-id="${escapeHtml(s.id)}" ${checked(s.id) ? 'checked' : ''} /> ${escapeHtml(s.name)}</label>`
 					)
 					.join('')}
 			</div>
@@ -121,6 +122,7 @@ export function bindSizeMembershipCard(container: HTMLElement, sketch: SketchDoc
 				axis.set(ids, target.checked || !active ? [] : [active]);
 				return;
 			}
+			// From "All", the one just checked (the others show unchecked); else those checked.
 			const chosen = Array.from(card.querySelectorAll<HTMLInputElement>('[data-layer-id]'))
 				.filter(input => input.checked)
 				.map(input => input.dataset.layerId!);

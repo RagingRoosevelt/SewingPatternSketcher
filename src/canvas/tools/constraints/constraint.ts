@@ -57,6 +57,8 @@ export class ConstraintTool extends BaseTool {
 	override getHoverTargetOptions(): FindHoverTargetOptions {
 		return {
 			allowSplineHandles: true,
+			// Constraints apply to geometry, never to another constraint's badge.
+			allowConstraints: false,
 			allowOrigin: this.isEntityCompatibleWithConstraint('point'),
 			allowAxes: this.isEntityCompatibleWithConstraint('line'),
 		};

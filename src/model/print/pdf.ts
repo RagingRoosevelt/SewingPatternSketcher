@@ -1,6 +1,7 @@
 import {
 	PDFDocument,
 	type PDFFont,
+	type PDFPage,
 	StandardFonts,
 	clip,
 	concatTransformationMatrix,
@@ -24,6 +25,18 @@ import {
 	type PageLayout,
 	type PrintSettings,
 } from './layout';
+import { normalizePath } from '../customSymbols';
+import type { DrawingLineType } from '../lineTypes';
+import {
+	INFO_FONTS,
+	INFO_INK,
+	placeInfoBox,
+	showsInfo,
+	type InfoFont,
+	type InfoShape,
+	type PatternInfo,
+	type SizeStyle,
+} from './infoBox';
 
 /** An SVG transform matrix [a, b, c, d, e, f]. */
 export type Matrix = [number, number, number, number, number, number];
@@ -38,10 +51,56 @@ export type Drawable = (
 	matrix?: Matrix;
 	/** Ink as #rrggbb, such as a size's color (SIZ-5); absent for the default ink. */
 	color?: string;
+	/** What it draws when that is not the piece itself (PRT-1); absent for the piece. */
+	part?: DrawablePart;
 };
+
+/**
+ * A dimension (by its constraint's id; '' for one without) or construction geometry: drawn with its
+ * piece but not part of its layout box (PRJ-5). piece is the layout element it was placed with.
+ */
+export type DrawablePart = { kind: 'dimension'; id: string; piece?: string } | { kind: 'construction'; piece?: string };
 
 const hexColor = (hex: string) =>
 	rgb(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+
+/** The pattern info box's shapes (PRJ-7), its top left at (left, top) in page points (y up). */
+function drawInfoBox(
+	page: PDFPage,
+	shapes: readonly InfoShape[],
+	left: number,
+	top: number,
+	fonts: Map<InfoFont, PDFFont>
+) {
+	for (const s of shapes) {
+		if (s.kind === 'rect') {
+			page.drawRectangle({
+				x: left + s.x,
+				y: top - s.y - s.h,
+				width: s.w,
+				height: s.h,
+				...(s.fill ? { color: hexColor(s.fill) } : {}),
+				...(s.stroke ? { borderColor: hexColor(s.stroke), borderWidth: s.width ?? 0.5 } : {}),
+			});
+		} else if (s.kind === 'line') {
+			page.drawLine({
+				start: { x: left + s.x1, y: top - s.y1 },
+				end: { x: left + s.x2, y: top - s.y2 },
+				thickness: s.width,
+				color: hexColor(s.color),
+				...(s.dash ? { dashArray: s.dash } : {}),
+			});
+		} else {
+			page.drawText(s.text, {
+				x: left + s.x,
+				y: top - s.y,
+				size: s.size,
+				font: fonts.get(s.font)!,
+				color: hexColor(INFO_INK),
+			});
+		}
+	}
+}
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
@@ -79,6 +138,12 @@ export interface PrintArtwork {
 	drawables: Drawable[];
 	/** Named parts, such as pieces, and their boxes in viewBox coordinates: minX, minY, maxX, maxY. */
 	labels?: Array<{ text: string; box: [number, number, number, number] }>;
+	/**
+	 * The box (x, y, width, height) that places it on a print layout: the artwork without its
+	 * dimensions and construction lines, so turning those on moves nothing (PRJ-5). Absent when it
+	 * is the viewBox.
+	 */
+	layoutBox?: [number, number, number, number];
 }
 
 // Region fills are a screen aid, dimensions and reference images are not printed (yet).
@@ -88,6 +153,8 @@ export interface PrintLayers {
 	regions?: boolean;
 	dimensions?: boolean;
 	construction?: boolean;
+	/** The drawing line types drawn, such as fold and stitch lines; absent: all of them. */
+	lineTypes?: readonly DrawingLineType[];
 }
 
 /** A dimension arrowhead (the canvas's arrow marker): tip at the line's end, in its units. */
@@ -120,11 +187,13 @@ export function readExportedSvg(svg: string, layers: PrintLayers = {}): PrintArt
 	const viewBoxText = svg.match(/<svg\b[^>]*\bviewBox="([^"]+)"/)?.[1];
 	const viewBox = (viewBoxText?.split(/[\s,]+/).map(Number) ?? []) as PrintArtwork['viewBox'];
 	if (viewBox.length !== 4 || !viewBox.every(Number.isFinite)) throw new Error('SVG has no viewBox');
+	const layoutBoxText = svg.match(/<svg\b[^>]*\bdata-layout-box="([^"]+)"/)?.[1];
+	const layoutBox = layoutBoxText?.split(/[\s,]+/).map(Number) as PrintArtwork['layoutBox'];
 
 	// Marker and other definitions are templates, not shapes.
 	const body = svg.replace(/<metadata[\s\S]*?<\/metadata>/, '').replace(/<defs[\s\S]*?<\/defs>/g, '');
 	const drawables: Drawable[] = [];
-	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix; color?: string }> = [];
+	const groups: Array<{ skip: boolean; dash?: string; matrix: Matrix; color?: string; part?: DrawablePart }> = [];
 	const tag = /<(\/?)(g|path|line|circle|ellipse|text)\b([^>]*?)(\/?)>(?:([^<]*)<\/text>)?/g;
 	for (const [, closing, name, attrText, , textContent] of body.matchAll(tag)) {
 		if (name === 'g') {
@@ -138,6 +207,15 @@ export function readExportedSvg(svg: string, layers: PrintLayers = {}): PrintArt
 					dash: a['stroke-dasharray'] ?? parent?.dash ?? a['data-print-dash'],
 					color: /^#[0-9a-f]{6}$/i.test(a['data-print-color'] ?? '') ? a['data-print-color'] : parent?.color,
 					matrix: multiply(parent?.matrix ?? IDENTITY, parseTransform(a.transform)),
+					// Each dimension is the group of its constraint (data-id) in the dimensions layer.
+					part:
+						a['data-type'] === 'constraint' && a['data-id']
+							? { kind: 'dimension', id: a['data-id'] }
+							: /(^|-)dimensions$/.test(a.id ?? '')
+								? { kind: 'dimension', id: '' }
+								: /(^|-)construction$/.test(a.id ?? '')
+									? { kind: 'construction' }
+									: parent?.part,
 				});
 			}
 			continue;
@@ -146,9 +224,11 @@ export function readExportedSvg(svg: string, layers: PrintLayers = {}): PrintArt
 		const a = attributes(attrText);
 		const groupMatrix = groups.at(-1)?.matrix ?? IDENTITY;
 		const groupColor = groups.at(-1)?.color;
+		const groupPart = groups.at(-1)?.part;
 		const placed = {
 			...(isIdentity(groupMatrix) ? {} : { matrix: groupMatrix }),
 			...(groupColor ? { color: groupColor } : {}),
+			...(groupPart ? { part: groupPart } : {}),
 		};
 		const n = (key: string) => Number(a[key] ?? 0);
 		if (name === 'text') {
@@ -212,7 +292,11 @@ export function readExportedSvg(svg: string, layers: PrintLayers = {}): PrintArt
 			});
 		}
 	}
-	return { viewBox, drawables };
+	return {
+		viewBox,
+		drawables,
+		...(layoutBox?.length === 4 && layoutBox.every(Number.isFinite) ? { layoutBox } : {}),
+	};
 }
 
 export interface PrintPlan {
@@ -231,6 +315,67 @@ export function planPrint(
 	const height = artwork.viewBox[3] * POINTS_PER_MM;
 	const layout = layoutPages(width, height, settings, pageSize);
 	return layout && { layout, width, height };
+}
+
+/** The pattern info box laid out where it prints (PRJ-7): its place, mm on its page, and its shapes. */
+export type PlacedInfoBox = ReturnType<typeof placeInfoBox>;
+
+/**
+ * A tiled print's plan with the pattern info box on its pages (PRJ-7). The box may sit on a page no
+ * piece touches, or past the grid's last column or row; that page then prints, as a piece's would.
+ * The artwork comes back holding the box's extent and an unnamed label for it, so the pages it is on
+ * count as printed, and the box is laid out on the final grid. Without a box it is planPrint.
+ */
+export function planLayoutPrint(
+	art: PrintArtwork,
+	settings: PrintSettings,
+	pageSize: readonly [number, number] | undefined,
+	info?: { info?: PatternInfo; sizes: SizeStyle[] }
+): { art: PrintArtwork; plan: PrintPlan | null; box: PlacedInfoBox | null } {
+	let plan = planPrint(art, settings, pageSize);
+	if (!plan || settings.mode !== 'poster' || !info || !showsInfo(info.info)) return { art, plan, box: null };
+	const k = POINTS_PER_MM;
+	const [vx, vy, vw, vh] = art.viewBox;
+	const laidOut = (withBox: PrintArtwork, L: PageLayout) => {
+		const { pageNo, boxes } = joinsNeeded(withBox, L);
+		const names = (withBox.labels ?? []).map(l => l.text);
+		return placeInfoBox(info.info!, settings.infoBox, { sizes: info.sizes, L, pageNo, boxes, names });
+	};
+	let withBox = art;
+	// Planned again with the box: it can grow the grid, and a grown grid can turn ("Fewest pages").
+	for (let pass = 0; pass < 3; pass++) {
+		const L = plan.layout;
+		const { place, height } = laidOut(withBox, L);
+		const left = (place.c * L.step[0] - L.off[0]) / k + vx + place.x;
+		const top = (place.r * L.step[1] - L.off[1]) / k + vy + place.y;
+		const [right, bottom] = [left + place.width, top + height / k];
+		// It prints on its own page only, so it counts only there: not in a neighbor's overlap strip.
+		const own = (start: number, step: number, from: number, to: number) => {
+			const lo = start * step + (start > 0 ? L.ov : 0);
+			const hi = (start + 1) * step;
+			const [a, b] = [Math.max(from, lo), Math.min(to, hi)];
+			return a < b ? [a, b] : [(lo + hi) / 2, (lo + hi) / 2 + 1e-3];
+		};
+		const toGrid = (mm: number, axis: 0 | 1) => L.off[axis] + (mm - (axis ? vy : vx)) * k;
+		const toMm = (pt: number, axis: 0 | 1) => (pt - L.off[axis]) / k + (axis ? vy : vx);
+		const [gx0, gx1] = own(place.c, L.step[0], toGrid(left, 0), toGrid(right, 0));
+		const [gy0, gy1] = own(place.r, L.step[1], toGrid(top, 1), toGrid(bottom, 1));
+		withBox = {
+			...art,
+			viewBox: [vx, vy, Math.max(vw, right - vx), Math.max(vh, bottom - vy)],
+			labels: [...(art.labels ?? []), { text: '', box: [toMm(gx0, 0), toMm(gy0, 1), toMm(gx1, 0), toMm(gy1, 1)] }],
+		};
+		const next = planPrint(withBox, settings, pageSize);
+		if (!next) break;
+		const same =
+			next.layout.cols === L.cols &&
+			next.layout.rows === L.rows &&
+			next.layout.step[0] === L.step[0] &&
+			next.layout.step[1] === L.step[1];
+		plan = next;
+		if (same) break;
+	}
+	return { art: withBox, plan, box: laidOut(withBox, plan.layout) };
 }
 
 /** Fonts a printed label can use: the PDF's built-in ones, so nothing is fetched or embedded from files. */
@@ -272,18 +417,164 @@ export function joinsNeeded(artwork: PrintArtwork, L: PageLayout) {
 	return { boxes, onPage, joined, pageNo, count };
 }
 
+type Pt = [number, number];
+type Rect = { minX: number; minY: number; maxX: number; maxY: number };
+
+/** Points along a shape in the artwork's coordinates (mm): its curves sampled every few mm, a text's box. */
+export function drawablePoints(d: Drawable): Pt[] {
+	const m = d.matrix ?? IDENTITY;
+	const at = ([x, y]: Pt): Pt => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+	if (d.kind === 'text') {
+		// shortcut: a text's box from its size, about half an em per character.
+		const [w, h] = [d.size * 0.55 * d.text.length, d.size];
+		return [
+			[d.x - w / 2, d.y - h / 2],
+			[d.x + w / 2, d.y - h / 2],
+			[d.x - w / 2, d.y + h / 2],
+			[d.x + w / 2, d.y + h / 2],
+		].map(p => at(p as Pt));
+	}
+	const scale = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1;
+	const points: Pt[] = [];
+	let [x, y, sx, sy] = [0, 0, 0, 0];
+	// Samples every 5 mm on the page, so a long line is checked along its length.
+	const steps = (length: number) => Math.min(400, Math.max(1, Math.ceil((length * scale) / 5)));
+	for (const seg of normalizePath(d.d)) {
+		if (seg[0] === 'M') {
+			[x, y, sx, sy] = [seg[1], seg[2], seg[1], seg[2]];
+			points.push(at([x, y]));
+		} else if (seg[0] === 'L' || seg[0] === 'Z') {
+			const [ex, ey] = seg[0] === 'L' ? [seg[1], seg[2]] : [sx, sy];
+			const n = steps(Math.hypot(ex - x, ey - y));
+			for (let i = 1; i <= n; i++) points.push(at([x + ((ex - x) * i) / n, y + ((ey - y) * i) / n]));
+			[x, y] = [ex, ey];
+		} else {
+			const [, x1, y1, x2, y2, ex, ey] = seg;
+			const n = steps(Math.hypot(x1 - x, y1 - y) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(ex - x2, ey - y2));
+			for (let i = 1; i <= n; i++) {
+				const t = i / n;
+				const u = 1 - t;
+				points.push(
+					at([
+						u * u * u * x + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * ex,
+						u * u * u * y + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * ey,
+					])
+				);
+			}
+			[x, y] = [ex, ey];
+		}
+	}
+	return points;
+}
+
+/** The printable area of each page that prints, in the artwork's coordinates (mm). */
+function printedPages(artwork: PrintArtwork, L: PageLayout): Rect[] {
+	const [vx, vy] = artwork.viewBox;
+	const k = POINTS_PER_MM;
+	const { pageNo } = joinsNeeded(artwork, L);
+	const rects: Rect[] = [];
+	for (let r = 0; r < L.rows; r++) {
+		for (let c = 0; c < L.cols; c++) {
+			if (!pageNo(r, c)) continue;
+			const [x, y] = [vx + (c * L.step[0] - L.off[0]) / k, vy + (r * L.step[1] - L.off[1]) / k];
+			rects.push({ minX: x, minY: y, maxX: x + L.cw / k, maxY: y + L.ch / k });
+		}
+	}
+	return rects;
+}
+
+const onPages = (p: Pt, pages: readonly Rect[]) =>
+	pages.some(r => p[0] >= r.minX - 1e-6 && p[0] <= r.maxX + 1e-6 && p[1] >= r.minY - 1e-6 && p[1] <= r.maxY + 1e-6);
+
+/** The parts (dimensions, or construction lines) of each piece, keyed by piece and dimension. */
+function partsOf(artwork: PrintArtwork, kind: DrawablePart['kind']): Map<string, Drawable[]> {
+	const parts = new Map<string, Drawable[]>();
+	for (const d of artwork.drawables) {
+		if (d.part?.kind !== kind) continue;
+		const key = `${d.part.piece ?? ''}|${d.part.kind === 'dimension' ? d.part.id : ''}`;
+		parts.set(key, [...(parts.get(key) ?? []), d]);
+	}
+	return parts;
+}
+
+/**
+ * The artwork with each dimension that is not wholly on the printed pages moved, by the least, onto
+ * the printed page nearest it (PRJ-5). Dimensions never place pieces, so this is where they fit.
+ */
+export function fitDimensions(artwork: PrintArtwork, L: PageLayout): PrintArtwork {
+	const pages = printedPages(artwork, L);
+	if (!pages.length) return artwork;
+	const moves = new Map<Drawable, Matrix>();
+	for (const shapes of partsOf(artwork, 'dimension').values()) {
+		const points = shapes.flatMap(drawablePoints);
+		if (!points.length || points.every(p => onPages(p, pages))) continue;
+		const box = {
+			minX: Math.min(...points.map(p => p[0])),
+			minY: Math.min(...points.map(p => p[1])),
+			maxX: Math.max(...points.map(p => p[0])),
+			maxY: Math.max(...points.map(p => p[1])),
+		};
+		// Into a page along one axis; one too big for the page starts at its edge.
+		const into = (lo: number, hi: number, min: number, max: number) =>
+			hi - lo > max - min ? min - lo : lo < min ? min - lo : hi > max ? max - hi : 0;
+		const best = pages
+			.map(r => [into(box.minX, box.maxX, r.minX, r.maxX), into(box.minY, box.maxY, r.minY, r.maxY)] as Pt)
+			.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))[0];
+		for (const shape of shapes) moves.set(shape, [1, 0, 0, 1, best[0], best[1]]);
+	}
+	if (!moves.size) return artwork;
+	return {
+		...artwork,
+		drawables: artwork.drawables.map(d => {
+			const move = moves.get(d);
+			return move ? { ...d, matrix: multiply(move, d.matrix ?? IDENTITY) } : d;
+		}),
+	};
+}
+
+/** The pieces (layout element ids) whose construction lines run off the printed pages (PRJ-5). */
+export function constructionOffPages(artwork: PrintArtwork, L: PageLayout): string[] {
+	const pages = printedPages(artwork, L);
+	const off = new Set<string>();
+	for (const [key, shapes] of partsOf(artwork, 'construction')) {
+		if (shapes.some(shape => drawablePoints(shape).some(p => !onPages(p, pages)))) off.add(key.split('|')[0]);
+	}
+	return [...off];
+}
+
+/** The box around everything the artwork draws, as a viewBox; the viewBox itself when that holds it all. */
+export function drawnViewBox(artwork: PrintArtwork): PrintArtwork['viewBox'] {
+	const [vx, vy, vw, vh] = artwork.viewBox;
+	let [minX, minY, maxX, maxY] = [vx, vy, vx + vw, vy + vh];
+	for (const d of artwork.drawables) {
+		if (!d.part) continue;
+		for (const [x, y] of drawablePoints(d)) {
+			minX = Math.min(minX, x);
+			minY = Math.min(minY, y);
+			maxX = Math.max(maxX, x);
+			maxY = Math.max(maxY, y);
+		}
+	}
+	return [minX, minY, maxX - minX, maxY - minY];
+}
+
 /** Builds the PDF: true scale, one page or tiled with joins, keys, labels and scale bars. */
 export async function buildPrintPdf(
-	artwork: PrintArtwork,
+	composed: PrintArtwork,
 	settings: PrintSettings,
 	pageSize?: readonly [number, number],
-	legend?: string
+	legend?: string,
+	/** The pattern info box's text and legend, and the printed sizes' styles (PRJ-7); tiled only. */
+	info?: { info?: PatternInfo; sizes: SizeStyle[] }
 ): Promise<Uint8Array> {
-	const plan = planPrint(artwork, settings, pageSize);
+	// With the pattern info box on its pages, laid out as the layout editor shows it (PRJ-7).
+	const { art: withBox, plan, box: infoBox } = planLayoutPrint(composed, settings, pageSize, info);
 	if (!plan) throw new Error('The margins leave no room on the page');
 	const { layout: L } = plan;
+	// A dimension that would print off the pages is moved onto one (PRJ-5).
+	const artwork = settings.mode === 'poster' ? fitDimensions(withBox, L) : withBox;
 	const out = await PDFDocument.create();
-	out.setCreator('Sewing Pattern Sketcher');
+	out.setCreator('Prunus Domestic Sewing Pattern CAD');
 	const font = await out.embedFont(StandardFonts.Helvetica);
 	const fonts = new Map<PrintFont, PDFFont>([['helvetica', font]]);
 	for (const shape of artwork.drawables) {
@@ -304,6 +595,12 @@ export async function buildPrintPdf(
 	const keyR = KEY_RADIUS;
 	const fs = clamp(m * 0.45, 5, 9);
 	const roomy = m >= fs * 1.6;
+	const infoFonts = new Map<InfoFont, PDFFont>();
+	for (const s of infoBox?.shapes ?? []) {
+		if (s.kind === 'text' && !infoFonts.has(s.font)) infoFonts.set(s.font, await out.embedFont(INFO_FONTS[s.font]));
+	}
+	// The box's size legend takes the place of the first page's one-line legend.
+	const sizesInBox = !!infoBox && info!.info!.legend.includes('sizes') && info!.sizes.length > 0;
 
 	for (let r = 0; r < L.rows; r++) {
 		for (let c = 0; c < L.cols; c++) {
@@ -395,6 +692,9 @@ export async function buildPrintPdf(
 					color: black,
 				});
 			}
+			if (infoBox && infoBox.place.r === r && infoBox.place.c === c) {
+				drawInfoBox(page, infoBox.shapes, m + infoBox.place.x * k, PH - m - infoBox.place.y * k, infoFonts);
+			}
 
 			if (!roomy) continue;
 			const text = (s: string, x: number, y: number, rotate = 0) =>
@@ -402,10 +702,11 @@ export async function buildPrintPdf(
 			const half = (s: string) => font.widthOfTextAtSize(s, fs) / 2;
 			const mid = (m - fs * 0.7) / 2;
 			// The first page names the sizes and their line styles (SIZ-5); its top margin has no join label.
-			if (legend && r === 0 && c === 0) text(legend, m, PH - m + mid);
+			if (legend && !sizesInBox && r === 0 && c === 0) text(legend, m, PH - m + mid);
 			if (poster) {
 				// Each page names the pieces on it (PCE-7).
-				const names = (artwork.labels ?? []).filter((_, i) => onPage(boxes[i], r, c)).map(l => l.text);
+				// The info box's label has no name (PRJ-7).
+				const names = (artwork.labels ?? []).filter((l, i) => l.text && onPage(boxes[i], r, c)).map(l => l.text);
 				text([`pg ${pageNo(r, c)}`, ...names].join(' · '), m, mid);
 				if (settings.joinLabels) {
 					if (right) {
