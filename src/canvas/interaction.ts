@@ -1076,7 +1076,9 @@ export class CanvasInteraction implements SelectInteractionHost {
 				})),
 			],
 			e.clientX,
-			e.clientY
+			e.clientY,
+			// On a canvas inside a modal dialog (the symbol editor), the menu shows in the dialog, above it.
+			this.svg.closest<HTMLElement>('dialog[open]') ?? undefined
 		);
 	}
 

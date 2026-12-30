@@ -313,11 +313,21 @@ class SymbolRenderer extends SVGRenderer {
 	}
 }
 
-/** The main canvas's interaction on the editor's drawing. It takes keys only from the dialog, which passes them on. */
+/** The main canvas's interaction on the editor's drawing. It takes keys only from the editor, which passes them on. */
 class SymbolInteraction extends CanvasInteraction {
+	private passing = false;
+	/** A key the editor gives the tools, wherever it was typed (see handleKey in the dialog). */
+	passKey(e: KeyboardEvent): void {
+		this.passing = true;
+		try {
+			super.handleKeyDown(e);
+		} finally {
+			this.passing = false;
+		}
+	}
+	// The window's own key listener (the main canvas's) is not the editor's.
 	override handleKeyDown(e: KeyboardEvent): void {
-		if (e.currentTarget === window) return;
-		super.handleKeyDown(e);
+		if (this.passing || e.currentTarget !== window) super.handleKeyDown(e);
 	}
 }
 
@@ -339,7 +349,7 @@ export function bindSymbolEditorDialog(
 	getProject: () => Partial<Record<CustomizableSymbolType, CustomSymbolGraphic>>,
 	onChange: (type: CustomizableSymbolType, graphic: CustomSymbolGraphic | undefined) => void,
 	showMessage: (message: string) => void
-): { open: () => void } {
+): { open: () => void; hasUnsavedChanges: () => boolean } {
 	const form = dialog.querySelector('form')!;
 	const typeSelect = form.elements.namedItem('symbolType') as HTMLSelectElement;
 	const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement;
@@ -1063,12 +1073,17 @@ export function bindSymbolEditorDialog(
 		renderTools();
 	});
 
-	dialog.addEventListener('keydown', e => {
+	/**
+	 * The editor's keys, wherever focus is in the dialog (or outside it while it is open, see below).
+	 * Typing in a text or number field is the field's; a checkbox, button or select still passes
+	 * Delete, Backspace, Escape and undo to the drawing, so a key works after clicking the side panel.
+	 */
+	const handleKey = (e: KeyboardEvent) => {
 		// The app's own shortcuts stay out of the editor; the editor passes its keys to its tools.
 		e.stopPropagation();
 		// Escape never closes the editor (its buttons do): it is the tools' key, as on the main canvas.
 		if (e.key === 'Escape') e.preventDefault();
-		const target = e.target as HTMLElement;
+		const target = (e.target instanceof Element ? e.target : canvas) as HTMLElement;
 		const popupOpen = !!ed && !ed.dimensionPopup.classList.contains('hidden');
 		// A popup in the dialog closes on its own Escape.
 		if (target.closest('.dimension-popup, .tool-popup') || popupOpen) return;
@@ -1080,7 +1095,8 @@ export function bindSymbolEditorDialog(
 			}
 			return;
 		}
-		if (!ed || !editing || target.matches('select, textarea, input')) return;
+		if (!ed || !editing || target.matches('textarea, input:not([type="checkbox"]):not([type="radio"])')) return;
+		const control = target.matches('input, button, select');
 		const { interaction } = ed;
 		if (e.ctrlKey || e.metaKey) {
 			const key = e.key.toLowerCase();
@@ -1093,7 +1109,18 @@ export function bindSymbolEditorDialog(
 		if (e.key === 'Escape') {
 			// Any other tool ends what it was doing and gives way to Select; on Select, the selection clears.
 			if (textTool || interaction.activeTool !== 'select') setTool('select');
-			else interaction.handleKeyDown(e);
+			else interaction.passKey(e);
+			renderTools();
+			return;
+		}
+		// On a control, only Delete and Backspace go to the drawing: Space and Enter press the control.
+		const deleting = e.code === 'Delete' || e.code === 'Backspace';
+		if (control && !deleting) return;
+		// Typed off the drawing (on a control, or with focus left on the page), Delete deletes the
+		// selection as the Delete button does: the tools take keys only from a drawing in focus.
+		if (deleting && interaction.activeTool === 'select' && !canvas.contains(target)) {
+			e.preventDefault();
+			commands.delete();
 			renderTools();
 			return;
 		}
@@ -1101,11 +1128,12 @@ export function bindSymbolEditorDialog(
 		// Alt and a digit pick a way of drawing in the tool's options card, as on the main canvas.
 		const mode = e.altKey && /^Digit[1-9]$/.test(e.code);
 		if (!PASSED_KEYS.has(e.code) && !mode) return;
-		if (e.code === 'Space' || e.code === 'Tab' || e.code === 'Delete' || e.code === 'Backspace') e.preventDefault();
+		if (e.code === 'Space' || e.code === 'Tab' || deleting) e.preventDefault();
 		if (textTool && e.code !== 'Space') textTool = false;
-		interaction.handleKeyDown(e);
+		interaction.passKey(e);
 		renderTools();
-	});
+	};
+	dialog.addEventListener('keydown', handleKey);
 
 	// --- Side panel ---
 	typeSelect.addEventListener('change', () => {
@@ -1268,7 +1296,24 @@ export function bindSymbolEditorDialog(
 	dialog.querySelector('#btn-close-symbol-editor')!.addEventListener('click', () => {
 		if (confirmDiscard()) dialog.close();
 	});
-	// The browser's own close on Escape is the tools' Escape here (see the keys above).
+	// The browser's own close on Escape is the tools' Escape here (see the keys above). Escape is
+	// held back before anything sees it, wherever focus is: a control that stops the key on its way
+	// to the dialog, or focus outside it, would otherwise let the browser close the dialog, and a
+	// second Escape in a row closes a dialog even if its cancel event is prevented.
+	window.addEventListener(
+		'keydown',
+		e => {
+			if (!dialog.open) return;
+			const target = e.target instanceof Element ? e.target : null;
+			// Another dialog opened over the editor (a confirmation) keeps its own keys.
+			if (target?.closest('dialog') && !dialog.contains(target)) return;
+			if (e.key === 'Escape') e.preventDefault();
+			// Focus can leave the dialog (a closed popup or menu leaves it on the page): keys typed
+			// then are still the editor's, and never reach the pattern behind it.
+			if (!target || !dialog.contains(target)) handleKey(e);
+		},
+		true
+	);
 	dialog.addEventListener('cancel', e => e.preventDefault());
 	dialog.addEventListener('close', () => {
 		ed?.interaction.cancelDrawing();
@@ -1282,5 +1327,8 @@ export function bindSymbolEditorDialog(
 			// Laid out first, so the drawing fits the canvas.
 			loadCurrent();
 		},
+		// A drawing changed since it was last used in the project or saved to the library is
+		// unsaved work too, so leaving the page warns about it (PWA-6, SYM-14).
+		hasUnsavedChanges: () => dialog.open && editing && serialize() !== saved,
 	};
 }

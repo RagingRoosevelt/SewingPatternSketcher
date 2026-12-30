@@ -772,6 +772,23 @@ export class SVGRenderer {
 		if (lineBadges) viewport.pointBadgeOffsets = new Map();
 		const highlighted = dimensionsOnly ? new Set<string>() : getHighlightedBadgeIds(sketch);
 		const segments: { id: string; p1Id: string; p2Id: string; label: string }[] = [];
+		// Badges keep clear of each other, so each can be seen and clicked: one that would land on
+		// another moves to the nearest free spot around where it belongs (a small drawing, such as
+		// a symbol's, puts many constraints in a few pixels).
+		const badgeSpots: Vec2[] = [];
+		const isFree = (p: Vec2) => !badgeSpots.some(q => Math.abs(q.x - p.x) < 20 && Math.abs(q.y - p.y) < 20);
+		const clearSpot = (at: Vec2): Vec2 => {
+			if (isFree(at)) return at;
+			for (let ring = 1; ring <= 6; ring++) {
+				const n = 8 * ring;
+				for (let k = 0; k < n; k++) {
+					const a = (2 * Math.PI * k) / n;
+					const p = new Vec2(at.x + Math.cos(a) * ring * 22, at.y + Math.sin(a) * ring * 22);
+					if (isFree(p)) return p;
+				}
+			}
+			return at;
+		};
 
 		const ctx: ConstraintRenderContext = {
 			sketch,
@@ -780,14 +797,9 @@ export class SVGRenderer {
 			isSelected: false,
 			lineBadges,
 			renderBadge: (id, position, label) => {
-				renderConstraintBadge(
-					this.constraintGroup,
-					id,
-					position,
-					label,
-					highlighted.has(id),
-					this.constraintBadgesVisible
-				);
+				const spot = clearSpot(position);
+				badgeSpots.push(spot);
+				renderConstraintBadge(this.constraintGroup, id, spot, label, highlighted.has(id), this.constraintBadgesVisible);
 			},
 			renderBadgeOnSegment: (id, p1Id, p2Id, label) => {
 				// Place point-bound badges first so segment badges can move along the line.

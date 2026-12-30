@@ -39,6 +39,7 @@ What changed in each version of Prunus Domestic Sewing Pattern CAD, newest first
 
 ### Fixes
 
+- Symbol Graphics… keeps Escape from closing it however you got there, takes Delete after you've clicked something in its side panel, spreads out constraint badges that sat on top of each other so each can be clicked, shows a dimension's right-click menu above the editor, and counts a drawing you haven't used yet as unsaved work, so closing the tab warns about it. Keys pressed while it's open no longer reach the pattern behind it.
 - The Dimension tool works on a curve's control lines and tangent handles: set a handle's length, its angle to another line, or a distance to its tip. It and the constraint tools now pick out a line or point beside a constraint's badge, rather than nothing.
 - Checking a size in the sidebar while "All sizes" is checked puts the selection on that size, without unchecking "All sizes" first. The same goes for views.
 - Notches, darts and other pattern symbols on chosen sizes are drawn in their size's color, like lines and points.

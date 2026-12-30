@@ -454,7 +454,9 @@ function initApp(options: SketcherOptions): void {
 		savedSketch = savedState();
 		if (svgAction === 'save') clearRecovery();
 	};
-	const hasUnsavedWork = () => savedState() !== savedSketch;
+	// The symbol editor's drawing, not yet used in the project, counts too (set once it is bound).
+	let symbolDraftUnsaved = () => false;
+	const hasUnsavedWork = () => savedState() !== savedSketch || symbolDraftUnsaved();
 	const confirmDiscard = (question: string) =>
 		!hasUnsavedWork() || window.confirm(`${question} Unsaved changes will be lost.`);
 	// The starting state is saved, but any stored work waits to be offered back first.
@@ -846,6 +848,7 @@ function initApp(options: SketcherOptions): void {
 		},
 		showToast
 	);
+	symbolDraftUnsaved = symbolEditor.hasUnsavedChanges;
 	document.getElementById('btn-symbol-graphics')!.addEventListener('click', () => symbolEditor.open());
 	// In the Parameters dialog, names typed in rows not saved yet count too.
 	installParameterCompletion(input => [

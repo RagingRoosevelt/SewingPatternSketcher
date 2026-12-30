@@ -57,7 +57,11 @@ Symbol graphics editor (SYM-14)
 - A notch graphic imported or made before, drawn pointing down, opens pointing up after the turn
   onto the piece side; the Transform tool can rotate it back.
 - In the editor, constraint badges are drawn above points and texts, so a label sitting under a
-  cluster of badges is picked beside them, not at its centre.
+  cluster of badges is picked beside them, not at its centre. Badges that would land on another
+  move to the nearest free spot (in the shared renderer, so on the main canvas too).
+- A drawing not yet used in the project counts as unsaved work (PWA-6) but is not kept for crash
+  recovery (PWA-7), and editing the graphic the project uses doesn't update the project until
+  "Use in this project".
 
 Other
 - Piece notes don't print yet (PCE-14 partly done).
@@ -75,7 +79,11 @@ each coordinate keeps its rate of change, so placing a symbol needs no solving.
 
 - Tools: the main canvas's drawing, modify and constraint tools (not Project, Symbol, Dart, Image
   or the main text tool), with each tool's options card at the top of the side panel. Escape
-  ends the tool and goes back to the pointer; it never closes the dialog.
+  ends the tool and goes back to the pointer; it never closes the dialog (it is held back on the
+  window while the dialog is open, as Chrome closes a dialog on a second Escape even when its
+  cancel event is prevented). Keys typed while it's open are the editor's wherever focus is, and
+  never reach the main canvas; Delete off the drawing deletes the selection. A dimension's
+  right-click menu shows in the dialog (`showSelectMenu`'s host).
 - Fill: filling any printed part of a closed shape fills the smallest loop of printed lines and
   curves through it (so an arrowhead with curved sides fills from its straight back).
 - A line symbol's label has its own wording, printed on every symbol of that type that has none

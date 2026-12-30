@@ -298,7 +298,9 @@ link below the app's folder would not find its assets. Add routing and an absolu
   fallbacks: `docs/404.html` copy of `index.html` (GitHub Pages), `try_files` (nginx), and the
   service worker's `navigateFallback` (offline).
 - **PWA-6 Unsaved work.** The app warns before discarding unsaved changes: closing or reloading
-  the tab, opening another file, and starting a new sketch (WSP-4).
+  the tab, opening another file, and starting a new sketch (WSP-4). A symbol drawing in Symbol
+  Graphics… changed since it was last used in the project or saved to the library counts as
+  unsaved work too.
 - **PWA-7 Recover unsaved work.** Unsaved changes are kept in `localStorage`
   as the user works (drawing changes and settings saved with the file, such as print layouts and
   print options), in the same format as a saved file, so a crash, a closed tab or an update
